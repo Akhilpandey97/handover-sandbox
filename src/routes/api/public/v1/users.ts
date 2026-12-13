@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { adminClient } from "@/lib/tenant-integrations.server";
 import { apiCors, apiJson, authenticateApiKey } from "@/lib/api-keys.server";
 
+// SERVICE-ROLE: bypass-rls — CRM API (API-key auth); no JWT
+
 async function handler({ request }: { request: Request }): Promise<Response> {
   if (request.method === "OPTIONS") return new Response(null, { headers: apiCors });
   const auth = await authenticateApiKey(request);

@@ -1,5 +1,7 @@
 import { adminClient } from "@/lib/tenant-integrations.server";
 
+// SERVICE-ROLE: bypass-rls — profile/project lookups for notifications; called from contexts without user JWT
+
 /**
  * Send the project-assignment email from a server route.
  *

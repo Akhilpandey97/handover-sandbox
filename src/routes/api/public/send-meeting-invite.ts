@@ -10,6 +10,8 @@ import { getTenantBranding } from "@/lib/tenant-branding.server";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — reads meeting data and sends email; internal caller context
+
 /**
  * Emails the invitation for a checklist meeting.
  *

@@ -11,6 +11,8 @@ import { getTenantBranding } from "@/lib/tenant-branding.server";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — reads teams for welcome email; internal caller context
+
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders(req) });

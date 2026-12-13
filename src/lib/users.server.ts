@@ -7,6 +7,8 @@ import {
 import { appBaseUrl } from "@/lib/app-links.server";
 import { getTenantBranding } from "@/lib/tenant-branding.server";
 
+// SERVICE-ROLE: auth-admin — auth.admin.createUser() and auth.admin.generateLink() for user provisioning
+
 /**
  * Creating people and changing their roles, shared by Settings → Users
  * (create-user) and Buddy, so both write the same rows the same way.

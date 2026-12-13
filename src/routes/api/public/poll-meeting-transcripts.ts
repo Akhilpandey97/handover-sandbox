@@ -13,6 +13,8 @@ import {
 import { analyseMeeting } from "./analyse-meeting";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: cross-tenant — polls meetings across all tenants for pending transcripts
+
 /**
  * Fetches transcripts for finished Google Meet and Teams calls.
  *

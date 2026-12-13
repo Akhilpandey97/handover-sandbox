@@ -6,8 +6,10 @@ import {
   invalidateTenantIntegrations,
   type TenantIntegrations,
 } from "@/lib/tenant-integrations.server";
-import { resolveUserScope } from "@/lib/api-auth.server";
+import { userCaller } from "@/lib/api-auth.server";
 import { corsHeaders } from "@/lib/api-cors";
+
+// SERVICE-ROLE: converted — prefers user-scoped client, adminClient() fallback for cron callers only
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -19,26 +21,18 @@ const MASK = "••••••••";
 
 async function authorize(req: Request): Promise<{
   error?: Response;
-  admin?: ReturnType<typeof adminClient>;
+  sb?: ReturnType<typeof adminClient>;
   tenantId?: string;
 }> {
-  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return { error: json({ error: "Unauthorized" }, 401) };
+  const caller = await userCaller(req);
+  if (!caller) return { error: json({ error: "Unauthorized" }, 401) };
+  if (!caller.tenantId) return { error: json({ error: "No tenant for this user" }, 403) };
 
-  const admin = adminClient();
-  const { data: userData } = await admin.auth.getUser(token);
-  const user = userData.user;
-  if (!user) return { error: json({ error: "Unauthorized" }, 401) };
-
-  // Follows a support session into the customer's workspace, with the grant's role.
-  const scope = await resolveUserScope(admin, user.id);
-  const tenantId = scope.tenantId;
-  if (!tenantId) return { error: json({ error: "No tenant for this user" }, 403) };
-
-  const isAdmin = scope.roles.some((r) => ["super_admin", "admin"].includes(r));
+  const isAdmin = caller.roles.some((r) => ["super_admin", "admin"].includes(r));
   if (!isAdmin) return { error: json({ error: "Admins only" }, 403) };
 
-  return { admin, tenantId };
+  // User-scoped client for RLS; falls back to admin if publishable key is unavailable.
+  return { sb: caller.supabase ?? adminClient(), tenantId: caller.tenantId };
 }
 
 async function handler(req: Request): Promise<Response> {
@@ -46,12 +40,12 @@ async function handler(req: Request): Promise<Response> {
 
   const auth = await authorize(req);
   if (auth.error) return auth.error;
-  const admin = auth.admin!;
+  const sb = auth.sb!;
   const tenantId = auth.tenantId!;
 
   try {
     if (req.method === "GET") {
-      const { data } = await admin
+      const { data } = await sb
         .from("tenant_integrations")
         .select("*")
         .eq("tenant_id", tenantId)
@@ -82,7 +76,7 @@ async function handler(req: Request): Promise<Response> {
       }
       if (Object.keys(patch).length === 0) return json({ success: true, updated: 0 });
 
-      const { error } = await admin
+      const { error } = await sb
         .from("tenant_integrations")
         .upsert({ tenant_id: tenantId, ...patch }, { onConflict: "tenant_id" });
       if (error) throw error;

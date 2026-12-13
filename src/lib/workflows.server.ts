@@ -2,6 +2,8 @@ import { adminClient } from "@/lib/tenant-integrations.server";
 import { notifyAssignment } from "@/lib/notify.server";
 import { FREQUENCY_MS } from "@/data/workflowConfig";
 
+// SERVICE-ROLE: cross-tenant — workflow queue drain and scheduled passes run across all tenants
+
 /**
  * The workflow runner, shared by /api/public/run-workflows (app and scheduler)
  * and Buddy.

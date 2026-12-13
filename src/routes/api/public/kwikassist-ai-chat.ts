@@ -6,6 +6,8 @@ import { aiText, BUDDY_MODEL } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — portal/user auth with portal tokens that have no Supabase session
+
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 

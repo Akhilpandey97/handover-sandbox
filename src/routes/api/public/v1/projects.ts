@@ -12,6 +12,8 @@ import {
 import { publicAppUrl } from "@/lib/public-url.server";
 import { kickWorkflows } from "@/lib/workflows.server";
 
+// SERVICE-ROLE: bypass-rls — CRM API (API-key auth); no JWT
+
 const baseUrl = (req: Request) => publicAppUrl(req);
 
 async function GET({ request }: { request: Request }): Promise<Response> {

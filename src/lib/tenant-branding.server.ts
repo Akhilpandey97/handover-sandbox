@@ -1,6 +1,8 @@
 import { adminClient } from "./tenant-integrations.server";
 import { DEFAULT_LABELS, withDerivedLabels } from "@/data/defaultLabels";
 
+// SERVICE-ROLE: bypass-rls — reads app_settings and teams; called from portal and cron contexts with no JWT
+
 /**
  * Tenant naming for AI prompts.
  *

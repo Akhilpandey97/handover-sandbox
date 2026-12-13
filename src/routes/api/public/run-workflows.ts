@@ -3,6 +3,8 @@ import { adminClient, tenantIdFromRequest } from "@/lib/tenant-integrations.serv
 import { drainQueue, runScheduledPass } from "@/lib/workflows.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — workflow execution in cron context
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,

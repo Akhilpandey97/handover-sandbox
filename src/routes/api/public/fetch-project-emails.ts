@@ -8,6 +8,9 @@ import {
 import { createClient } from "@supabase/supabase-js";
 import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
 import { corsHeaders } from "@/lib/api-cors";
+import { requireInternalCaller } from "@/lib/api-auth.server";
+
+// SERVICE-ROLE: bypass-rls — cron/internal caller context, tenant integrations lookup needs cross-tenant read
 
 // The internal Gmail account whose mailbox we read.
 const INTERNAL_EMAIL = "akhil.pandey@gokwik.co";
@@ -53,6 +56,9 @@ async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders(req) });
   }
+
+  const denied = await requireInternalCaller(req, corsHeaders(req));
+  if (denied) return denied;
 
   try {
     const SUPABASE_URL = process.env["SUPABASE_URL"]!;

@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
+// SERVICE-ROLE: bypass-rls — adminClient() factory; reads tenant_integrations for credential resolution across no-JWT contexts
+
 export interface TenantIntegrations {
   resend_api_key: string | null;
   from_email: string | null;

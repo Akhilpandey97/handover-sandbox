@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { corsHeaders } from "@/lib/api-cors";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 
+// SERVICE-ROLE: bypass-rls — internal caller context for backfill job
+
 const SUPABASE_URL = process.env["SUPABASE_URL"]!;
 const SUPABASE_SERVICE_ROLE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
 
@@ -51,6 +53,7 @@ async function handler(req: Request): Promise<Response> {
       continue;
     }
     try {
+      // DEBT: service-role key passed to Edge Function — migrate Edge Function to use internal secret
       const res = await fetch(`${SUPABASE_URL}/functions/v1/assign-shopify-sme-owner`, {
         method: "POST",
         headers: {

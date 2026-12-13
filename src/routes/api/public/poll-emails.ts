@@ -11,6 +11,8 @@ import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
 import { kickWorkflows } from "@/lib/workflows.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — cron job polling Gmail and creating projects; no user JWT
+
 // Parse INR currency strings like "INR 1,571,461.88" to number
 function parseINR(str: string): number {
   if (!str) return 0;
@@ -451,6 +453,7 @@ async function handler(req: Request): Promise<Response> {
         await kickWorkflows(req, tenantId);
 
         try {
+          // DEBT: service-role key passed to Edge Function — migrate Edge Function to use internal secret
           const notifyUrl = `${SUPABASE_URL}/functions/v1/send-notification`;
           const cc = ASSIGNMENT_CC.filter((c) => c.toLowerCase() !== owner.email.toLowerCase());
           await fetch(notifyUrl, {

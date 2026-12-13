@@ -24,6 +24,7 @@ import { Route as DashRisksRouteImport } from './routes/_dash.risks'
 import { Route as DashShopifyLtEmailsRouteImport } from './routes/_dash.shopify-lt-emails'
 import { Route as DashShopifySmeRouteImport } from './routes/_dash.shopify-sme'
 import { Route as DashTenantsRouteImport } from './routes/_dash.tenants'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as PortalMidRouteImport } from './routes/portal.$mid'
 import { Route as ProjectsProjectIdRouteImport } from './routes/projects.$projectId'
 import { Route as DashProjectsGoLiveRouteImport } from './routes/_dash.projects.go-live'
@@ -162,6 +163,11 @@ const DashTenantsRoute = DashTenantsRouteImport.update({
   id: '/tenants',
   path: '/tenants',
   getParentRoute: () => DashRoute,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PortalMidRoute = PortalMidRouteImport.update({
   id: '/$mid',
@@ -530,6 +536,7 @@ export interface FileRoutesByFullPath {
   '/shopify-lt-emails': typeof DashShopifyLtEmailsRoute
   '/shopify-sme': typeof DashShopifySmeRoute
   '/tenants': typeof DashTenantsRoute
+  '/api/health': typeof ApiHealthRoute
   '/portal/$mid': typeof PortalMidRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects/go-live': typeof DashProjectsGoLiveRoute
@@ -609,6 +616,7 @@ export interface FileRoutesByTo {
   '/shopify-lt-emails': typeof DashShopifyLtEmailsRoute
   '/shopify-sme': typeof DashShopifySmeRoute
   '/tenants': typeof DashTenantsRoute
+  '/api/health': typeof ApiHealthRoute
   '/portal/$mid': typeof PortalMidRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/': typeof DashIndexRoute
@@ -691,6 +699,7 @@ export interface FileRoutesById {
   '/_dash/shopify-lt-emails': typeof DashShopifyLtEmailsRoute
   '/_dash/shopify-sme': typeof DashShopifySmeRoute
   '/_dash/tenants': typeof DashTenantsRoute
+  '/api/health': typeof ApiHealthRoute
   '/portal/$mid': typeof PortalMidRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/_dash/': typeof DashIndexRoute
@@ -774,6 +783,7 @@ export interface FileRouteTypes {
     | '/shopify-lt-emails'
     | '/shopify-sme'
     | '/tenants'
+    | '/api/health'
     | '/portal/$mid'
     | '/projects/$projectId'
     | '/projects/go-live'
@@ -853,6 +863,7 @@ export interface FileRouteTypes {
     | '/shopify-lt-emails'
     | '/shopify-sme'
     | '/tenants'
+    | '/api/health'
     | '/portal/$mid'
     | '/projects/$projectId'
     | '/'
@@ -934,6 +945,7 @@ export interface FileRouteTypes {
     | '/_dash/shopify-lt-emails'
     | '/_dash/shopify-sme'
     | '/_dash/tenants'
+    | '/api/health'
     | '/portal/$mid'
     | '/projects/$projectId'
     | '/_dash/'
@@ -1006,6 +1018,7 @@ export interface RootRouteChildren {
   BrdRoute: typeof BrdRoute
   PortalRoute: typeof PortalRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
   ApiPublicAiActionsRoute: typeof ApiPublicAiActionsRoute
   ApiPublicAiAttentionReasonRoute: typeof ApiPublicAiAttentionReasonRoute
@@ -1167,6 +1180,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/tenants'
       preLoaderRoute: typeof DashTenantsRouteImport
       parentRoute: typeof DashRoute
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/portal/$mid': {
       id: '/portal/$mid'
@@ -1707,6 +1727,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrdRoute: BrdRoute,
   PortalRoute: PortalRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiHealthRoute: ApiHealthRoute,
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
   ApiPublicAiActionsRoute: ApiPublicAiActionsRoute,
   ApiPublicAiAttentionReasonRoute: ApiPublicAiAttentionReasonRoute,
@@ -1769,13 +1790,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -3,12 +3,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { corsHeaders } from "@/lib/api-cors";
 import { createClient } from "@supabase/supabase-js";
 import { aiText } from "@/lib/ai-gateway.server";
+import { requireInternalCaller } from "@/lib/api-auth.server";
 
 const SUPABASE_URL = process.env["SUPABASE_URL"]!;
 const SERVICE_ROLE = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+
+  // SERVICE-ROLE: bypass-rls — cross-project reads for AI enrichment, no user JWT in cron context
+  const denied = await requireInternalCaller(req, corsHeaders(req));
+  if (denied) return denied;
 
   try {
     const { projectIds, month } = await req.json();

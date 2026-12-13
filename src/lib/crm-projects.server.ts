@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { adminClient } from "@/lib/tenant-integrations.server";
 
+// SERVICE-ROLE: bypass-rls — called from CRM API-key routes that have no JWT for RLS
+
 export const projectInputSchema = z.object({
   merchant_name: z.string().min(1).max(200),
   external_id: z.string().min(1).max(120).optional(),

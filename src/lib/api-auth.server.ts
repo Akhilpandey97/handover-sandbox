@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { setSentryUser } from "./sentry.server";
 
+// SERVICE-ROLE: bypass-rls — auth.getUser(token) validation requires service-role to verify JWTs server-side
+
 /**
  * Shared authentication for the `/api/public/*` routes.
  *
@@ -17,6 +19,8 @@ export interface Caller {
   tenantId: string | null;
   roles: string[];
   isAdmin: boolean;
+  /** User-scoped Supabase client (RLS-enforced). Present only for `kind: "user"`. */
+  supabase?: ReturnType<typeof admin>;
 }
 
 const ADMIN_ROLES = ["admin", "super_admin", "superadmin", "manager"];
@@ -130,12 +134,24 @@ export async function userCaller(req: Request): Promise<Caller | null> {
 
     const { tenantId, roles } = await resolveUserScope(client, user.id);
     if (tenantId) setSentryUser(user.id, tenantId);
+
+    // Build a user-scoped (RLS-enforced) client for downstream DB operations.
+    const anonKey =
+      process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+    const supabase = anonKey
+      ? createClient(process.env["SUPABASE_URL"]!, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        })
+      : undefined;
+
     return {
       kind: "user",
       userId: user.id,
       tenantId,
       roles,
       isAdmin: roles.some((r) => ADMIN_ROLES.includes(r)),
+      supabase,
     };
   } catch {
     return null;

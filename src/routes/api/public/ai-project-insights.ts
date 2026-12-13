@@ -2,11 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getTenantBranding, tenantIdForProject } from "@/lib/tenant-branding.server";
 
 // AI Project Insights Edge Function
-import { createClient } from "@supabase/supabase-js";
-import { requireInternalCaller } from "@/lib/api-auth.server";
+import { isCronCaller, userCaller, unauthorized } from "@/lib/api-auth.server";
+import { adminClient } from "@/lib/tenant-integrations.server";
 import { aiText, aiStructured, BACKGROUND_MODEL } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
 import { corsHeaders } from "@/lib/api-cors";
+
+// SERVICE-ROLE: converted — prefers user-scoped client, adminClient() fallback for cron callers only
 
 /** The HTTP shape this route has always returned, from an SDK error. */
 function aiError(e: unknown, cors: Record<string, string>): Response | null {
@@ -27,8 +29,10 @@ async function handler(req: Request): Promise<Response> {
     return new Response(null, { headers: corsHeaders(req) });
   }
 
-  const denied = await requireInternalCaller(req, corsHeaders(req));
-  if (denied) return denied;
+  // Cron or user caller — user-scoped client when a JWT is present, admin fallback for cron.
+  const cron = await isCronCaller(req);
+  const user = cron ? null : await userCaller(req);
+  if (!cron && !user) return unauthorized(corsHeaders(req));
 
   try {
     const body = await req.json();
@@ -206,10 +210,7 @@ For EACH merchant, produce:
         tenant_id ?? (project_id ? await tenantIdForProject(project_id) : null),
       );
 
-      const supabase = createClient(
-        process.env["SUPABASE_URL"]!,
-        process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
-      );
+      const supabase = user?.supabase ?? adminClient();
 
       // Fetch project details for context
       const { data: project } = await supabase

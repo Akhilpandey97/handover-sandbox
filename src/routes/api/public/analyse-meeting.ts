@@ -5,6 +5,8 @@ import { aiStructured, BACKGROUND_MODEL } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — writes meeting analysis from cron/webhook context
+
 /**
  * The AI layer behind a checklist meeting.
  *

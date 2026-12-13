@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
 import { userCaller } from "@/lib/api-auth.server";
+import { adminClient } from "@/lib/tenant-integrations.server";
 import { corsHeaders } from "@/lib/api-cors";
+
+// SERVICE-ROLE: converted — prefers user-scoped client, adminClient() fallback for cron callers only
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
@@ -31,11 +33,8 @@ async function handler(req: Request): Promise<Response> {
       });
     }
 
-    const supabase = createClient(
-      process.env["SUPABASE_URL"]!,
-      process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
-      { auth: { autoRefreshToken: false, persistSession: false } },
-    );
+    // User-scoped client for RLS; falls back to admin if publishable key is unavailable.
+    const supabase = caller.supabase ?? adminClient();
 
     // Verify the project belongs to the caller's tenant
     const { data: project, error: projErr } = await supabase

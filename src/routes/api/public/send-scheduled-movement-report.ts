@@ -13,6 +13,8 @@ import { createClient } from "@supabase/supabase-js";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: cross-tenant — cron job generating cross-tenant movement reports
+
 const SUPABASE_URL = process.env["SUPABASE_URL"]!;
 const SERVICE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
 const LOVABLE_API_KEY = process.env["LOVABLE_API_KEY"];

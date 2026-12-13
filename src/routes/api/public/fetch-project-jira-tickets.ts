@@ -7,6 +7,9 @@ import {
 
 import { createClient } from "@supabase/supabase-js";
 import { corsHeaders } from "@/lib/api-cors";
+import { requireInternalCaller } from "@/lib/api-auth.server";
+
+// SERVICE-ROLE: bypass-rls — cron/internal caller context, tenant integrations lookup needs cross-tenant read
 
 // Convert Atlassian Document Format → plain text (best-effort).
 function adfToText(node: any): string {
@@ -36,6 +39,9 @@ function arr(v: any): string[] {
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
+
+  const denied = await requireInternalCaller(req, corsHeaders(req));
+  if (denied) return denied;
 
   try {
     const SUPABASE_URL = process.env["SUPABASE_URL"]!;

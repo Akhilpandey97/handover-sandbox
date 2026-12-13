@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { createClient } from "@supabase/supabase-js";
 import { corsHeaders } from "@/lib/api-cors";
+import { requireInternalCaller } from "@/lib/api-auth.server";
+
+// SERVICE-ROLE: storage-admin + bypass-rls — uploads to private bucket, updates project record
 
 const ALLOWED_MIME_TYPES = [
   "application/pdf",
@@ -25,6 +28,9 @@ async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders(req) });
   }
+
+  const denied = await requireInternalCaller(req, corsHeaders(req));
+  if (denied) return denied;
 
   try {
     const SUPABASE_URL = process.env["SUPABASE_URL"];

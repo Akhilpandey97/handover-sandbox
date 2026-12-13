@@ -1,5 +1,7 @@
 import { adminClient } from "@/lib/tenant-integrations.server";
 
+// SERVICE-ROLE: bypass-rls — API key hash lookup + last_used_at update; API-key callers have no JWT
+
 export const KEY_PREFIX = "hk_live_";
 
 function toHex(buf: ArrayBuffer) {

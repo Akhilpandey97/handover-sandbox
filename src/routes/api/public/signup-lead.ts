@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { adminClient } from "@/lib/tenant-integrations.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — public unauthenticated endpoint for sign-up leads
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,

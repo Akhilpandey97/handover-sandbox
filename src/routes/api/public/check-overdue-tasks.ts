@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: cross-tenant — cross-tenant scan of checklist_items for overdue detection
+
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders(req) });

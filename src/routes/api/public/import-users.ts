@@ -4,6 +4,8 @@ import { bearerToken, resolveUserScope } from "@/lib/api-auth.server";
 import { createWorkspaceUser, sendInviteEmail } from "@/lib/users.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: auth-admin — bulk user import via createWorkspaceUser()
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,

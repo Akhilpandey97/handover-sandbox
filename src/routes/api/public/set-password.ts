@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { resolveUserScope } from "@/lib/api-auth.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: auth-admin — uses auth.admin.updateUserById() to set password
+
 async function handler(req: Request): Promise<Response> {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {

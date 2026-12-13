@@ -5,6 +5,8 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
 
+// SERVICE-ROLE: bypass-rls — central admin singleton, all consumers inherit their own justification
+
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
 }

@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { adminClient } from "@/lib/tenant-integrations.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: cross-tenant — scheduler dispatcher lists all tenants and validates cron tokens
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,

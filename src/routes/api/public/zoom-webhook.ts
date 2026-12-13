@@ -8,6 +8,8 @@ import {
 } from "@/lib/meeting-transcripts.server";
 import { analyseMeeting } from "./analyse-meeting";
 
+// SERVICE-ROLE: bypass-rls — Zoom webhook authenticated by HMAC, not Supabase JWT
+
 /**
  * Zoom's native transcript delivery.
  *

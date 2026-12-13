@@ -8,9 +8,11 @@ import { createFileRoute } from "@tanstack/react-router";
 //   GET  /get-project-links?mid=<mid>
 //   POST /get-project-links   { "id": "<uuid>" }  or  { "mid": "<mid>" }
 
-import { createClient } from "@supabase/supabase-js";
-import { requireCaller } from "@/lib/api-auth.server";
+import { authenticateRequest, unauthorized } from "@/lib/api-auth.server";
+import { adminClient } from "@/lib/tenant-integrations.server";
 import { corsHeaders } from "@/lib/api-cors";
+
+// SERVICE-ROLE: converted — prefers user-scoped client, adminClient() fallback for cron/api-key callers
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -23,8 +25,12 @@ async function handler(req: Request): Promise<Response> {
     return new Response("ok", { headers: corsHeaders(req) });
   }
 
-  const denied = await requireCaller(req, corsHeaders(req));
-  if (denied) return denied;
+  // Any verified caller: cron, user, or API key.
+  const caller = await authenticateRequest(req);
+  if (!caller) return unauthorized(corsHeaders(req));
+
+  // User-scoped client when a JWT is present; admin fallback for cron / API-key callers.
+  const supabase = caller.supabase ?? adminClient();
 
   try {
     let id: string | null = null;
@@ -47,11 +53,6 @@ async function handler(req: Request): Promise<Response> {
     if (!id && !mid) {
       return json({ error: "Provide either `id` (project uuid) or `mid` (merchant id)." }, 400);
     }
-
-    const supabase = createClient(
-      process.env["SUPABASE_URL"]!,
-      process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
-    );
 
     // 1. Fetch the project row (all columns).
     const projectQuery = supabase.from("projects").select("*").limit(1);

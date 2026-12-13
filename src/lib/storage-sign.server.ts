@@ -1,5 +1,7 @@
 import { adminClient } from "@/lib/tenant-integrations.server";
 
+// SERVICE-ROLE: storage-admin — createSignedUrl() requires admin access for private buckets
+
 /**
  * Stored file references may be an object path (new uploads) or a legacy
  * public URL. Both reduce to the object path inside the bucket.

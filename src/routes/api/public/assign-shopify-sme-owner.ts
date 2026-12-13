@@ -8,6 +8,9 @@ import {
 import { createClient } from "@supabase/supabase-js";
 import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
 import { corsHeaders } from "@/lib/api-cors";
+import { requireInternalCaller } from "@/lib/api-auth.server";
+
+// SERVICE-ROLE: bypass-rls — called from internal email polling jobs, no user JWT
 
 const ALLOWED_OWNERS = ["ankit@gokwik.co", "rohit.singh@gokwik.co", "deepak.sharma@gokwik.co"];
 
@@ -25,6 +28,9 @@ function getHeader(headers: any[], name: string): string {
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
+
+  const denied = await requireInternalCaller(req, corsHeaders(req));
+  if (denied) return denied;
 
   try {
     const { id, owner_email } = await req.json();

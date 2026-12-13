@@ -5,6 +5,8 @@ import * as XLSX from "xlsx";
 import { signStorageUrl } from "@/lib/storage-sign.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — token-based auth for BRD form CRUD; no JWT
+
 const SUPABASE_URL = process.env["SUPABASE_URL"]!;
 const SUPABASE_SERVICE_ROLE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
 

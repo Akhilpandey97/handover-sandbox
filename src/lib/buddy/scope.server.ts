@@ -1,6 +1,8 @@
 import { adminClient } from "@/lib/tenant-integrations.server";
 import { bearerToken, resolveUserScope } from "@/lib/api-auth.server";
 
+// SERVICE-ROLE: bypass-rls — auth.getUser(token) call to validate JWT requires service-role
+
 /**
  * Roles allowed to ask Buddy to change anything in the workspace. Checked on the
  * server for every action.

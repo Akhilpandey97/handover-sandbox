@@ -9,6 +9,8 @@ import {
   toProjectRow,
 } from "@/lib/crm-projects.server";
 
+// SERVICE-ROLE: bypass-rls — CRM API (API-key auth); no JWT
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function findProject(tenantId: string, idOrExternal: string) {

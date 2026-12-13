@@ -12,6 +12,8 @@ import { createClient } from "@supabase/supabase-js";
 import { signStorageUrl, storageObjectPath } from "@/lib/storage-sign.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — portal token auth (no JWT); merchant self-service operations
+
 function adfToText(node: any): string {
   if (!node) return "";
   if (typeof node === "string") return node;

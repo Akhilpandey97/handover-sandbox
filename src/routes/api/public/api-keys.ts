@@ -1,26 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { adminClient } from "@/lib/tenant-integrations.server";
-import { resolveUserScope } from "@/lib/api-auth.server";
+import { userCaller } from "@/lib/api-auth.server";
 import { apiCors, apiJson, generateApiKey, sha256Hex } from "@/lib/api-keys.server";
 
+// SERVICE-ROLE: converted — prefers user-scoped client, adminClient() fallback for cron callers only
+
 async function authorize(req: Request) {
-  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return { error: apiJson({ error: "Unauthorized" }, 401) };
+  const caller = await userCaller(req);
+  if (!caller) return { error: apiJson({ error: "Unauthorized" }, 401) };
+  if (!caller.tenantId) return { error: apiJson({ error: "No workspace for this user" }, 403) };
 
-  const admin = adminClient();
-  const { data: userData } = await admin.auth.getUser(token);
-  const user = userData.user;
-  if (!user) return { error: apiJson({ error: "Unauthorized" }, 401) };
-
-  // Follows a support session into the customer's workspace, with the grant's role.
-  const scope = await resolveUserScope(admin, user.id);
-  const tenantId = scope.tenantId;
-  if (!tenantId) return { error: apiJson({ error: "No workspace for this user" }, 403) };
-
-  const isAdmin = scope.roles.some((r) => ["super_admin", "admin"].includes(r));
+  // api_keys management is restricted to super_admin and admin (not manager).
+  const isAdmin = caller.roles.some((r) => ["super_admin", "admin"].includes(r));
   if (!isAdmin) return { error: apiJson({ error: "Admins only" }, 403) };
 
-  return { admin, tenantId, userId: user.id };
+  // User-scoped client for RLS; falls back to admin if publishable key is unavailable.
+  const sb = caller.supabase ?? adminClient();
+  return { sb, tenantId: caller.tenantId, userId: caller.userId! };
 }
 
 async function handler({ request }: { request: Request }): Promise<Response> {
@@ -28,12 +24,11 @@ async function handler({ request }: { request: Request }): Promise<Response> {
 
   const auth = await authorize(request);
   if (auth.error) return auth.error;
-  const admin = auth.admin!;
-  const tenantId = auth.tenantId!;
+  const { sb, tenantId } = auth as Exclude<typeof auth, { error: Response }>;
 
   try {
     if (request.method === "GET") {
-      const { data, error } = await admin
+      const { data, error } = await sb
         .from("api_keys")
         .select("id, name, key_prefix, last_used_at, revoked_at, created_at")
         .eq("tenant_id", tenantId)
@@ -51,7 +46,7 @@ async function handler({ request }: { request: Request }): Promise<Response> {
 
       if (body.action === "revoke") {
         if (!body.id) return apiJson({ error: "id is required" }, 400);
-        const { error } = await admin
+        const { error } = await sb
           .from("api_keys")
           .update({ revoked_at: new Date().toISOString() })
           .eq("id", body.id)
@@ -64,7 +59,7 @@ async function handler({ request }: { request: Request }): Promise<Response> {
       if (!name) return apiJson({ error: "name is required" }, 400);
 
       const key = generateApiKey();
-      const { data, error } = await admin
+      const { data, error } = await sb
         .from("api_keys")
         .insert({
           tenant_id: tenantId,

@@ -10,6 +10,8 @@ import {
 import { getTenantBranding } from "@/lib/tenant-branding.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: auth-admin — auth.admin.generateLink() for password-reset magic link
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,

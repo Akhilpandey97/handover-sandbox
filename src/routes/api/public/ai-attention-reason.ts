@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
-import { requireInternalCaller } from "@/lib/api-auth.server";
+import { isCronCaller, userCaller, unauthorized } from "@/lib/api-auth.server";
+import { adminClient } from "@/lib/tenant-integrations.server";
 import { aiStructured, BACKGROUND_MODEL } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
 import { corsHeaders } from "@/lib/api-cors";
+
+// SERVICE-ROLE: converted — prefers user-scoped client, adminClient() fallback for cron callers only
 
 /**
  * On-demand AI explanation for a single project's attention / EGL risk.
@@ -33,8 +35,10 @@ const hashReasons = (kind: string, reasons: string[]): string => {
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
-  const denied = await requireInternalCaller(req, corsHeaders(req));
-  if (denied) return denied;
+  // Cron or user caller — user-scoped client when a JWT is present, admin fallback for cron.
+  const cron = await isCronCaller(req);
+  const user = cron ? null : await userCaller(req);
+  if (!cron && !user) return unauthorized(corsHeaders(req));
 
   try {
     const body = await req.json();
@@ -46,10 +50,7 @@ async function handler(req: Request): Promise<Response> {
     if (!projectId || reasons.length === 0)
       return json({ error: "projectId and reasons are required" }, 400);
 
-    const supabase = createClient(
-      process.env["SUPABASE_URL"]!,
-      process.env["SUPABASE_SERVICE_ROLE_KEY"]!,
-    );
+    const supabase = user?.supabase ?? adminClient();
 
     const findings_hash = hashReasons(kind, reasons);
 

@@ -11,6 +11,8 @@ import { createClient } from "@supabase/supabase-js";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: cross-tenant — cron job scanning stuck merchants across tenants
+
 interface StuckItem {
   project_id: string;
   checklist_item_id: string;

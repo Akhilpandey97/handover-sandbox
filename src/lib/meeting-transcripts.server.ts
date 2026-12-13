@@ -1,5 +1,7 @@
 import { adminClient } from "@/lib/tenant-integrations.server";
 
+// SERVICE-ROLE: cross-tenant — meetingsAwaitingTranscript() scans all tenants with no tenant filter
+
 /**
  * Shared transcript handling for the meeting pipeline: turning a provider's
  * caption file into plain text, and recording one against a meeting.

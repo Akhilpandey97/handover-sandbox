@@ -10,6 +10,8 @@ import { requireInternalCaller } from "@/lib/api-auth.server";
 import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — cron job polling go-live emails; no user JWT
+
 const PLATFORMS = ["Aasaan", "Zoho", "Shoppachino", "Shoopy", "Zen Zen", "Tradexa"] as const;
 type Platform = (typeof PLATFORMS)[number];
 
@@ -429,6 +431,7 @@ async function handler(req: Request): Promise<Response> {
         let emailError: string | null = null;
         if (sendEmail && brandPocEmails.length > 0) {
           try {
+            // DEBT: service-role key passed to Edge Function — migrate Edge Function to use internal secret
             const res = await fetch(`${SUPABASE_URL}/functions/v1/send-platform-welcome`, {
               method: "POST",
               headers: {

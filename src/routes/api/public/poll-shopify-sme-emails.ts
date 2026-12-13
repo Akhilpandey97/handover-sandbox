@@ -10,6 +10,8 @@ import { requireInternalCaller } from "@/lib/api-auth.server";
 import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: bypass-rls — cron job polling Shopify SME emails; no user JWT
+
 function parseNum(str: string): number {
   if (!str) return 0;
   const cleaned = String(str).replace(/[^0-9.\-]/g, "");
@@ -299,6 +301,7 @@ async function handler(req: Request): Promise<Response> {
             owner = arrL < 15 ? "deepak.sharma@gokwik.co" : "rohit.singh@gokwik.co";
 
           if (owner) {
+            // DEBT: service-role key passed to Edge Function — migrate Edge Function to use internal secret
             const assignRes = await fetch(`${SUPABASE_URL}/functions/v1/assign-shopify-sme-owner`, {
               method: "POST",
               headers: {

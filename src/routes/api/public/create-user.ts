@@ -5,6 +5,8 @@ import { resolveUserScope } from "@/lib/api-auth.server";
 import { createWorkspaceUser } from "@/lib/users.server";
 import { corsHeaders } from "@/lib/api-cors";
 
+// SERVICE-ROLE: auth-admin — delegates to createWorkspaceUser() which calls auth.admin.createUser()
+
 async function handler(req: Request): Promise<Response> {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
