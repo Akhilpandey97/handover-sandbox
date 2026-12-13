@@ -7,16 +7,12 @@ import {
   type TenantIntegrations,
 } from "@/lib/tenant-integrations.server";
 import { resolveUserScope } from "@/lib/api-auth.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
 
 const MASK = "••••••••";
@@ -46,7 +42,7 @@ async function authorize(req: Request): Promise<{
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   const auth = await authorize(req);
   if (auth.error) return auth.error;

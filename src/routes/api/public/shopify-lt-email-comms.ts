@@ -7,38 +7,34 @@ import {
 import { aiText } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
 import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
+import { corsHeaders } from "@/lib/api-cors";
 
 /** Maps an SDK error onto the HTTP shape this route has always returned. */
 function aiErrorResponse(
   e: unknown,
-  corsHeaders: Record<string, string>,
+  cors: Record<string, string>,
   rateMessage: string,
 ): Response | null {
   if (e instanceof Anthropic.RateLimitError) {
     return new Response(JSON.stringify({ error: rateMessage }), {
       status: 429,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...cors, "Content-Type": "application/json" },
     });
   }
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
     return new Response(JSON.stringify({ error: "AI credits exhausted" }), {
       status: 402,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...cors, "Content-Type": "application/json" },
     });
   }
   if (e instanceof Anthropic.APIError) {
     return new Response(JSON.stringify({ error: `AI error: ${e.status}` }), {
       status: 502,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...cors, "Content-Type": "application/json" },
     });
   }
   return null;
 }
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
 
 const hdr = (headers: any[], name: string) =>
   headers?.find((h: any) => h.name?.toLowerCase() === name.toLowerCase())?.value || "";
@@ -176,7 +172,7 @@ function parseMerchantName(subject: string): string {
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   try {
     const body = await req.json().catch(() => ({}));
@@ -201,7 +197,7 @@ async function handler(req: Request): Promise<Response> {
     } catch (e) {
       return new Response(JSON.stringify({ error: (e as Error).message }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -216,7 +212,7 @@ async function handler(req: Request): Promise<Response> {
       if (!accountNames.length || !merchantNames.length) {
         return new Response(JSON.stringify({ error: "accountNames and merchantNames required" }), {
           status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
         });
       }
 
@@ -239,7 +235,7 @@ async function handler(req: Request): Promise<Response> {
           json: true,
         });
       } catch (e) {
-        const res = aiErrorResponse(e, corsHeaders, "Rate limited, try again in a moment");
+        const res = aiErrorResponse(e, corsHeaders(req), "Rate limited, try again in a moment");
         if (res) return res;
         throw e;
       }
@@ -269,7 +265,7 @@ async function handler(req: Request): Promise<Response> {
       }
 
       return new Response(JSON.stringify({ matches }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -281,7 +277,7 @@ async function handler(req: Request): Promise<Response> {
       if (!threadIds.length) {
         return new Response(JSON.stringify({ error: "threadIds required" }), {
           status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
         });
       }
 
@@ -312,7 +308,7 @@ async function handler(req: Request): Promise<Response> {
       const valid = items.filter(Boolean) as any[];
       if (!valid.length) {
         return new Response(JSON.stringify({ summaries: [] }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
         });
       }
 
@@ -372,7 +368,7 @@ async function handler(req: Request): Promise<Response> {
       try {
         content = await aiText({ prompt, maxTokens: 8000, json: true });
       } catch (e) {
-        const res = aiErrorResponse(e, corsHeaders, "Rate limited, summaries will retry later");
+        const res = aiErrorResponse(e, corsHeaders(req), "Rate limited, summaries will retry later");
         if (res) return res;
         throw e;
       }
@@ -437,7 +433,7 @@ async function handler(req: Request): Promise<Response> {
         });
 
       return new Response(JSON.stringify({ summaries }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -462,7 +458,7 @@ async function handler(req: Request): Promise<Response> {
         if (allThreads.length === 0) {
           return new Response(JSON.stringify({ error: "Gmail request failed", details }), {
             status: listRes.status,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
+            headers: { ...corsHeaders(req), "Content-Type": "application/json" },
           });
         }
         break;
@@ -592,14 +588,14 @@ async function handler(req: Request): Promise<Response> {
     return new Response(
       JSON.stringify({ query: q, count: data.length, truncated, threads: data }),
       {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       },
     );
   } catch (error) {
     console.error("shopify-lt-email-comms error:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

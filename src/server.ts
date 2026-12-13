@@ -1,7 +1,10 @@
+import "./lib/sentry.server";
 import "./lib/error-capture";
 
+import { captureException } from "./lib/sentry.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { generateRequestId, logRequest } from "./lib/request-logger.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -28,7 +31,9 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  const ssrError = consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`);
+  captureException(ssrError);
+  console.error(ssrError);
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -46,15 +51,38 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const requestId = generateRequestId();
+    const start = Date.now();
+    let status = 500;
+
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      status = normalized.status;
+
+      const headers = new Headers(normalized.headers);
+      headers.set("x-request-id", requestId);
+      return new Response(normalized.body, {
+        status: normalized.status,
+        statusText: normalized.statusText,
+        headers,
+      });
     } catch (error) {
+      captureException(error);
       console.error(error);
       return new Response(renderErrorPage(), {
         status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
+        headers: { "content-type": "text/html; charset=utf-8", "x-request-id": requestId },
+      });
+    } finally {
+      const route = new URL(request.url, "http://localhost").pathname;
+      logRequest({
+        request_id: requestId,
+        method: request.method,
+        route,
+        status,
+        duration_ms: Date.now() - start,
       });
     }
   },

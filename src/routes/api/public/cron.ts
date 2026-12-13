@@ -1,15 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { adminClient } from "@/lib/tenant-integrations.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type, x-cron-token",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
 
 /** Jobs that must run once per tenant (the handler needs a tenant_id in the body). */
@@ -63,7 +59,7 @@ async function callJob(origin: string, job: string, body: Record<string, unknown
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   const cronToken = await verifyToken(req);
   if (!cronToken) return json({ error: "Unauthorized" }, 401);

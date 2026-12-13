@@ -1,21 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { userCaller } from "@/lib/api-auth.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 
@@ -24,7 +19,7 @@ async function handler(req: Request): Promise<Response> {
     if (!caller || !caller.isAdmin) {
       return new Response(JSON.stringify({ error: "Admins and managers only" }), {
         status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -32,7 +27,7 @@ async function handler(req: Request): Promise<Response> {
     if (!project_id || !checklist_set_id) {
       return new Response(JSON.stringify({ error: "project_id and checklist_set_id required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -53,7 +48,7 @@ async function handler(req: Request): Promise<Response> {
     if (projErr || !project) {
       return new Response(JSON.stringify({ error: "Project not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -68,7 +63,7 @@ async function handler(req: Request): Promise<Response> {
     if (setErr || !set) {
       return new Response(JSON.stringify({ error: "Checklist set not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -84,7 +79,7 @@ async function handler(req: Request): Promise<Response> {
     if (!templates || templates.length === 0) {
       return new Response(
         JSON.stringify({ error: "No templates in this checklist set", seeded: 0 }),
-        { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 422, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -126,12 +121,12 @@ async function handler(req: Request): Promise<Response> {
 
     return new Response(JSON.stringify({ seeded: rows.length }), {
       status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message ?? "Internal error" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

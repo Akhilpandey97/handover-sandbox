@@ -12,11 +12,7 @@ import { getTenantBranding, type TenantBranding } from "@/lib/tenant-branding.se
 // Triggered by pg_cron every minute, or manually with { schedule_id } to send immediately.
 import { createClient } from "@supabase/supabase-js";
 import { requireInternalCaller } from "@/lib/api-auth.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 const SUPABASE_URL = process.env["SUPABASE_URL"]!;
 const SERVICE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
@@ -263,9 +259,9 @@ async function runSchedule(supa: any, schedule: any) {
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
-  const denied = await requireInternalCaller(req, corsHeaders);
+  const denied = await requireInternalCaller(req, corsHeaders(req));
   if (denied) return denied;
 
   const supa = createClient(SUPABASE_URL, SERVICE_KEY);
@@ -283,7 +279,7 @@ async function handler(req: Request): Promise<Response> {
       if (error || !sched) throw new Error(error?.message || "Schedule not found");
       await runSchedule(supa, sched);
       return new Response(JSON.stringify({ ok: true, sent: 1 }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -313,13 +309,13 @@ async function handler(req: Request): Promise<Response> {
       }
     }
     return new Response(JSON.stringify({ ok: true, sent, checked: due.length }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (e: any) {
     console.error("send-scheduled-tat-report error", e);
     return new Response(JSON.stringify({ ok: false, error: e.message || String(e) }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

@@ -17,9 +17,9 @@ function ownerFor(size: string, arrRaw: number): string {
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
 
-  const denied = await requireInternalCaller(req, corsHeaders);
+  const denied = await requireInternalCaller(req, corsHeaders(req));
   if (denied) return denied;
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
   const { dryRun = false } = await req.json().catch(() => ({}));
@@ -31,7 +31,7 @@ async function handler(req: Request): Promise<Response> {
   if (error)
     return new Response(JSON.stringify({ error: error.message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
 
   const results: any[] = [];
@@ -68,7 +68,7 @@ async function handler(req: Request): Promise<Response> {
   }
 
   return new Response(JSON.stringify({ processed: results.length, results }, null, 2), {
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
   });
 }
 

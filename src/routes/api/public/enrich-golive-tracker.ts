@@ -8,14 +8,14 @@ const SUPABASE_URL = process.env["SUPABASE_URL"]!;
 const SERVICE_ROLE = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
 
   try {
     const { projectIds, month } = await req.json();
     if (!Array.isArray(projectIds) || projectIds.length === 0 || !month) {
       return new Response(JSON.stringify({ error: "projectIds[] and month required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -157,12 +157,12 @@ Return ONLY JSON, nothing else.`;
     }
 
     return new Response(JSON.stringify({ ok: true, count: results.length, results }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (e: any) {
     return new Response(JSON.stringify({ error: String(e?.message || e) }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

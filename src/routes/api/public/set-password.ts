@@ -2,17 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { createClient } from "@supabase/supabase-js";
 import { resolveUserScope } from "@/lib/api-auth.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 async function handler(req: Request): Promise<Response> {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
   try {
@@ -22,14 +17,14 @@ async function handler(req: Request): Promise<Response> {
     if (!userId || !newPassword) {
       return new Response(
         JSON.stringify({ error: "Missing required fields: userId, newPassword" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 400, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
     if (newPassword.length < 6) {
       return new Response(JSON.stringify({ error: "Password must be at least 6 characters" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -38,7 +33,7 @@ async function handler(req: Request): Promise<Response> {
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Missing authorization header" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -62,7 +57,7 @@ async function handler(req: Request): Promise<Response> {
     if (authError || !requester) {
       return new Response(JSON.stringify({ error: "Invalid authorization token" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -73,7 +68,7 @@ async function handler(req: Request): Promise<Response> {
     if (!scope.roles.some((r) => r === "admin" || r === "super_admin")) {
       return new Response(JSON.stringify({ error: "Only tenant admins can set user passwords" }), {
         status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -87,7 +82,7 @@ async function handler(req: Request): Promise<Response> {
       if (!scope.tenantId || scope.tenantId !== targetProfile?.tenant_id) {
         return new Response(
           JSON.stringify({ error: "You can only manage users in your own workspace" }),
-          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          { status: 403, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
         );
       }
     }
@@ -102,7 +97,7 @@ async function handler(req: Request): Promise<Response> {
       console.error("Error updating password:", updateError);
       return new Response(JSON.stringify({ error: updateError.message }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -113,14 +108,14 @@ async function handler(req: Request): Promise<Response> {
         success: true,
         message: "Password updated successfully",
       }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
     );
   } catch (error: unknown) {
     console.error("Error in set-password function:", error);
     const message = error instanceof Error ? error.message : "Internal server error";
     return new Response(JSON.stringify({ error: message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

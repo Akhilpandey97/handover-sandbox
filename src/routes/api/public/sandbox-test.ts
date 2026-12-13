@@ -1,18 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { aiText } from "@/lib/ai-gateway.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
-  const denied = await requireInternalCaller(req, corsHeaders);
+  const denied = await requireInternalCaller(req, corsHeaders(req));
   if (denied) return denied;
 
   try {
@@ -46,7 +42,7 @@ Respond with ONLY valid JSON (no markdown, no explanation):
     const result = JSON.parse(jsonMatch ? jsonMatch[0] : text);
 
     return new Response(JSON.stringify(result), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("Sandbox test error:", error);
@@ -58,7 +54,7 @@ Respond with ONLY valid JSON (no markdown, no explanation):
       }),
       {
         status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       },
     );
   }

@@ -6,13 +6,14 @@ import { createClient } from "@supabase/supabase-js";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { aiText, aiStructured, BACKGROUND_MODEL } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
+import { corsHeaders } from "@/lib/api-cors";
 
 /** The HTTP shape this route has always returned, from an SDK error. */
-function aiError(e: unknown, corsHeaders: Record<string, string>): Response | null {
+function aiError(e: unknown, cors: Record<string, string>): Response | null {
   const body = (error: string, status: number) =>
     new Response(JSON.stringify({ error }), {
       status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...cors, "Content-Type": "application/json" },
     });
   if (e instanceof Anthropic.RateLimitError) return body("Rate limit exceeded.", 429);
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
@@ -21,17 +22,12 @@ function aiError(e: unknown, corsHeaders: Record<string, string>): Response | nu
   return null;
 }
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
-  const denied = await requireInternalCaller(req, corsHeaders);
+  const denied = await requireInternalCaller(req, corsHeaders(req));
   if (denied) return denied;
 
   try {
@@ -116,12 +112,12 @@ ${entriesTxt}`;
         });
         results = out?.results ?? [];
       } catch (e) {
-        const res = aiError(e, corsHeaders);
+        const res = aiError(e, corsHeaders(req));
         if (res) return res;
         throw e;
       }
       return new Response(JSON.stringify({ result: results }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -187,7 +183,7 @@ For EACH merchant, produce:
         });
         results = out?.results ?? [];
       } catch (e) {
-        const res = aiError(e, corsHeaders);
+        const res = aiError(e, corsHeaders(req));
         if (res) return res;
         throw e;
       } finally {
@@ -199,7 +195,7 @@ For EACH merchant, produce:
       results = results.filter((r) => r && known.has(r.id) && r.why && r.recommendation);
 
       return new Response(JSON.stringify({ result: results, model: BACKGROUND_MODEL }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -295,7 +291,7 @@ ${jiraSummary}`;
             json: true,
           })) || "{}";
       } catch (e) {
-        const res = aiError(e, corsHeaders);
+        const res = aiError(e, corsHeaders(req));
         if (res) return res;
         throw e;
       }
@@ -323,7 +319,7 @@ ${jiraSummary}`;
       );
 
       return new Response(JSON.stringify({ result: parsed }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -340,7 +336,7 @@ ${jiraSummary}`;
             json: true,
           })) || "{}";
       } catch (e) {
-        const res = aiError(e, corsHeaders);
+        const res = aiError(e, corsHeaders(req));
         if (res) return res;
         throw e;
       }
@@ -355,7 +351,7 @@ ${jiraSummary}`;
 
       console.log("map_email_fields result:", result);
       return new Response(JSON.stringify({ result }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -385,7 +381,7 @@ ${jiraSummary}`;
             json: true,
           })) || "[]";
       } catch (e) {
-        const res = aiError(e, corsHeaders);
+        const res = aiError(e, corsHeaders(req));
         if (res) return res;
         throw e;
       }
@@ -393,7 +389,7 @@ ${jiraSummary}`;
       const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : [];
 
       return new Response(JSON.stringify({ result: parsed }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -434,18 +430,18 @@ Transfer History: ${project.transferHistory?.length || 0} transfers
           maxTokens: 500,
         })) || "Unable to generate insights.";
     } catch (e) {
-      const res = aiError(e, corsHeaders);
+      const res = aiError(e, corsHeaders(req));
       if (res) return res;
       throw e;
     }
 
     return new Response(JSON.stringify({ result: content }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (error) {
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

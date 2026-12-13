@@ -11,6 +11,7 @@ import {
   vttToPlainText,
 } from "@/lib/meeting-transcripts.server";
 import { analyseMeeting } from "./analyse-meeting";
+import { corsHeaders } from "@/lib/api-cors";
 
 /**
  * Fetches transcripts for finished Google Meet and Teams calls.
@@ -21,16 +22,10 @@ import { analyseMeeting } from "./analyse-meeting";
  * so one provider outage cannot stall the rest.
  */
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-cron-token",
-};
-
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
 
 type Creds = TenantIntegrations;
@@ -174,9 +169,9 @@ async function fetchTeamsTranscript(
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
-  const denied = await requireInternalCaller(req, corsHeaders);
+  const denied = await requireInternalCaller(req, corsHeaders(req));
   if (denied) return denied;
 
   const results: Record<string, unknown>[] = [];

@@ -3,11 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import * as XLSX from "xlsx";
 import { signStorageUrl } from "@/lib/storage-sign.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 const SUPABASE_URL = process.env["SUPABASE_URL"]!;
 const SUPABASE_SERVICE_ROLE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
@@ -71,7 +67,7 @@ async function generateAndUploadExcel(adminClient: any, session: any) {
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
   const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -83,7 +79,7 @@ async function handler(req: Request): Promise<Response> {
     if (!token) {
       return new Response(JSON.stringify({ error: "Token required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -96,7 +92,7 @@ async function handler(req: Request): Promise<Response> {
     if (sessionError || !session) {
       return new Response(JSON.stringify({ error: "Invalid or expired BRD link" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -142,7 +138,7 @@ async function handler(req: Request): Promise<Response> {
           responses: responsesMap,
         }),
         {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
         },
       );
     }
@@ -152,7 +148,7 @@ async function handler(req: Request): Promise<Response> {
       if (session.status === "completed") {
         return new Response(JSON.stringify({ error: "This BRD has already been completed" }), {
           status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
         });
       }
 
@@ -212,19 +208,19 @@ async function handler(req: Request): Promise<Response> {
             csv_url: csvUrl,
           }),
           {
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
+            headers: { ...corsHeaders(req), "Content-Type": "application/json" },
           },
         );
       }
 
       return new Response(JSON.stringify({ success: true, message: "Responses saved" }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (e) {
     console.error("brd-form-api error:", e);
@@ -232,7 +228,7 @@ async function handler(req: Request): Promise<Response> {
       JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
       {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       },
     );
   }

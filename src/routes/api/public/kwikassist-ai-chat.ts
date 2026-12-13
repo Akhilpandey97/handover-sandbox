@@ -4,14 +4,10 @@ import { getTenantBranding } from "@/lib/tenant-branding.server";
 import { portalCaller, userCaller, unauthorized } from "@/lib/api-auth.server";
 import { aiText, BUDDY_MODEL } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   try {
     const { messages, merchant_name, faqs = [], token } = await req.json();
@@ -22,7 +18,7 @@ async function handler(req: Request): Promise<Response> {
     // open to anonymous callers.
     const portal = await portalCaller(token);
     const signedIn = portal ? null : await userCaller(req);
-    if (!portal && !signedIn) return unauthorized(corsHeaders);
+    if (!portal && !signedIn) return unauthorized(corsHeaders(req));
 
     let tenantId: string | null = portal?.tenantId ?? signedIn?.tenantId ?? null;
     if (portal && !tenantId) {
@@ -55,14 +51,14 @@ Use the merchant-specific FAQ content first when it answers the question. Keep a
       "Sorry, I couldn't process that.";
 
     return new Response(JSON.stringify({ reply }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (e) {
     // Keep the rate-limit and billing cases distinct, as the gateway used to.
     if (e instanceof Anthropic.RateLimitError) {
       return new Response(JSON.stringify({ error: "Rate limited" }), {
         status: 429,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
     if (
@@ -71,12 +67,12 @@ Use the merchant-specific FAQ content first when it answers the question. Keep a
     ) {
       return new Response(JSON.stringify({ error: "AI credentials rejected" }), {
         status: 402,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
     return new Response(JSON.stringify({ error: (e as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

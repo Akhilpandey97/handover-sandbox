@@ -7,11 +7,7 @@ import {
 
 import { createClient } from "@supabase/supabase-js";
 import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 const ALLOWED_OWNERS = ["ankit@gokwik.co", "rohit.singh@gokwik.co", "deepak.sharma@gokwik.co"];
 
@@ -28,20 +24,20 @@ function getHeader(headers: any[], name: string): string {
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   try {
     const { id, owner_email } = await req.json();
     if (!id || !owner_email) {
       return new Response(JSON.stringify({ error: "id and owner_email are required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
     if (!ALLOWED_OWNERS.includes(owner_email)) {
       return new Response(JSON.stringify({ error: "Invalid owner" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -59,7 +55,7 @@ async function handler(req: Request): Promise<Response> {
     if (rowErr || !row) {
       return new Response(JSON.stringify({ error: "Merchant not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -75,7 +71,7 @@ async function handler(req: Request): Promise<Response> {
       const t = await msgRes.text();
       return new Response(JSON.stringify({ error: "Failed to fetch email", details: t }), {
         status: msgRes.status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
     const msg = await msgRes.json();
@@ -151,7 +147,7 @@ async function handler(req: Request): Promise<Response> {
       const t = await sendRes.text();
       return new Response(JSON.stringify({ error: "Failed to send reply", details: t }), {
         status: sendRes.status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -166,13 +162,13 @@ async function handler(req: Request): Promise<Response> {
         message: `Assigned to ${owner_email} and replied on thread.`,
       }),
       {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       },
     );
   } catch (e: any) {
     return new Response(JSON.stringify({ error: e.message || String(e) }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

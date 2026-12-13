@@ -3,17 +3,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { resolveUserScope } from "@/lib/api-auth.server";
 import { createWorkspaceUser } from "@/lib/users.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 async function handler(req: Request): Promise<Response> {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
   try {
@@ -23,7 +18,7 @@ async function handler(req: Request): Promise<Response> {
     if (!email || !password || !name || !team) {
       return new Response(
         JSON.stringify({ error: "Missing required fields: email, password, name, team" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 400, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -32,7 +27,7 @@ async function handler(req: Request): Promise<Response> {
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Missing authorization header" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -57,7 +52,7 @@ async function handler(req: Request): Promise<Response> {
     if (authError || !requester) {
       return new Response(JSON.stringify({ error: "Invalid authorization token" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -68,7 +63,7 @@ async function handler(req: Request): Promise<Response> {
     if (!scope.roles.some((r) => r === "admin" || r === "super_admin")) {
       return new Response(JSON.stringify({ error: "Only tenant admins can create users" }), {
         status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -78,7 +73,7 @@ async function handler(req: Request): Promise<Response> {
     if (!resolvedTenantId) {
       return new Response(JSON.stringify({ error: "No workspace to add this person to" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -96,7 +91,7 @@ async function handler(req: Request): Promise<Response> {
       console.error("Error creating user:", createError);
       return new Response(JSON.stringify({ error: (createError as Error).message }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -112,14 +107,14 @@ async function handler(req: Request): Promise<Response> {
           team,
         },
       }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
     );
   } catch (error: unknown) {
     console.error("Error in create-user function:", error);
     const message = error instanceof Error ? error.message : "Internal server error";
     return new Response(JSON.stringify({ error: message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

@@ -7,11 +7,7 @@ import {
 
 import { createClient } from "@supabase/supabase-js";
 import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 // The internal Gmail account whose mailbox we read.
 const INTERNAL_EMAIL = "akhil.pandey@gokwik.co";
@@ -55,7 +51,7 @@ function extractBodies(payload: any): { text: string; html: string } {
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
   try {
@@ -74,7 +70,7 @@ async function handler(req: Request): Promise<Response> {
         JSON.stringify({
           error: "Gmail connector not linked. Please connect Gmail in project settings.",
         }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 400, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -89,7 +85,7 @@ async function handler(req: Request): Promise<Response> {
     if (!project_id || !tenant_id) {
       return new Response(JSON.stringify({ error: "project_id and tenant_id are required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -105,7 +101,7 @@ async function handler(req: Request): Promise<Response> {
     if (projectError || !project) {
       return new Response(JSON.stringify({ error: "Project not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -115,7 +111,7 @@ async function handler(req: Request): Promise<Response> {
           threads: [],
           message: "No merchant_name or contact_email set for this project.",
         }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -147,7 +143,7 @@ async function handler(req: Request): Promise<Response> {
       console.error("Gmail API error:", searchData.error);
       return new Response(
         JSON.stringify({ error: `Gmail API error: ${searchData.error.message}` }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 500, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -158,7 +154,7 @@ async function handler(req: Request): Promise<Response> {
     if (threads.length === 0) {
       return new Response(
         JSON.stringify({ threads: [], message: "No email threads found in the last 180 days." }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -257,13 +253,13 @@ async function handler(req: Request): Promise<Response> {
         total: threadDetails.length,
         message: `Fetched ${threadDetails.length} thread(s) for ${searchLabel}`,
       }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
     );
   } catch (error) {
     console.error("Error in fetch-project-emails:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

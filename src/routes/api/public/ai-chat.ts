@@ -126,11 +126,11 @@ async function terminologyLine(
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Use POST" }, 405, corsHeaders);
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
+  if (req.method !== "POST") return json({ error: "Use POST" }, 405, corsHeaders(req));
 
   const caller = await buddyCaller(req);
-  if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders);
+  if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders(req));
 
   const body = (await req.json().catch(() => ({}))) as {
     messages?: ClientMessage[];
@@ -145,7 +145,7 @@ async function handler(req: Request): Promise<Response> {
         m.content.trim(),
     )
     .slice(-30);
-  if (history.length === 0) return json({ error: "Ask Buddy something first." }, 400, corsHeaders);
+  if (history.length === 0) return json({ error: "Ask Buddy something first." }, 400, corsHeaders(req));
 
   const settings = await loadBuddySettings(caller);
 
@@ -446,7 +446,7 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
   });
 
   return new Response(stream, {
-    headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
+    headers: { ...corsHeaders(req), "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
   });
 }
 
