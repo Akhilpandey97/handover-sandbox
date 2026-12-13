@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { createClient } from "@supabase/supabase-js";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 const ALLOWED_MIME_TYPES = [
   "application/pdf",
@@ -27,7 +23,7 @@ const ALLOWED_MIME_TYPES = [
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
   try {
@@ -49,7 +45,7 @@ async function handler(req: Request): Promise<Response> {
         JSON.stringify({ error: "Missing required fields: file, project_id, field" }),
         {
           status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
         },
       );
     }
@@ -67,7 +63,7 @@ async function handler(req: Request): Promise<Response> {
         JSON.stringify({ error: `Invalid field: ${field}. Allowed: ${ALLOWED_FIELDS.join(", ")}` }),
         {
           status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
         },
       );
     }
@@ -81,7 +77,7 @@ async function handler(req: Request): Promise<Response> {
         }),
         {
           status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
         },
       );
     }
@@ -90,7 +86,7 @@ async function handler(req: Request): Promise<Response> {
     if (file.size > 20 * 1024 * 1024) {
       return new Response(JSON.stringify({ error: "File too large. Max 20MB." }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -129,13 +125,13 @@ async function handler(req: Request): Promise<Response> {
 
     return new Response(JSON.stringify({ url: publicUrl, field, project_id: projectId }), {
       status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("Upload error:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

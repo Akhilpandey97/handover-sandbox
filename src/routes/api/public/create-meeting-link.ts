@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { userCaller } from "@/lib/api-auth.server";
 import { getTenantIntegrations, requireCred } from "@/lib/tenant-integrations.server";
+import { corsHeaders } from "@/lib/api-cors";
 
 /**
  * Creates a real meeting in the tenant's own provider account and hands back
@@ -11,15 +12,10 @@ import { getTenantIntegrations, requireCred } from "@/lib/tenant-integrations.se
  * manual link box.
  */
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
 
 interface Body {
@@ -189,7 +185,7 @@ async function teamsLink(
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   const caller = await userCaller(req);
   if (!caller) return json({ error: "Unauthorized" }, 401);

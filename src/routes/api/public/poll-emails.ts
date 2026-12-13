@@ -9,11 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { GMAIL_API, gmailHeaders } from "@/lib/google-mail.server";
 import { kickWorkflows } from "@/lib/workflows.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 // Parse INR currency strings like "INR 1,571,461.88" to number
 function parseINR(str: string): number {
@@ -149,10 +145,10 @@ async function replyWithAssignedCE(
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
-  const denied = await requireInternalCaller(req, corsHeaders);
+  const denied = await requireInternalCaller(req, corsHeaders(req));
   if (denied) return denied;
 
   try {
@@ -165,7 +161,7 @@ async function handler(req: Request): Promise<Response> {
     if (!tenantId) {
       return new Response(JSON.stringify({ error: "tenant_id is required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -176,7 +172,7 @@ async function handler(req: Request): Promise<Response> {
     } catch (e) {
       return new Response(JSON.stringify({ error: (e as Error).message }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -217,7 +213,7 @@ async function handler(req: Request): Promise<Response> {
         JSON.stringify({
           error: `Gmail API error: ${searchData?.error?.message || searchData?.message || JSON.stringify(searchData)}`,
         }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 500, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -225,7 +221,7 @@ async function handler(req: Request): Promise<Response> {
     if (messages.length === 0) {
       return new Response(JSON.stringify({ message: "No matching emails found", query }), {
         status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -246,7 +242,7 @@ async function handler(req: Request): Promise<Response> {
           message: "All matching emails already processed",
           total: messages.length,
         }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -503,13 +499,13 @@ async function handler(req: Request): Promise<Response> {
         auto_created: autoCreated,
         emails: results,
       }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
     );
   } catch (error) {
     console.error("Error in poll-emails:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

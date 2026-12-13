@@ -6,11 +6,7 @@ import {
 } from "@/lib/tenant-integrations.server";
 
 import { createClient } from "@supabase/supabase-js";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 // Convert Atlassian Document Format → plain text (best-effort).
 function adfToText(node: any): string {
@@ -39,7 +35,7 @@ function arr(v: any): string[] {
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   try {
     const SUPABASE_URL = process.env["SUPABASE_URL"]!;
@@ -56,7 +52,7 @@ async function handler(req: Request): Promise<Response> {
     if (!JIRA_BASE_URL || !JIRA_EMAIL || !JIRA_API_TOKEN) {
       return new Response(JSON.stringify({ error: "Jira credentials not configured." }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -66,7 +62,7 @@ async function handler(req: Request): Promise<Response> {
     if (!project_id || !tenant_id) {
       return new Response(JSON.stringify({ error: "project_id and tenant_id are required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -82,7 +78,7 @@ async function handler(req: Request): Promise<Response> {
     if (projectError || !project) {
       return new Response(JSON.stringify({ error: "Project not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -104,7 +100,7 @@ async function handler(req: Request): Promise<Response> {
     if (jqlClauses.length === 0) {
       return new Response(
         JSON.stringify({ tickets: [], message: "No merchant_name or valid MID to search." }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -165,7 +161,7 @@ async function handler(req: Request): Promise<Response> {
       console.error("Jira API error:", jiraRes.status, errText);
       return new Response(
         JSON.stringify({ error: `Jira API error (${jiraRes.status}): ${errText.slice(0, 500)}` }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        { status: 500, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
       );
     }
 
@@ -246,13 +242,13 @@ async function handler(req: Request): Promise<Response> {
         total: records.length,
         message: `Fetched ${records.length} Jira ticket(s)`,
       }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/json" } },
     );
   } catch (error) {
     console.error("Error in fetch-project-jira-tickets:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

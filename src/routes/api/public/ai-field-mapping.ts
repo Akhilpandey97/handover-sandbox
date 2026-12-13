@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireInternalCaller } from "@/lib/api-auth.server";
 import { aiText } from "@/lib/ai-gateway.server";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders } from "@/lib/api-cors";
 
 const PROJECT_FIELDS = [
   { key: "merchant_name", label: "Merchant/Brand Name", required: true },
@@ -32,10 +28,10 @@ const PROJECT_FIELDS = [
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders(req) });
   }
 
-  const denied = await requireInternalCaller(req, corsHeaders);
+  const denied = await requireInternalCaller(req, corsHeaders(req));
   if (denied) return denied;
 
   try {
@@ -44,7 +40,7 @@ async function handler(req: Request): Promise<Response> {
     if (!csvHeaders || !Array.isArray(csvHeaders)) {
       return new Response(JSON.stringify({ error: "csvHeaders array required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" },
       });
     }
 
@@ -94,13 +90,13 @@ Example output:
     }
 
     return new Response(JSON.stringify({ mapping, projectFields: PROJECT_FIELDS }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("Field mapping error:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req), "Content-Type": "application/json" },
     });
   }
 }

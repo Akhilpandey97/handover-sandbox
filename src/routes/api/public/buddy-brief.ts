@@ -128,9 +128,9 @@ const leadFinding = (verdict: RiskVerdict): RiskFinding =>
   [...verdict.findings].sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity])[0];
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
   const caller = await buddyCaller(req);
-  if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders);
+  if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders(req));
 
   const body = (await req.json().catch(() => ({}))) as { project_id?: string };
   const settings = await loadBuddySettings(caller);
@@ -150,7 +150,7 @@ async function handler(req: Request): Promise<Response> {
       .maybeSingle();
     const p = projectRow as any;
     if (!p || (!caller.portfolio && p.assigned_owner !== caller.userId)) {
-      return json({ summary: null, suggestions: [] }, 200, corsHeaders);
+      return json({ summary: null, suggestions: [] }, 200, corsHeaders(req));
     }
 
     const [items, meetings, risks, teamNames, nextTeamMap] = await Promise.all([
@@ -245,7 +245,7 @@ async function handler(req: Request): Promise<Response> {
     return json(
       { summary: parts.join(" · ") || null, suggestions: suggestions.slice(0, 5) },
       200,
-      corsHeaders,
+      corsHeaders(req),
     );
   }
 
@@ -257,7 +257,7 @@ async function handler(req: Request): Promise<Response> {
         .then((o) => ({ set_up: o.progress.set_up, total: o.progress.total }))
         .catch(() => null)
     : null;
-  if (!settings.brief_enabled) return json({ enabled: false, setup }, 200, corsHeaders);
+  if (!settings.brief_enabled) return json({ enabled: false, setup }, 200, corsHeaders(req));
 
   // Live projects stay in the query: the dashboard counts them in its totals.
   let q = c
@@ -516,7 +516,7 @@ async function handler(req: Request): Promise<Response> {
       setup,
     },
     200,
-    corsHeaders,
+    corsHeaders(req),
   );
 }
 

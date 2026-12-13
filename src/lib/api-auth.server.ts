@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { setSentryUser } from "./sentry.server";
 
 /**
  * Shared authentication for the `/api/public/*` routes.
@@ -128,6 +129,7 @@ export async function userCaller(req: Request): Promise<Caller | null> {
     if (!user) return null;
 
     const { tenantId, roles } = await resolveUserScope(client, user.id);
+    if (tenantId) setSentryUser(user.id, tenantId);
     return {
       kind: "user",
       userId: user.id,

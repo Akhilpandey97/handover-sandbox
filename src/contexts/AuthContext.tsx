@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { logActivity } from "@/hooks/useActivityLogs";
 import { User, Session } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { Sentry } from "@/lib/sentry-browser";
 
 import { TeamRole } from "@/data/teams";
 
@@ -205,6 +206,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (lookup.status === "ok") {
           setCurrentUser(lookup.user);
           setAccessError(null);
+          Sentry.setUser({ id: lookup.user.id, email: lookup.user.email });
+          Sentry.setTag("tenant_id", lookup.user.tenantId ?? "unknown");
           // Password sign-in records this itself; this covers the SSO redirect,
           // which lands here rather than in login().
           if (session.user.app_metadata?.provider !== "email") {

@@ -10,12 +10,14 @@ import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import { nitro } from "nitro/vite";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 
 export default defineConfig({
   server: {
     host: "::",
     port: 8080,
   },
+  build: { sourcemap: true },
   plugins: [
     tsConfigPaths({ projects: ["./tsconfig.json"] }),
     tailwindcss(),
@@ -25,6 +27,14 @@ export default defineConfig({
     }),
     nitro(),
     viteReact(),
+    sentryVitePlugin({
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      release: { name: process.env.SENTRY_RELEASE },
+      sourcemaps: { filesToDeleteAfterUpload: [".output/**/*.map"] },
+      disable: !process.env.SENTRY_AUTH_TOKEN,
+    }),
   ],
   resolve: {
     alias: { "@": `${process.cwd()}/src` },

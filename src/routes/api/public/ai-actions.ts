@@ -51,11 +51,11 @@ async function redactChat(
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Use POST" }, 405, corsHeaders);
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
+  if (req.method !== "POST") return json({ error: "Use POST" }, 405, corsHeaders(req));
 
   const caller = await buddyCaller(req);
-  if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders);
+  if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders(req));
 
   const body = (await req.json().catch(() => ({}))) as {
     mode?: "preview" | "execute" | "undo";
@@ -69,14 +69,14 @@ async function handler(req: Request): Promise<Response> {
     return json(
       { error: "Your role can't make changes through Buddy. A manager or admin can." },
       403,
-      corsHeaders,
+      corsHeaders(req),
     );
   }
 
   try {
     if (mode === "undo") {
-      if (!body.log_id) return json({ error: "Nothing to undo." }, 400, corsHeaders);
-      return json(await undoAction(caller, body.log_id), 200, corsHeaders);
+      if (!body.log_id) return json({ error: "Nothing to undo." }, 400, corsHeaders(req));
+      return json(await undoAction(caller, body.log_id), 200, corsHeaders(req));
     }
 
     const name = String(body.action || "");
@@ -85,11 +85,11 @@ async function handler(req: Request): Promise<Response> {
       return json(
         { error: `Buddy doesn't know how to ${name.replace(/_/g, " ") || "do that"}.` },
         400,
-        corsHeaders,
+        corsHeaders(req),
       );
 
     if (def.requires === "admin" && !hasRole(caller.roles, "admin")) {
-      return json({ error: `${def.label} is for workspace admins.` }, 403, corsHeaders);
+      return json({ error: `${def.label} is for workspace admins.` }, 403, corsHeaders(req));
     }
     if (caller.ownScopeOnly && (def as { portfolioOnly?: boolean }).portfolioOnly) {
       return json(
@@ -97,18 +97,18 @@ async function handler(req: Request): Promise<Response> {
           error: `${def.label} covers more than the projects assigned to you. A manager or admin can do that.`,
         },
         403,
-        corsHeaders,
+        corsHeaders(req),
       );
     }
     const settings = await loadBuddySettings(caller);
     if (settings.disabled_actions.includes(name)) {
-      return json({ error: `${def.label} is switched off for this workspace.` }, 403, corsHeaders);
+      return json({ error: `${def.label} is switched off for this workspace.` }, 403, corsHeaders(req));
     }
     const ctx = { req, bulkLimit: settings.bulk_limit || DEFAULT_BULK_LIMIT };
     const params = body.params || {};
 
     if (mode === "preview") {
-      return json(await def.preview(caller, params, ctx), 200, corsHeaders);
+      return json(await def.preview(caller, params, ctx), 200, corsHeaders(req));
     }
 
     const outcome = await def.execute(caller, params, ctx);
@@ -154,7 +154,7 @@ async function handler(req: Request): Promise<Response> {
         redact: outcome.secrets?.length ? outcome.secrets : undefined,
       },
       200,
-      corsHeaders,
+      corsHeaders(req),
     );
   } catch (e) {
     const message = e instanceof Error ? e.message : "Something went wrong.";
@@ -182,7 +182,7 @@ async function handler(req: Request): Promise<Response> {
         );
     }
     if (!isActionError(e)) console.error("ai-actions error:", e);
-    return json({ error: message }, isActionError(e) ? 400 : 500, corsHeaders);
+    return json({ error: message }, isActionError(e) ? 400 : 500, corsHeaders(req));
   }
 }
 

@@ -10,6 +10,7 @@ import { portalUrl, projectUrl } from "@/lib/app-links.server";
 
 import { createClient } from "@supabase/supabase-js";
 import { signStorageUrl, storageObjectPath } from "@/lib/storage-sign.server";
+import { corsHeaders } from "@/lib/api-cors";
 
 function adfToText(node: any): string {
   if (!node) return "";
@@ -93,16 +94,10 @@ async function fetchJiraCredentials(merchantName: string, tenantId?: string | nu
   }
 }
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
-};
-
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
 
 async function notifyTeamOfPortalAction(
@@ -198,7 +193,7 @@ async function notifyTeamOfPortalAction(
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
 
   const supabase = createClient(
     process.env["SUPABASE_URL"]!,

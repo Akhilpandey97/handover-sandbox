@@ -3,6 +3,7 @@ import { adminClient } from "@/lib/tenant-integrations.server";
 import { authenticateRequest, unauthorized } from "@/lib/api-auth.server";
 import { aiStructured, BACKGROUND_MODEL } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
+import { corsHeaders } from "@/lib/api-cors";
 
 /**
  * The AI layer behind a checklist meeting.
@@ -17,15 +18,10 @@ import Anthropic from "@anthropic-ai/sdk";
  * provider webhook posts to, and the transcript poller.
  */
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(), "Content-Type": "application/json" },
   });
 
 export const MEETING_AI_AUTHOR = "Meeting AI";
@@ -298,14 +294,14 @@ export async function analyseMeeting(
 }
 
 async function handler(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
 
   // Being signed in is not the same as owning the meeting. This route writes
   // with the service role, which ignores RLS, so the tenant has to be checked
   // here or any signed-in user could paste a transcript onto another
   // workspace's call and have the minutes posted on their project.
   const caller = await authenticateRequest(req);
-  if (!caller) return unauthorized(corsHeaders);
+  if (!caller) return unauthorized(corsHeaders(req));
 
   try {
     const body = await req.json().catch(() => ({}));
