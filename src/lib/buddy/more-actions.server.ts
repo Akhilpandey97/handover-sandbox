@@ -330,7 +330,6 @@ const MORE: Record<string, ActionDef> = {
         .from("projects")
         .update({
           current_owner_team: next,
-          current_stage: next,
           pending_acceptance: true,
           assigned_owner: assignee?.id || null,
         })
