@@ -3,6 +3,7 @@ import { adminClient } from "@/lib/tenant-integrations.server";
 import { getTenantBranding } from "@/lib/tenant-branding.server";
 import { portalCaller, userCaller, unauthorized } from "@/lib/api-auth.server";
 import { aiText, BUDDY_MODEL } from "@/lib/ai-gateway.server";
+import { checkAiLimit, isProductEnabled } from "@/lib/ai-usage.server";
 import Anthropic from "@anthropic-ai/sdk";
 import { corsHeaders } from "@/lib/api-cors";
 
@@ -30,6 +31,24 @@ async function handler(req: Request): Promise<Response> {
         .eq("id", portal.projectId)
         .maybeSingle();
       tenantId = (proj as { tenant_id: string | null } | null)?.tenant_id ?? null;
+    }
+
+    // Product gate + AI limit
+    if (tenantId) {
+      const [portalEnabled, aiLimit] = await Promise.all([
+        isProductEnabled(tenantId, "customer_portal"),
+        checkAiLimit(tenantId),
+      ]);
+      if (!portalEnabled)
+        return new Response(JSON.stringify({ error: "Customer Portal is not enabled for this workspace." }), {
+          status: 403,
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+        });
+      if (!aiLimit.allowed)
+        return new Response(JSON.stringify({ error: aiLimit.reason }), {
+          status: 429,
+          headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+        });
     }
 
     const { orgName } = await getTenantBranding(tenantId);

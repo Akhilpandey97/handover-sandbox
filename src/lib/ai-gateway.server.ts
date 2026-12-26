@@ -124,10 +124,17 @@ export async function aiStructured<T = Record<string, unknown>>(opts: {
   return call ? (call.input as T) : null;
 }
 
+/** Token counts from a single AI call. */
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 /** What a caller of aiStream sees, in the order the model produces it. */
 export type AiStreamEvent =
   | { type: "text"; text: string }
   | { type: "tool_call"; id: string; name: string; input: Record<string, unknown> }
+  | { type: "usage"; usage: AiUsage }
   | { type: "end"; stopReason: string | null };
 
 /**
@@ -172,6 +179,13 @@ export async function* aiStream(opts: {
     }
   }
 
+  yield {
+    type: "usage",
+    usage: {
+      inputTokens: final.usage?.input_tokens ?? 0,
+      outputTokens: final.usage?.output_tokens ?? 0,
+    },
+  };
   yield { type: "end", stopReason: final.stop_reason };
   return final;
 }

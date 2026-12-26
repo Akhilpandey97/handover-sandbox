@@ -44,7 +44,16 @@ import {
   FolderKanban,
   ShieldCheck,
   KeyRound,
+  Settings2,
+  Bot,
+  Globe,
+  Zap,
 } from "lucide-react";
+
+interface EnabledProducts {
+  buddy: boolean;
+  customer_portal: boolean;
+}
 
 interface Tenant {
   id: string;
@@ -52,8 +61,18 @@ interface Tenant {
   slug: string;
   logo_url: string | null;
   is_active: boolean;
+  ai_monthly_limit: number | null;
+  enabled_products: EnabledProducts | null;
   created_at: string;
   updated_at: string;
+}
+
+interface AiUsageRow {
+  tenant_id: string;
+  month: string;
+  input_tokens: number;
+  output_tokens: number;
+  request_count: number;
 }
 
 interface TenantStats {
@@ -120,6 +139,13 @@ export const TenantManagement = () => {
   const [newPassword, setNewPassword] = useState("");
   const [isSettingPassword, setIsSettingPassword] = useState(false);
 
+  // Config dialog state
+  const [configTenant, setConfigTenant] = useState<Tenant | null>(null);
+  const [configProducts, setConfigProducts] = useState<EnabledProducts>({ buddy: true, customer_portal: true });
+  const [configAiLimit, setConfigAiLimit] = useState<string>("");
+  const [aiUsage, setAiUsage] = useState<AiUsageRow | null>(null);
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+
   // Form state
   const [tenantName, setTenantName] = useState("");
   const [tenantSlug, setTenantSlug] = useState("");
@@ -139,7 +165,7 @@ export const TenantManagement = () => {
         .select("*")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      setTenants(data || []);
+      setTenants((data || []) as unknown as Tenant[]);
 
       // Counts across every workspace come from one server-side function: the
       // database keeps a super admin's direct reads inside the current workspace.
@@ -225,6 +251,50 @@ export const TenantManagement = () => {
       toast.error(err.message || "Failed to set password");
     } finally {
       setIsSettingPassword(false);
+    }
+  };
+
+  const openConfigDialog = async (tenant: Tenant) => {
+    setConfigTenant(tenant);
+    const products = tenant.enabled_products ?? { buddy: true, customer_portal: true };
+    setConfigProducts({ buddy: products.buddy !== false, customer_portal: products.customer_portal !== false });
+    setConfigAiLimit(tenant.ai_monthly_limit != null ? String(tenant.ai_monthly_limit) : "");
+    setAiUsage(null);
+    // Load current month usage
+    const month = new Date().toISOString().slice(0, 7);
+    const { data } = await (supabase as any)
+      .from("ai_usage")
+      .select("*")
+      .eq("tenant_id", tenant.id)
+      .eq("month", month)
+      .maybeSingle();
+    if (data) setAiUsage(data as AiUsageRow);
+  };
+
+  const handleSaveConfig = async () => {
+    if (!configTenant) return;
+    setIsSavingConfig(true);
+    try {
+      const limit = configAiLimit.trim() === "" ? null : Math.max(0, parseInt(configAiLimit, 10));
+      if (configAiLimit.trim() !== "" && (isNaN(limit as number) || (limit as number) < 0)) {
+        toast.error("AI limit must be a positive number or empty for unlimited");
+        return;
+      }
+      const { error } = await (supabase as any)
+        .from("tenants")
+        .update({
+          ai_monthly_limit: limit,
+          enabled_products: configProducts,
+        })
+        .eq("id", configTenant.id);
+      if (error) throw error;
+      toast.success(`Configuration updated for ${configTenant.name}`);
+      setConfigTenant(null);
+      fetchTenants();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to save configuration");
+    } finally {
+      setIsSavingConfig(false);
     }
   };
 
@@ -480,6 +550,14 @@ export const TenantManagement = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Products & AI limits"
+                            onClick={() => openConfigDialog(tenant)}
+                          >
+                            <Settings2 className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -766,6 +844,123 @@ export const TenantManagement = () => {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Products & AI Limits Dialog */}
+      <Dialog open={!!configTenant} onOpenChange={(o) => { if (!o) setConfigTenant(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings2 className="h-4 w-4" />
+              {configTenant?.name} — Configuration
+            </DialogTitle>
+            <DialogDescription>
+              Enable or disable products and set AI usage limits for this workspace.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-5 py-2">
+            {/* Product toggles */}
+            <div className="space-y-3">
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Products</Label>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <Bot className="h-4 w-4 text-primary" />
+                    <div>
+                      <p className="text-sm font-medium">Buddy</p>
+                      <p className="text-xs text-muted-foreground">AI assistant for the workspace</p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={configProducts.buddy}
+                    onCheckedChange={(v) => setConfigProducts((p) => ({ ...p, buddy: v }))}
+                  />
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <Globe className="h-4 w-4 text-primary" />
+                    <div>
+                      <p className="text-sm font-medium">Customer Portal</p>
+                      <p className="text-xs text-muted-foreground">Merchant-facing portal with AI chat</p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={configProducts.customer_portal}
+                    onCheckedChange={(v) => setConfigProducts((p) => ({ ...p, customer_portal: v }))}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* AI usage limit */}
+            <div className="space-y-3">
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">AI Usage</Label>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-warning-strong" />
+                  <Label className="text-sm">Monthly token limit</Label>
+                </div>
+                <Input
+                  type="number"
+                  value={configAiLimit}
+                  onChange={(e) => setConfigAiLimit(e.target.value)}
+                  placeholder="Unlimited"
+                  min={0}
+                  step={100000}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Leave empty for unlimited. 1M tokens ≈ $3–15 depending on model.
+                </p>
+              </div>
+              {aiUsage && (
+                <div className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
+                  <p className="font-medium">This month's usage</p>
+                  <div className="mt-1 grid grid-cols-3 gap-2 text-xs text-muted-foreground">
+                    <div>
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {((aiUsage.input_tokens + aiUsage.output_tokens) / 1_000_000).toFixed(2)}M
+                      </span>
+                      <br />tokens
+                    </div>
+                    <div>
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {aiUsage.request_count.toLocaleString()}
+                      </span>
+                      <br />requests
+                    </div>
+                    <div>
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {configAiLimit.trim()
+                          ? `${Math.max(0, Math.round(100 - ((aiUsage.input_tokens + aiUsage.output_tokens) / parseInt(configAiLimit, 10)) * 100))}%`
+                          : "∞"}
+                      </span>
+                      <br />remaining
+                    </div>
+                  </div>
+                  {configAiLimit.trim() && parseInt(configAiLimit, 10) > 0 && (
+                    <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{
+                          width: `${Math.min(100, ((aiUsage.input_tokens + aiUsage.output_tokens) / parseInt(configAiLimit, 10)) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+              {!aiUsage && (
+                <p className="text-xs text-muted-foreground italic">No AI usage this month.</p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfigTenant(null)}>Cancel</Button>
+            <Button onClick={handleSaveConfig} disabled={isSavingConfig}>
+              {isSavingConfig ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...</> : "Save"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -27,6 +27,7 @@ import { loadBuddySettings } from "@/lib/buddy/settings.server";
 import { drainQueue } from "@/lib/workflows.server";
 import { UNDO_WINDOW_MS } from "@/lib/buddy/actions.server";
 import { aiStream, BUDDY_MODEL } from "@/lib/ai-gateway.server";
+import { checkAiLimit, isProductEnabled, recordUsage } from "@/lib/ai-usage.server";
 import Anthropic from "@anthropic-ai/sdk";
 
 /**
@@ -134,6 +135,16 @@ async function handler(req: Request): Promise<Response> {
 
   const caller = await buddyCaller(req);
   if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders(req));
+
+  // Product gate + AI usage limit
+  const [buddyEnabled, aiLimit] = await Promise.all([
+    isProductEnabled(caller.tenantId, "buddy"),
+    checkAiLimit(caller.tenantId),
+  ]);
+  if (!buddyEnabled)
+    return json({ error: "Buddy is not enabled for this workspace. Contact your administrator." }, 403, corsHeaders(req));
+  if (!aiLimit.allowed)
+    return json({ error: aiLimit.reason }, 429, corsHeaders(req));
 
   const body = (await req.json().catch(() => ({}))) as {
     messages?: ClientMessage[];
@@ -294,6 +305,8 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
       const toolsUsed: string[] = [];
       let actionsProposed = 0;
       let failed = false;
+      let totalInputTokens = 0;
+      let totalOutputTokens = 0;
       if (pageSources.length) emit({ type: "sources", items: pageSources });
 
       try {
@@ -313,6 +326,9 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                 emit({ type: "delta", content: event.text });
               } else if (event.type === "tool_call") {
                 parsed.push({ id: event.id, name: event.name, args: event.input });
+              } else if (event.type === "usage") {
+                totalInputTokens += event.usage.inputTokens;
+                totalOutputTokens += event.usage.outputTokens;
               }
             }
           } catch (err) {
@@ -521,6 +537,10 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
             () => undefined,
             () => undefined,
           );
+        // Record token usage for limit tracking
+        if (totalInputTokens || totalOutputTokens) {
+          recordUsage(caller.tenantId, totalInputTokens, totalOutputTokens);
+        }
       }
     },
   });
