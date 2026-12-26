@@ -3262,7 +3262,7 @@ function DocumentsPage({
   );
 }
 
-/* ===================== SOW PAGE ===================== */
+/* ===================== DOCUMENT SIGN OFF PAGE ===================== */
 function SowPage({
   data,
   token,
@@ -3280,22 +3280,20 @@ function SowPage({
   const [signerEmail, setSignerEmail] = useState(merchantEmail || "");
   const [signed, setSigned] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewName, setPreviewName] = useState<string>("Document");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const sowUploads = (data.uploads || []).filter((u) => u.upload_type === "sow");
+  const allUploads = data.uploads || [];
   const sowLink = data.project.sow_link;
 
-  const sowSignLog = (data.recent_activity || []).find(
+  const signLog = (data.recent_activity || []).find(
     (a) => a.category === "portal" && a.description?.toLowerCase().includes("sow signed"),
   );
 
-  const bestPreview = sowUploads.length > 0
-    ? sowUploads[sowUploads.length - 1].file_url
-    : sowLink || null;
-
-  useEffect(() => {
-    setPreviewUrl(bestPreview);
-  }, [bestPreview]);
+  const openPreview = (url: string | null, name: string) => {
+    setPreviewUrl(url);
+    setPreviewName(name);
+  };
 
   const handleUpload = async (file: File) => {
     setUploading(true);
@@ -3303,7 +3301,7 @@ function SowPage({
       const form = new FormData();
       form.append("file", file);
       form.append("token", token);
-      form.append("upload_type", "sow");
+      form.append("upload_type", "customer_document");
       const res = await fetch(`${API_URL}/upload`, { method: "POST", body: form });
       const json = await res.json();
       if (!res.ok || json.error) throw new Error(json.error || "Upload failed");
@@ -3341,11 +3339,11 @@ function SowPage({
     }
   };
 
-  const alreadySigned = !!sowSignLog || signed;
+  const alreadySigned = !!signLog || signed;
 
-  const signedByName = sowSignLog?.user_name || signerName;
-  const signedDate = sowSignLog
-    ? new Date(sowSignLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+  const signedByName = signLog?.user_name || signerName;
+  const signedDate = signLog
+    ? new Date(signLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
     : new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   const downloadCertificate = () => {
@@ -3391,6 +3389,16 @@ function SowPage({
     URL.revokeObjectURL(url);
   };
 
+  const uploadTypeLabel = (t: string) => {
+    switch (t) {
+      case "sow": return "SOW";
+      case "customer_document": return "Document";
+      case "postman_collection": return "Postman";
+      case "api_screenshot": return "API Screenshot";
+      default: return t;
+    }
+  };
+
   return (
     <div className="px-8 py-7 space-y-6">
       <div className="flex items-center justify-between">
@@ -3412,53 +3420,91 @@ function SowPage({
             ref={fileInputRef}
             type="file"
             className="hidden"
-            accept=".pdf,.doc,.docx,.xlsx,.xls"
+            accept=".pdf,.doc,.docx,.xlsx,.xls,.png,.jpg,.jpeg"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) { handleUpload(f); e.target.value = ""; }
             }}
           />
-          {previewUrl && (
-            <a
-              href={previewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-border text-foreground hover:bg-muted transition-colors"
-            >
-              <Download className="w-4 h-4" /> Download
-            </a>
-          )}
         </div>
       </div>
 
+      {/* Document list */}
+      <Card className="divide-y divide-border">
+        {sowLink && (
+          <button
+            type="button"
+            onClick={() => openPreview(sowLink, "SOW / Merchant Playbook")}
+            className={cn(
+              "w-full flex items-center gap-4 px-5 py-3.5 text-left hover:bg-muted/30 transition-colors",
+              previewUrl === sowLink && "bg-primary/[0.06]",
+            )}
+          >
+            <div className="w-9 h-9 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
+              <BookOpen className="w-4 h-4" style={{ color: BRAND.primary }} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-foreground">SOW / Merchant Playbook</p>
+              <p className="text-xs text-muted-foreground">Shared by your onboarding team</p>
+            </div>
+            <Eye className="w-4 h-4 text-muted-foreground" />
+          </button>
+        )}
+        {allUploads.map((u) => (
+          <button
+            key={u.id}
+            type="button"
+            onClick={() => openPreview(u.file_url, u.file_name)}
+            className={cn(
+              "w-full flex items-center gap-4 px-5 py-3.5 text-left hover:bg-muted/30 transition-colors",
+              previewUrl === u.file_url && "bg-primary/[0.06]",
+            )}
+          >
+            <div className="w-9 h-9 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
+              <FileText className="w-4 h-4 text-muted-foreground" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-foreground truncate">{u.file_name}</p>
+              <p className="text-xs text-muted-foreground">
+                {uploadTypeLabel(u.upload_type)} · {new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+              </p>
+            </div>
+            <Eye className="w-4 h-4 text-muted-foreground" />
+          </button>
+        ))}
+        {!sowLink && allUploads.length === 0 && (
+          <div className="px-5 py-10 text-center">
+            <FilePen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
+            <p className="text-sm text-muted-foreground">No documents yet.</p>
+            <p className="text-xs text-muted-foreground mt-1">Upload a document or ask your onboarding team to share one.</p>
+          </div>
+        )}
+      </Card>
+
       {/* Document preview */}
-      {previewUrl ? (
+      {previewUrl && (
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-muted/30">
             <div className="flex items-center gap-2 min-w-0">
               <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-              <span className="text-sm font-medium text-foreground truncate">
-                {sowUploads.length > 0 ? sowUploads[sowUploads.length - 1].file_name : "SOW Document"}
-              </span>
+              <span className="text-sm font-medium text-foreground truncate">{previewName}</span>
             </div>
-            {sowUploads.length > 1 && (
-              <div className="flex gap-1">
-                {sowUploads.map((u, i) => (
-                  <button
-                    key={u.id}
-                    onClick={() => setPreviewUrl(u.file_url)}
-                    className={cn(
-                      "text-xs px-2.5 py-1 rounded-md transition-colors",
-                      previewUrl === u.file_url
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted",
-                    )}
-                  >
-                    v{i + 1}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="flex gap-2">
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium border border-border text-muted-foreground hover:bg-muted transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" /> Download
+              </a>
+              <button
+                onClick={() => setPreviewUrl(null)}
+                className="text-muted-foreground hover:text-foreground p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
           <iframe
             src={previewUrl}
@@ -3466,12 +3512,6 @@ function SowPage({
             className="w-full border-0"
             style={{ height: "60vh", minHeight: "400px" }}
           />
-        </Card>
-      ) : (
-        <Card className="p-10 text-center">
-          <FilePen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">No document has been shared yet.</p>
-          <p className="text-xs text-muted-foreground mt-1">Upload a document or ask your onboarding team to share one.</p>
         </Card>
       )}
 
@@ -3485,8 +3525,8 @@ function SowPage({
               <div className="flex-1">
                 <p className="text-sm font-semibold text-success-strong">Document Signed Off</p>
                 <p className="text-xs text-success-strong/70">
-                  {sowSignLog
-                    ? `Signed by ${sowSignLog.user_name} · ${new Date(sowSignLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+                  {signLog
+                    ? `Signed by ${signLog.user_name} · ${new Date(signLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
                     : "Signed off successfully"}
                 </p>
               </div>
@@ -3501,7 +3541,7 @@ function SowPage({
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              By signing below, you confirm that you have reviewed and accept the document.
+              By signing below, you confirm that you have reviewed and accept the documents.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <div>

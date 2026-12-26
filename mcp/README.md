@@ -75,20 +75,98 @@ Add to `.cursor/mcp.json`:
 
 ## Available tools
 
+### Projects
+
 | Tool | Description |
 |------|-------------|
-| `list_projects` | List projects with optional filters |
-| `get_project` | Get a project by ID or external_id |
-| `create_project` | Create or upsert a project |
-| `update_project` | Update project fields |
-| `list_checklist` | List checklist items for a project |
-| `get_checklist_item` | Get a checklist item with sub-tasks |
-| `update_checklist_item` | Mark complete, change status/due date |
-| `list_activity` | Cursor-paginated activity logs |
-| `list_teams` | List workspace teams |
-| `list_risks` | List project risks |
-| `list_users` | List team members |
-| `list_webhooks` | List registered webhooks |
+| `list_projects` | List projects with optional filters (state, updated_since, archived) |
+| `get_project` | Get a project by UUID or external_id, with checklist summary |
+| `create_project` | Create or upsert a project (idempotent via external_id) |
+| `update_project` | Update project fields — state, owner, dates, notes, etc. |
+| `archive_project` | Archive a project or restore an archived one |
+| `transfer_project` | Transfer a project to the next team in the pipeline |
+
+### Checklists & Tasks
+
+| Tool | Description |
+|------|-------------|
+| `list_checklist` | List all checklist items for a project with completion counts |
+| `get_checklist_item` | Get a checklist item with its sub-tasks |
+| `update_checklist_item` | Mark complete, change status, or set due date |
+| `create_task` | Create a task under a checklist item |
+| `update_task` | Update a task's status, title, assignee, or due date |
+| `delete_task` | Delete a task permanently |
+
+### Comments
+
+| Tool | Description |
+|------|-------------|
+| `add_comment` | Post a comment on a checklist item |
+| `list_comments` | List recent comments on a checklist item |
+
+### Risks
+
+| Tool | Description |
+|------|-------------|
+| `list_risks` | List project risks, filter by project and/or status |
+| `create_risk` | Flag a risk on a project (mitigation due in 24h by default) |
+| `update_risk` | Update status (open/mitigating/resolved), severity, or mitigation plan |
+
+### Portal (Customer-facing)
+
+| Tool | Description |
+|------|-------------|
+| `list_portal_chat` | List chat messages between merchant and internal team |
+| `send_portal_chat` | Send a message to the merchant via portal chat |
+| `list_portal_uploads` | List documents uploaded via the customer portal |
+| `portal_sign_off` | Record a document sign-off for a project |
+
+### BRD (Business Requirements Document)
+
+| Tool | Description |
+|------|-------------|
+| `get_brd` | Get BRD fields and responses for a project |
+| `submit_brd` | Save or submit BRD responses ({field_id: value} pairs) |
+
+### Jira
+
+| Tool | Description |
+|------|-------------|
+| `list_jira_tickets` | List Jira tickets linked to a project |
+| `create_jira_ticket` | Create a Jira ticket linked to a project |
+
+### Meetings
+
+| Tool | Description |
+|------|-------------|
+| `list_meetings` | List meetings scheduled for a project |
+| `create_meeting` | Schedule a meeting with optional video call link |
+
+### Emails
+
+| Tool | Description |
+|------|-------------|
+| `list_project_emails` | List emails captured for a project |
+
+### Notifications
+
+| Tool | Description |
+|------|-------------|
+| `send_notification` | Send an in-app notification to a team member |
+
+### Activity & Teams
+
+| Tool | Description |
+|------|-------------|
+| `list_activity` | Cursor-paginated activity logs (filterable by project) |
+| `list_teams` | List all teams in the workspace |
+| `list_users` | List all team members with name, email, and team |
+
+### Webhooks
+
+| Tool | Description |
+|------|-------------|
+| `list_webhooks` | List registered webhook endpoints |
 | `create_webhook` | Register a webhook endpoint |
 | `delete_webhook` | Remove a webhook |
 
