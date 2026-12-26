@@ -139,8 +139,10 @@ interface PortalData {
   recent_activity: {
     description: string;
     category: string;
+    action_type?: string;
     created_at: string;
     user_name: string;
+    metadata?: Record<string, unknown>;
   }[];
   branding: Record<string, string>;
   labels?: Record<string, string>;
@@ -1433,7 +1435,7 @@ export default function MerchantPortal() {
               token={token!}
               owner={owner}
               merchantEmail={merchantEmail}
-              onMessageSent={refreshData}
+              onMessageSent={() => {}}
             />
           )}
           {activePage === "documents" && (
@@ -3278,21 +3280,29 @@ function SowPage({
   const [signing, setSigning] = useState(false);
   const [signerName, setSignerName] = useState("");
   const [signerEmail, setSignerEmail] = useState(merchantEmail || "");
-  const [signed, setSigned] = useState(false);
+  const [signedDocIds, setSignedDocIds] = useState<Set<string>>(new Set());
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState<string>("Document");
+  const [activeDocId, setActiveDocId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const allUploads = data.uploads || [];
   const sowLink = data.project.sow_link;
 
-  const signLog = (data.recent_activity || []).find(
-    (a) => a.category === "portal" && a.description?.toLowerCase().includes("sow signed"),
+  const signLogs = (data.recent_activity || []).filter(
+    (a) => a.category === "portal" && (a.action_type === "document_sign_off" || a.description?.toLowerCase().includes("sign")),
   );
 
-  const openPreview = (url: string | null, name: string) => {
+  const getDocSignLog = (docId: string) =>
+    signLogs.find((a) => (a.metadata as any)?.document_id === docId);
+
+  const isDocSigned = (docId: string) =>
+    signedDocIds.has(docId) || !!getDocSignLog(docId);
+
+  const openPreview = (url: string | null, name: string, docId: string) => {
     setPreviewUrl(url);
     setPreviewName(name);
+    setActiveDocId(docId);
   };
 
   const handleUpload = async (file: File) => {
@@ -3314,7 +3324,7 @@ function SowPage({
     }
   };
 
-  const handleSign = async () => {
+  const handleSign = async (docId: string, docName: string) => {
     if (!signerName.trim()) { toast.error("Please enter your name"); return; }
     setSigning(true);
     try {
@@ -3325,12 +3335,14 @@ function SowPage({
           token,
           signer_name: signerName.trim(),
           signer_email: signerEmail.trim() || undefined,
+          document_id: docId,
+          document_name: docName,
         }),
       });
       const json = await res.json();
       if (!res.ok || json.error) throw new Error(json.error || "Sign-off failed");
-      toast.success("Document signed off successfully");
-      setSigned(true);
+      toast.success(`${docName} signed off successfully`);
+      setSignedDocIds((prev) => new Set(prev).add(docId));
       onUploaded();
     } catch (err: any) {
       toast.error(err.message || "Sign-off failed");
@@ -3339,14 +3351,13 @@ function SowPage({
     }
   };
 
-  const alreadySigned = !!signLog || signed;
-
-  const signedByName = signLog?.user_name || signerName;
-  const signedDate = signLog
-    ? new Date(signLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
-    : new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-
-  const downloadCertificate = () => {
+  const downloadCertificate = (docId: string, docName: string) => {
+    const log = getDocSignLog(docId);
+    const certSignerName = log?.user_name || signerName;
+    const certDate = log
+      ? new Date(log.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+      : new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    const certEmail = (log?.metadata as any)?.signer_email || signerEmail || merchantEmail || "—";
     const html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Document Sign-Off Certificate</title>
 <style>
@@ -3366,27 +3377,28 @@ function SowPage({
     <h1>Document Sign-Off Certificate</h1>
     <p>Digital acknowledgement record</p>
   </div>
+  <div class="field"><div class="label">Document</div><div class="value">${docName}</div></div>
   <div class="field"><div class="label">Project</div><div class="value">${data.project.merchant_name}</div></div>
   <div class="field"><div class="label">MID</div><div class="value">${data.project.mid || "—"}</div></div>
-  <div class="field"><div class="label">Signed By</div><div class="value">${signedByName}</div></div>
-  <div class="field"><div class="label">Email</div><div class="value">${signerEmail || merchantEmail || "—"}</div></div>
-  <div class="field"><div class="label">Date</div><div class="value">${signedDate}</div></div>
+  <div class="field"><div class="label">Signed By</div><div class="value">${certSignerName}</div></div>
+  <div class="field"><div class="label">Email</div><div class="value">${certEmail}</div></div>
+  <div class="field"><div class="label">Date</div><div class="value">${certDate}</div></div>
   <div class="signature-box">
     <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#888;margin-bottom:8px;">Digital Signature</div>
-    <div class="sig-name">${signedByName}</div>
+    <div class="sig-name">${certSignerName}</div>
     <div style="font-size:12px;color:#666;">Electronically signed via Customer Portal</div>
   </div>
   <div class="footer">This certificate was generated upon digital sign-off via the customer portal.</div>
 </body></html>`;
     const blob = new Blob([html], { type: "text/html" });
-    const url = URL.createObjectURL(blob);
+    const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = `SignOff-Certificate-${data.project.merchant_name.replace(/\s+/g, "-")}.html`;
+    a.href = blobUrl;
+    a.download = `SignOff-${docName.replace(/\s+/g, "-")}-${data.project.merchant_name.replace(/\s+/g, "-")}.html`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    URL.revokeObjectURL(blobUrl);
   };
 
   const uploadTypeLabel = (t: string) => {
@@ -3399,12 +3411,20 @@ function SowPage({
     }
   };
 
+  const totalDocs = allUploads.length + (sowLink ? 1 : 0);
+  const signedCount = (sowLink && isDocSigned("sow_link") ? 1 : 0) + allUploads.filter((u) => isDocSigned(u.id)).length;
+
   return (
     <div className="px-8 py-7 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="heading-page text-foreground">Document Sign Off</h1>
           <p className="text-sm text-muted-foreground">View, upload, and sign off on documents shared by your team.</p>
+          {totalDocs > 0 && (
+            <p className="text-xs text-muted-foreground mt-1">
+              {signedCount} of {totalDocs} document{totalDocs !== 1 ? "s" : ""} signed
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
           <button
@@ -3429,12 +3449,39 @@ function SowPage({
         </div>
       </div>
 
+      {/* Signer info — shared across all documents */}
+      <Card className="p-4">
+        <p className="text-xs font-medium text-muted-foreground mb-2">Your details (used for sign-off)</p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Full Name *</label>
+            <input
+              type="text"
+              value={signerName}
+              onChange={(e) => setSignerName(e.target.value)}
+              placeholder="Your full name"
+              className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-1 block">Email</label>
+            <input
+              type="email"
+              value={signerEmail}
+              onChange={(e) => setSignerEmail(e.target.value)}
+              placeholder="Your email"
+              className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
+            />
+          </div>
+        </div>
+      </Card>
+
       {/* Document list */}
       <Card className="divide-y divide-border">
         {sowLink && (
           <button
             type="button"
-            onClick={() => openPreview(sowLink, "SOW / Merchant Playbook")}
+            onClick={() => openPreview(sowLink, "SOW / Merchant Playbook", "sow_link")}
             className={cn(
               "w-full flex items-center gap-4 px-5 py-3.5 text-left hover:bg-muted/30 transition-colors",
               previewUrl === sowLink && "bg-primary/[0.06]",
@@ -3447,14 +3494,18 @@ function SowPage({
               <p className="text-sm font-medium text-foreground">SOW / Merchant Playbook</p>
               <p className="text-xs text-muted-foreground">Shared by your onboarding team</p>
             </div>
-            <Eye className="w-4 h-4 text-muted-foreground" />
+            {isDocSigned("sow_link") ? (
+              <CheckCircle2 className="w-5 h-5 text-success-strong flex-shrink-0" />
+            ) : (
+              <Eye className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+            )}
           </button>
         )}
         {allUploads.map((u) => (
           <button
             key={u.id}
             type="button"
-            onClick={() => openPreview(u.file_url, u.file_name)}
+            onClick={() => openPreview(u.file_url, u.file_name, u.id)}
             className={cn(
               "w-full flex items-center gap-4 px-5 py-3.5 text-left hover:bg-muted/30 transition-colors",
               previewUrl === u.file_url && "bg-primary/[0.06]",
@@ -3469,7 +3520,11 @@ function SowPage({
                 {uploadTypeLabel(u.upload_type)} · {new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
               </p>
             </div>
-            <Eye className="w-4 h-4 text-muted-foreground" />
+            {isDocSigned(u.id) ? (
+              <CheckCircle2 className="w-5 h-5 text-success-strong flex-shrink-0" />
+            ) : (
+              <Eye className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+            )}
           </button>
         ))}
         {!sowLink && allUploads.length === 0 && (
@@ -3481,13 +3536,18 @@ function SowPage({
         )}
       </Card>
 
-      {/* Document preview */}
-      {previewUrl && (
+      {/* Document preview + per-doc sign-off */}
+      {previewUrl && activeDocId && (
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-muted/30">
             <div className="flex items-center gap-2 min-w-0">
               <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
               <span className="text-sm font-medium text-foreground truncate">{previewName}</span>
+              {isDocSigned(activeDocId) && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success-soft text-success-strong">
+                  <CheckCircle2 className="w-3 h-3" /> Signed
+                </span>
+              )}
             </div>
             <div className="flex gap-2">
               <a
@@ -3499,7 +3559,7 @@ function SowPage({
                 <Download className="w-3.5 h-3.5" /> Download
               </a>
               <button
-                onClick={() => setPreviewUrl(null)}
+                onClick={() => { setPreviewUrl(null); setActiveDocId(null); }}
                 className="text-muted-foreground hover:text-foreground p-1"
               >
                 <X className="w-4 h-4" />
@@ -3510,73 +3570,49 @@ function SowPage({
             src={previewUrl}
             title="Document Preview"
             className="w-full border-0"
-            style={{ height: "60vh", minHeight: "400px" }}
+            style={{ height: "50vh", minHeight: "350px" }}
           />
+          <div className="px-5 py-4 border-t border-border bg-muted/10">
+            {isDocSigned(activeDocId) ? (
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="w-5 h-5 text-success-strong" />
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-success-strong">Signed Off</p>
+                  <p className="text-xs text-success-strong/70">
+                    {(() => {
+                      const log = getDocSignLog(activeDocId);
+                      return log
+                        ? `Signed by ${log.user_name} · ${new Date(log.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+                        : "Signed off successfully";
+                    })()}
+                  </p>
+                </div>
+                <button
+                  onClick={() => downloadCertificate(activeDocId, previewName)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-success-strong/30 text-success-strong hover:bg-success-soft/60 transition-colors"
+                >
+                  <Download className="w-4 h-4" /> Download Certificate
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <p className="text-sm text-muted-foreground flex-1">
+                  Sign off on <span className="font-medium text-foreground">{previewName}</span>
+                </p>
+                <button
+                  onClick={() => handleSign(activeDocId, previewName)}
+                  disabled={signing || !signerName.trim()}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-50 transition-opacity"
+                  style={{ background: BRAND.primary }}
+                >
+                  {signing ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
+                  {signing ? "Signing…" : "Sign Off"}
+                </button>
+              </div>
+            )}
+          </div>
         </Card>
       )}
-
-      {/* Digital Sign Off */}
-      <Card className="p-6">
-        <h2 className="heading-section text-foreground mb-4">Digital Sign Off</h2>
-        {alreadySigned ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 p-4 rounded-lg bg-success-soft">
-              <CheckCircle2 className="w-5 h-5 text-success-strong" />
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-success-strong">Document Signed Off</p>
-                <p className="text-xs text-success-strong/70">
-                  {signLog
-                    ? `Signed by ${signLog.user_name} · ${new Date(signLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
-                    : "Signed off successfully"}
-                </p>
-              </div>
-              <button
-                onClick={downloadCertificate}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-success-strong/30 text-success-strong hover:bg-success-soft/60 transition-colors"
-              >
-                <Download className="w-4 h-4" /> Download Certificate
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              By signing below, you confirm that you have reviewed and accept the documents.
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Full Name *</label>
-                <input
-                  type="text"
-                  value={signerName}
-                  onChange={(e) => setSignerName(e.target.value)}
-                  placeholder="Your full name"
-                  className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1 block">Email</label>
-                <input
-                  type="email"
-                  value={signerEmail}
-                  onChange={(e) => setSignerEmail(e.target.value)}
-                  placeholder="Your email"
-                  className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
-                />
-              </div>
-            </div>
-            <button
-              onClick={handleSign}
-              disabled={signing || !signerName.trim()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white disabled:opacity-50 transition-opacity"
-              style={{ background: BRAND.primary }}
-            >
-              {signing ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
-              {signing ? "Signing…" : "Sign Off"}
-            </button>
-          </div>
-        )}
-      </Card>
     </div>
   );
 }

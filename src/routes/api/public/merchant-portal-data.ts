@@ -461,11 +461,11 @@ async function handler(req: Request): Promise<Response> {
     }
   }
 
-  // ---- SOW sign-off (POST /sow-sign) ----
+  // ---- Document sign-off (POST /sow-sign) ----
   if (req.method === "POST" && url.pathname.endsWith("/sow-sign")) {
     try {
       const body = await req.json();
-      const { token, signer_name, signer_email } = body;
+      const { token, signer_name, signer_email, document_id, document_name } = body;
       if (!token) return json({ error: "token required" }, 400);
       if (!signer_name?.trim()) return json({ error: "Signer name required" }, 400);
 
@@ -487,22 +487,28 @@ async function handler(req: Request): Promise<Response> {
         .maybeSingle();
       if (!project) return json({ error: "Project not found" }, 404);
 
-      // Record the sign-off as an activity log
+      const docLabel = document_name || "Document";
       await supabase.from("activity_logs").insert({
         tenant_id: tenantId,
         user_name: signer_name.trim(),
-        action_type: "sow_signed",
+        action_type: "document_sign_off",
         category: "portal",
-        description: `SOW signed off by ${signer_name.trim()}${signer_email ? ` (${signer_email})` : ""}`,
+        description: `${docLabel} signed off by ${signer_name.trim()}${signer_email ? ` (${signer_email})` : ""}`,
         entity_type: "project",
         entity_id: projectId,
-        metadata: { signer_name: signer_name.trim(), signer_email: signer_email || null, signed_at: new Date().toISOString() },
+        metadata: {
+          signer_name: signer_name.trim(),
+          signer_email: signer_email || null,
+          document_id: document_id || null,
+          document_name: document_name || null,
+          signed_at: new Date().toISOString(),
+        },
         status: "success",
       });
 
       void notifyTeamOfPortalAction(supabase, project as any, {
         type: "sow_signed",
-        title: `SOW signed on ${project.merchant_name}`,
+        title: `${docLabel} signed off on ${project.merchant_name}`,
         body: `Signed by ${signer_name.trim()}${signer_email ? ` (${signer_email})` : ""}`,
         actorName: signer_name.trim(),
       });
@@ -1153,7 +1159,7 @@ async function handler(req: Request): Promise<Response> {
 
     const { data: activityLogs } = await supabase
       .from("activity_logs")
-      .select("action_type, category, description, created_at, user_name")
+      .select("action_type, category, description, created_at, user_name, metadata")
       .eq("entity_id", projectId)
       .order("created_at", { ascending: false })
       .limit(15);
@@ -1326,8 +1332,10 @@ async function handler(req: Request): Promise<Response> {
       recent_activity: (activityLogs ?? []).map((a: any) => ({
         description: a.description,
         category: a.category,
+        action_type: a.action_type,
         created_at: a.created_at,
         user_name: a.user_name,
+        metadata: a.metadata,
       })),
       branding,
       labels,
