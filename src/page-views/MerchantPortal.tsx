@@ -1848,12 +1848,16 @@ function TaskActionItem({
   comments,
   onToggle,
   onComment,
+  isLast,
+  rowRef,
 }: {
   task: PortalData["tasks"][0];
   status: string;
   comments: PortalData["task_comments"];
   onToggle: () => void;
   onComment: (text: string) => Promise<any>;
+  isLast?: boolean;
+  rowRef?: (el: HTMLTableRowElement | null) => void;
 }) {
   const [commentText, setCommentText] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -1870,17 +1874,21 @@ function TaskActionItem({
     setShowComment(false);
   };
 
-  const hasActivity = comments.length > 0 || showComment;
+  const visibleComments = comments.filter(
+    (c) => !c.comment.startsWith("✅ Marked as done") && !c.comment.startsWith("↩️ Reopened by"),
+  );
+  const hasActivity = visibleComments.length > 0 || showComment;
   const [expanded, setExpanded] = useState(true);
+  const borderB = isLast ? "" : "border-b border-border";
 
   return (
     <>
       <tr
-        className="cursor-pointer"
+        ref={rowRef}
+        className={cn("cursor-pointer hover:bg-muted/20", borderB)}
         onClick={() => hasActivity && setExpanded((v) => !v)}
       >
-        {/* Task title */}
-        <td className="py-2.5 pr-4 align-top">
+        <td className="px-4 py-2.5 align-top border-r border-border">
           <div className="flex items-start gap-2.5 min-w-0">
             <button
               onClick={(e) => { e.stopPropagation(); onToggle(); }}
@@ -1892,31 +1900,18 @@ function TaskActionItem({
                 style={{ color: isDone ? BRAND.green : "#cbd5e1" }}
               />
             </button>
-            <div className="min-w-0">
-              <p className={cn("text-sm font-medium", isDone && "text-muted-foreground line-through")}>
-                {task.title}
-              </p>
-              {!hasActivity && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); setShowComment(true); }}
-                  className="mt-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-                >
-                  + Add comment
-                </button>
-              )}
-            </div>
+            <p className={cn("text-sm font-medium min-w-0", isDone && "text-muted-foreground line-through")}>
+              {task.title}
+            </p>
           </div>
         </td>
-        {/* Description */}
-        <td className="py-2.5 pl-4 pr-4 align-top text-xs text-muted-foreground">
+        <td className="px-4 py-2.5 align-top border-r border-border text-xs text-muted-foreground">
           {task.description || <span className="text-muted-foreground/40">—</span>}
         </td>
-        {/* Owner */}
-        <td className="py-2.5 pl-4 pr-4 align-top text-xs text-foreground font-medium whitespace-nowrap">
+        <td className="px-4 py-2.5 align-top border-r border-border text-xs text-foreground font-medium whitespace-nowrap">
           {task.assigned_to_ext || <span className="text-muted-foreground">—</span>}
         </td>
-        {/* Due date */}
-        <td className="py-2.5 align-top text-right text-xs whitespace-nowrap font-semibold">
+        <td className="px-4 py-2.5 align-top text-right text-xs whitespace-nowrap font-semibold">
           {task.due_date ? (
             <span className={overdue ? "text-destructive" : "text-muted-foreground"}>
               {formatDate(task.due_date)}
@@ -1928,12 +1923,11 @@ function TaskActionItem({
         </td>
       </tr>
 
-      {/* Comments + input — full-width row, collapsible */}
       {hasActivity && expanded && (
-        <tr>
-          <td colSpan={4} className="pb-3 pt-2 pl-7">
-            <div className="space-y-1.5">
-              {comments.map((c) => {
+        <tr className={isLast ? "" : "border-b border-border"}>
+          <td colSpan={4} className="px-4 pb-3 pt-2 bg-muted/10">
+            <div className="space-y-1.5 pl-7">
+              {visibleComments.map((c) => {
                 const isCustomer = !c.user_id;
                 return (
                   <div key={c.id} className={cn("flex gap-2 text-xs rounded-lg px-2.5 py-1.5", isCustomer ? "bg-primary/[0.06]" : "bg-muted/50")}>
@@ -2911,9 +2905,9 @@ function TasksPage({
       )}
 
       {data.tasks && data.tasks.length > 0 ? (
-        <Card className="p-6">
+        <div className="border border-border rounded-lg overflow-hidden">
           <div className="max-h-[600px] overflow-y-auto">
-            <table className="w-full text-sm table-fixed">
+            <table className="w-full text-sm table-fixed border-collapse">
               <colgroup>
                 <col style={{ width: "30%" }} />
                 <col className="w-auto" />
@@ -2921,33 +2915,30 @@ function TasksPage({
                 <col style={{ width: "7.5rem" }} />
               </colgroup>
               <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5">Task</th>
-                  <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Description</th>
-                  <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Owner</th>
-                  <th className="text-right text-xs font-semibold text-muted-foreground pb-2.5 whitespace-nowrap">Due Date</th>
+                <tr className="bg-muted/60">
+                  <th className="text-left text-xs font-bold text-foreground px-4 py-2.5 border-b border-r border-border">Task</th>
+                  <th className="text-left text-xs font-bold text-foreground px-4 py-2.5 border-b border-r border-border">Description</th>
+                  <th className="text-left text-xs font-bold text-foreground px-4 py-2.5 border-b border-r border-border">Owner</th>
+                  <th className="text-right text-xs font-bold text-foreground px-4 py-2.5 border-b border-border whitespace-nowrap">Due Date</th>
                 </tr>
               </thead>
-              {data.tasks.map((task) => (
-                <tbody
-                  key={task.id}
-                  className="divide-y divide-border"
-                  ref={(el) => {
-                    taskRowRefs.current[task.id] = el?.querySelector("tr") ?? null;
-                  }}
-                >
+              <tbody>
+                {data.tasks.map((task, idx) => (
                   <TaskActionItem
+                    key={task.id}
                     task={task}
                     status={taskStatuses[task.id] ?? task.status}
                     comments={taskComments.filter((c) => c.checklist_task_id === task.id)}
                     onToggle={() => onToggleTask(task.id)}
                     onComment={(text) => onSubmitTaskComment(task.id, text)}
+                    isLast={idx === data.tasks.length - 1}
+                    rowRef={(el) => { taskRowRefs.current[task.id] = el; }}
                   />
-                </tbody>
-              ))}
+                ))}
+              </tbody>
             </table>
           </div>
-        </Card>
+        </div>
       ) : (
         <Card className="p-10 text-center">
           <ListTodo className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />

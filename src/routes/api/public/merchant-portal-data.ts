@@ -888,26 +888,12 @@ async function handler(req: Request): Promise<Response> {
             .eq("id", task!.checklist_item_id);
         }
 
-        // Auto-comment so the team sees it in Discussion
-        const autoComment =
-          action === "complete"
-            ? `✅ Marked as done by ${actorName}`
-            : `↩️ Reopened by ${actorName}`;
-        await supabase.from("checklist_comments").insert({
-          checklist_item_id: task!.checklist_item_id,
-          checklist_task_id: task_id,
-          user_name: actorName,
-          user_id: null,
-          comment: autoComment,
-          tenant_id: tenantId,
-        });
-
-        // Notify team
+        // Notify team (no auto-comment — those were spamming the Discussion tab)
         if (notifProject) {
           void notifyTeamOfPortalAction(supabase, notifProject, {
             type: "merchant_task_action",
             title: `${actorName} ${action === "complete" ? "completed" : "reopened"} a task on ${notifProject.merchant_name}`,
-            body: `Task: "${(task as any).title}" — ${autoComment}`,
+            body: `Task: "${(task as any).title}"`,
             actorName,
           });
         }
