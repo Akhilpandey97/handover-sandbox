@@ -1,0 +1,36 @@
+{
+  "name": "@handover/mcp-server",
+  "version": "1.0.0",
+  "description": "MCP server for the Handover onboarding platform — lets AI agents manage projects, checklists, risks, and webhooks.",
+  "type": "module",
+  "bin": {
+    "handover-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --target node18 --dts --clean",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "handover",
+    "onboarding",
+    "ai",
+    "claude",
+    "cursor"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^3.25.67"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.0",
+    "typescript": "^5.8.3"
+  }
+}

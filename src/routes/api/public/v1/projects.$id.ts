@@ -8,6 +8,7 @@ import {
   resolveOwner,
   toProjectRow,
 } from "@/lib/crm-projects.server";
+import { dispatchWebhooks } from "@/lib/webhooks.server";
 
 // SERVICE-ROLE: bypass-rls — CRM API (API-key auth); no JWT
 
@@ -86,7 +87,23 @@ async function PATCH({ request, params }: { request: Request; params: { id: stri
     project_id: project["id"],
   });
 
-  return apiJson({ id: project["id"], updated: true });
+  const projectId = project["id"] as string;
+  void dispatchWebhooks(auth.tenantId, "project.updated", {
+    project_id: projectId,
+    merchant_name: project["merchant_name"],
+    fields_updated: Object.keys(row),
+  });
+
+  if (row.project_state && row.project_state !== project["project_state"]) {
+    void dispatchWebhooks(auth.tenantId, "project.state_changed", {
+      project_id: projectId,
+      merchant_name: project["merchant_name"],
+      old_state: project["project_state"],
+      new_state: row.project_state,
+    });
+  }
+
+  return apiJson({ id: projectId, updated: true });
 }
 
 export const Route = createFileRoute("/api/public/v1/projects/$id")({

@@ -34,6 +34,7 @@ import { Route as DashReportsIndexRouteImport } from './routes/_dash.reports.ind
 import { Route as DashReportsSubTabRouteImport } from './routes/_dash.reports.$subTab'
 import { Route as DashSettingsIndexRouteImport } from './routes/_dash.settings.index'
 import { Route as DashSettingsSubTabRouteImport } from './routes/_dash.settings.$subTab'
+import { Route as ApiInternalDispatchWebhookRouteImport } from './routes/api/internal/dispatch-webhook'
 import { Route as ApiPublicAiActionsRouteImport } from './routes/api/public/ai-actions'
 import { Route as ApiPublicAiAttentionReasonRouteImport } from './routes/api/public/ai-attention-reason'
 import { Route as ApiPublicAiChatRouteImport } from './routes/api/public/ai-chat'
@@ -85,9 +86,16 @@ import { Route as ApiPublicUploadProjectPdfRouteImport } from './routes/api/publ
 import { Route as ApiPublicZoomWebhookRouteImport } from './routes/api/public/zoom-webhook'
 import { Route as DashReportsPredefinedReportTypeRouteImport } from './routes/_dash.reports.predefined.$reportType'
 import { Route as ApiPublicMerchantPortalDataSplatRouteImport } from './routes/api/public/merchant-portal-data.$'
+import { Route as ApiPublicV1ActivityRouteImport } from './routes/api/public/v1/activity'
+import { Route as ApiPublicV1ChecklistsRouteImport } from './routes/api/public/v1/checklists'
 import { Route as ApiPublicV1HealthRouteImport } from './routes/api/public/v1/health'
+import { Route as ApiPublicV1OpenapiRouteImport } from './routes/api/public/v1/openapi'
 import { Route as ApiPublicV1ProjectsRouteImport } from './routes/api/public/v1/projects'
+import { Route as ApiPublicV1RisksRouteImport } from './routes/api/public/v1/risks'
+import { Route as ApiPublicV1TeamsRouteImport } from './routes/api/public/v1/teams'
 import { Route as ApiPublicV1UsersRouteImport } from './routes/api/public/v1/users'
+import { Route as ApiPublicV1WebhooksRouteImport } from './routes/api/public/v1/webhooks'
+import { Route as ApiPublicV1ChecklistsItemIdRouteImport } from './routes/api/public/v1/checklists.$itemId'
 import { Route as ApiPublicV1ProjectsIdRouteImport } from './routes/api/public/v1/projects.$id'
 
 const DashRoute = DashRouteImport.update({
@@ -214,6 +222,12 @@ const DashSettingsSubTabRoute = DashSettingsSubTabRouteImport.update({
   path: '/settings/$subTab',
   getParentRoute: () => DashRoute,
 } as any)
+const ApiInternalDispatchWebhookRoute =
+  ApiInternalDispatchWebhookRouteImport.update({
+    id: '/api/internal/dispatch-webhook',
+    path: '/api/internal/dispatch-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicAiActionsRoute = ApiPublicAiActionsRouteImport.update({
   id: '/api/public/ai-actions',
   path: '/api/public/ai-actions',
@@ -500,9 +514,24 @@ const ApiPublicMerchantPortalDataSplatRoute =
     path: '/$',
     getParentRoute: () => ApiPublicMerchantPortalDataRoute,
   } as any)
+const ApiPublicV1ActivityRoute = ApiPublicV1ActivityRouteImport.update({
+  id: '/api/public/v1/activity',
+  path: '/api/public/v1/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1ChecklistsRoute = ApiPublicV1ChecklistsRouteImport.update({
+  id: '/api/public/v1/checklists',
+  path: '/api/public/v1/checklists',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1HealthRoute = ApiPublicV1HealthRouteImport.update({
   id: '/api/public/v1/health',
   path: '/api/public/v1/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1OpenapiRoute = ApiPublicV1OpenapiRouteImport.update({
+  id: '/api/public/v1/openapi',
+  path: '/api/public/v1/openapi',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicV1ProjectsRoute = ApiPublicV1ProjectsRouteImport.update({
@@ -510,11 +539,32 @@ const ApiPublicV1ProjectsRoute = ApiPublicV1ProjectsRouteImport.update({
   path: '/api/public/v1/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1RisksRoute = ApiPublicV1RisksRouteImport.update({
+  id: '/api/public/v1/risks',
+  path: '/api/public/v1/risks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1TeamsRoute = ApiPublicV1TeamsRouteImport.update({
+  id: '/api/public/v1/teams',
+  path: '/api/public/v1/teams',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1UsersRoute = ApiPublicV1UsersRouteImport.update({
   id: '/api/public/v1/users',
   path: '/api/public/v1/users',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1WebhooksRoute = ApiPublicV1WebhooksRouteImport.update({
+  id: '/api/public/v1/webhooks',
+  path: '/api/public/v1/webhooks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1ChecklistsItemIdRoute =
+  ApiPublicV1ChecklistsItemIdRouteImport.update({
+    id: '/$itemId',
+    path: '/$itemId',
+    getParentRoute: () => ApiPublicV1ChecklistsRoute,
+  } as any)
 const ApiPublicV1ProjectsIdRoute = ApiPublicV1ProjectsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -544,6 +594,7 @@ export interface FileRoutesByFullPath {
   '/projects/list': typeof DashProjectsListRoute
   '/reports/$subTab': typeof DashReportsSubTabRoute
   '/settings/$subTab': typeof DashSettingsSubTabRoute
+  '/api/internal/dispatch-webhook': typeof ApiInternalDispatchWebhookRoute
   '/api/public/ai-actions': typeof ApiPublicAiActionsRoute
   '/api/public/ai-attention-reason': typeof ApiPublicAiAttentionReasonRoute
   '/api/public/ai-chat': typeof ApiPublicAiChatRoute
@@ -597,9 +648,16 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof DashSettingsIndexRoute
   '/reports/predefined/$reportType': typeof DashReportsPredefinedReportTypeRoute
   '/api/public/merchant-portal-data/$': typeof ApiPublicMerchantPortalDataSplatRoute
+  '/api/public/v1/activity': typeof ApiPublicV1ActivityRoute
+  '/api/public/v1/checklists': typeof ApiPublicV1ChecklistsRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
+  '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
+  '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
+  '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
   '/api/public/v1/users': typeof ApiPublicV1UsersRoute
+  '/api/public/v1/webhooks': typeof ApiPublicV1WebhooksRoute
+  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRoute
   '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRoute
 }
 export interface FileRoutesByTo {
@@ -625,6 +683,7 @@ export interface FileRoutesByTo {
   '/projects/list': typeof DashProjectsListRoute
   '/reports/$subTab': typeof DashReportsSubTabRoute
   '/settings/$subTab': typeof DashSettingsSubTabRoute
+  '/api/internal/dispatch-webhook': typeof ApiInternalDispatchWebhookRoute
   '/api/public/ai-actions': typeof ApiPublicAiActionsRoute
   '/api/public/ai-attention-reason': typeof ApiPublicAiAttentionReasonRoute
   '/api/public/ai-chat': typeof ApiPublicAiChatRoute
@@ -678,9 +737,16 @@ export interface FileRoutesByTo {
   '/settings': typeof DashSettingsIndexRoute
   '/reports/predefined/$reportType': typeof DashReportsPredefinedReportTypeRoute
   '/api/public/merchant-portal-data/$': typeof ApiPublicMerchantPortalDataSplatRoute
+  '/api/public/v1/activity': typeof ApiPublicV1ActivityRoute
+  '/api/public/v1/checklists': typeof ApiPublicV1ChecklistsRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
+  '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
+  '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
+  '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
   '/api/public/v1/users': typeof ApiPublicV1UsersRoute
+  '/api/public/v1/webhooks': typeof ApiPublicV1WebhooksRoute
+  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRoute
   '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRoute
 }
 export interface FileRoutesById {
@@ -708,6 +774,7 @@ export interface FileRoutesById {
   '/_dash/projects/list': typeof DashProjectsListRoute
   '/_dash/reports/$subTab': typeof DashReportsSubTabRoute
   '/_dash/settings/$subTab': typeof DashSettingsSubTabRoute
+  '/api/internal/dispatch-webhook': typeof ApiInternalDispatchWebhookRoute
   '/api/public/ai-actions': typeof ApiPublicAiActionsRoute
   '/api/public/ai-attention-reason': typeof ApiPublicAiAttentionReasonRoute
   '/api/public/ai-chat': typeof ApiPublicAiChatRoute
@@ -761,9 +828,16 @@ export interface FileRoutesById {
   '/_dash/settings/': typeof DashSettingsIndexRoute
   '/_dash/reports/predefined/$reportType': typeof DashReportsPredefinedReportTypeRoute
   '/api/public/merchant-portal-data/$': typeof ApiPublicMerchantPortalDataSplatRoute
+  '/api/public/v1/activity': typeof ApiPublicV1ActivityRoute
+  '/api/public/v1/checklists': typeof ApiPublicV1ChecklistsRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
+  '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
+  '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
+  '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
   '/api/public/v1/users': typeof ApiPublicV1UsersRoute
+  '/api/public/v1/webhooks': typeof ApiPublicV1WebhooksRoute
+  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRoute
   '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRoute
 }
 export interface FileRouteTypes {
@@ -791,6 +865,7 @@ export interface FileRouteTypes {
     | '/projects/list'
     | '/reports/$subTab'
     | '/settings/$subTab'
+    | '/api/internal/dispatch-webhook'
     | '/api/public/ai-actions'
     | '/api/public/ai-attention-reason'
     | '/api/public/ai-chat'
@@ -844,9 +919,16 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/reports/predefined/$reportType'
     | '/api/public/merchant-portal-data/$'
+    | '/api/public/v1/activity'
+    | '/api/public/v1/checklists'
     | '/api/public/v1/health'
+    | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
+    | '/api/public/v1/risks'
+    | '/api/public/v1/teams'
     | '/api/public/v1/users'
+    | '/api/public/v1/webhooks'
+    | '/api/public/v1/checklists/$itemId'
     | '/api/public/v1/projects/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -872,6 +954,7 @@ export interface FileRouteTypes {
     | '/projects/list'
     | '/reports/$subTab'
     | '/settings/$subTab'
+    | '/api/internal/dispatch-webhook'
     | '/api/public/ai-actions'
     | '/api/public/ai-attention-reason'
     | '/api/public/ai-chat'
@@ -925,9 +1008,16 @@ export interface FileRouteTypes {
     | '/settings'
     | '/reports/predefined/$reportType'
     | '/api/public/merchant-portal-data/$'
+    | '/api/public/v1/activity'
+    | '/api/public/v1/checklists'
     | '/api/public/v1/health'
+    | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
+    | '/api/public/v1/risks'
+    | '/api/public/v1/teams'
     | '/api/public/v1/users'
+    | '/api/public/v1/webhooks'
+    | '/api/public/v1/checklists/$itemId'
     | '/api/public/v1/projects/$id'
   id:
     | '__root__'
@@ -954,6 +1044,7 @@ export interface FileRouteTypes {
     | '/_dash/projects/list'
     | '/_dash/reports/$subTab'
     | '/_dash/settings/$subTab'
+    | '/api/internal/dispatch-webhook'
     | '/api/public/ai-actions'
     | '/api/public/ai-attention-reason'
     | '/api/public/ai-chat'
@@ -1007,9 +1098,16 @@ export interface FileRouteTypes {
     | '/_dash/settings/'
     | '/_dash/reports/predefined/$reportType'
     | '/api/public/merchant-portal-data/$'
+    | '/api/public/v1/activity'
+    | '/api/public/v1/checklists'
     | '/api/public/v1/health'
+    | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
+    | '/api/public/v1/risks'
+    | '/api/public/v1/teams'
     | '/api/public/v1/users'
+    | '/api/public/v1/webhooks'
+    | '/api/public/v1/checklists/$itemId'
     | '/api/public/v1/projects/$id'
   fileRoutesById: FileRoutesById
 }
@@ -1020,6 +1118,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
+  ApiInternalDispatchWebhookRoute: typeof ApiInternalDispatchWebhookRoute
   ApiPublicAiActionsRoute: typeof ApiPublicAiActionsRoute
   ApiPublicAiAttentionReasonRoute: typeof ApiPublicAiAttentionReasonRoute
   ApiPublicAiChatRoute: typeof ApiPublicAiChatRoute
@@ -1069,9 +1168,15 @@ export interface RootRouteChildren {
   ApiPublicUpdateUserRoute: typeof ApiPublicUpdateUserRoute
   ApiPublicUploadProjectPdfRoute: typeof ApiPublicUploadProjectPdfRoute
   ApiPublicZoomWebhookRoute: typeof ApiPublicZoomWebhookRoute
+  ApiPublicV1ActivityRoute: typeof ApiPublicV1ActivityRoute
+  ApiPublicV1ChecklistsRoute: typeof ApiPublicV1ChecklistsRouteWithChildren
   ApiPublicV1HealthRoute: typeof ApiPublicV1HealthRoute
+  ApiPublicV1OpenapiRoute: typeof ApiPublicV1OpenapiRoute
   ApiPublicV1ProjectsRoute: typeof ApiPublicV1ProjectsRouteWithChildren
+  ApiPublicV1RisksRoute: typeof ApiPublicV1RisksRoute
+  ApiPublicV1TeamsRoute: typeof ApiPublicV1TeamsRoute
   ApiPublicV1UsersRoute: typeof ApiPublicV1UsersRoute
+  ApiPublicV1WebhooksRoute: typeof ApiPublicV1WebhooksRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1250,6 +1355,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/$subTab'
       preLoaderRoute: typeof DashSettingsSubTabRouteImport
       parentRoute: typeof DashRoute
+    }
+    '/api/internal/dispatch-webhook': {
+      id: '/api/internal/dispatch-webhook'
+      path: '/api/internal/dispatch-webhook'
+      fullPath: '/api/internal/dispatch-webhook'
+      preLoaderRoute: typeof ApiInternalDispatchWebhookRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/ai-actions': {
       id: '/api/public/ai-actions'
@@ -1608,11 +1720,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMerchantPortalDataSplatRouteImport
       parentRoute: typeof ApiPublicMerchantPortalDataRoute
     }
+    '/api/public/v1/activity': {
+      id: '/api/public/v1/activity'
+      path: '/api/public/v1/activity'
+      fullPath: '/api/public/v1/activity'
+      preLoaderRoute: typeof ApiPublicV1ActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/checklists': {
+      id: '/api/public/v1/checklists'
+      path: '/api/public/v1/checklists'
+      fullPath: '/api/public/v1/checklists'
+      preLoaderRoute: typeof ApiPublicV1ChecklistsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/health': {
       id: '/api/public/v1/health'
       path: '/api/public/v1/health'
       fullPath: '/api/public/v1/health'
       preLoaderRoute: typeof ApiPublicV1HealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/openapi': {
+      id: '/api/public/v1/openapi'
+      path: '/api/public/v1/openapi'
+      fullPath: '/api/public/v1/openapi'
+      preLoaderRoute: typeof ApiPublicV1OpenapiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/projects': {
@@ -1622,12 +1755,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/risks': {
+      id: '/api/public/v1/risks'
+      path: '/api/public/v1/risks'
+      fullPath: '/api/public/v1/risks'
+      preLoaderRoute: typeof ApiPublicV1RisksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/teams': {
+      id: '/api/public/v1/teams'
+      path: '/api/public/v1/teams'
+      fullPath: '/api/public/v1/teams'
+      preLoaderRoute: typeof ApiPublicV1TeamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/users': {
       id: '/api/public/v1/users'
       path: '/api/public/v1/users'
       fullPath: '/api/public/v1/users'
       preLoaderRoute: typeof ApiPublicV1UsersRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/webhooks': {
+      id: '/api/public/v1/webhooks'
+      path: '/api/public/v1/webhooks'
+      fullPath: '/api/public/v1/webhooks'
+      preLoaderRoute: typeof ApiPublicV1WebhooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/checklists/$itemId': {
+      id: '/api/public/v1/checklists/$itemId'
+      path: '/$itemId'
+      fullPath: '/api/public/v1/checklists/$itemId'
+      preLoaderRoute: typeof ApiPublicV1ChecklistsItemIdRouteImport
+      parentRoute: typeof ApiPublicV1ChecklistsRoute
     }
     '/api/public/v1/projects/$id': {
       id: '/api/public/v1/projects/$id'
@@ -1711,6 +1872,19 @@ const ApiPublicMerchantPortalDataRouteWithChildren =
     ApiPublicMerchantPortalDataRouteChildren,
   )
 
+interface ApiPublicV1ChecklistsRouteChildren {
+  ApiPublicV1ChecklistsItemIdRoute: typeof ApiPublicV1ChecklistsItemIdRoute
+}
+
+const ApiPublicV1ChecklistsRouteChildren: ApiPublicV1ChecklistsRouteChildren = {
+  ApiPublicV1ChecklistsItemIdRoute: ApiPublicV1ChecklistsItemIdRoute,
+}
+
+const ApiPublicV1ChecklistsRouteWithChildren =
+  ApiPublicV1ChecklistsRoute._addFileChildren(
+    ApiPublicV1ChecklistsRouteChildren,
+  )
+
 interface ApiPublicV1ProjectsRouteChildren {
   ApiPublicV1ProjectsIdRoute: typeof ApiPublicV1ProjectsIdRoute
 }
@@ -1729,6 +1903,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ApiHealthRoute: ApiHealthRoute,
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
+  ApiInternalDispatchWebhookRoute: ApiInternalDispatchWebhookRoute,
   ApiPublicAiActionsRoute: ApiPublicAiActionsRoute,
   ApiPublicAiAttentionReasonRoute: ApiPublicAiAttentionReasonRoute,
   ApiPublicAiChatRoute: ApiPublicAiChatRoute,
@@ -1783,9 +1958,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicUpdateUserRoute: ApiPublicUpdateUserRoute,
   ApiPublicUploadProjectPdfRoute: ApiPublicUploadProjectPdfRoute,
   ApiPublicZoomWebhookRoute: ApiPublicZoomWebhookRoute,
+  ApiPublicV1ActivityRoute: ApiPublicV1ActivityRoute,
+  ApiPublicV1ChecklistsRoute: ApiPublicV1ChecklistsRouteWithChildren,
   ApiPublicV1HealthRoute: ApiPublicV1HealthRoute,
+  ApiPublicV1OpenapiRoute: ApiPublicV1OpenapiRoute,
   ApiPublicV1ProjectsRoute: ApiPublicV1ProjectsRouteWithChildren,
+  ApiPublicV1RisksRoute: ApiPublicV1RisksRoute,
+  ApiPublicV1TeamsRoute: ApiPublicV1TeamsRoute,
   ApiPublicV1UsersRoute: ApiPublicV1UsersRoute,
+  ApiPublicV1WebhooksRoute: ApiPublicV1WebhooksRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLabelsOptional } from "@/contexts/LabelsContext";
 import { tenantScope } from "@/lib/tenant-scope";
 import { toast } from "sonner";
+import { fireWebhook } from "@/lib/dispatch-webhook";
 import type {
   Project,
   ProjectChecklist,
@@ -429,6 +430,10 @@ export const useAddProject = () => {
         entity_type: "project",
         entity_id: newProject.id,
       });
+      fireWebhook("project.created", {
+        project_id: newProject.id,
+        merchant_name: newProject.merchant_name,
+      });
     },
     onError: (error) => {
       console.error("Error creating project:", error);
@@ -607,6 +612,20 @@ export const useUpdateProject = () => {
       void runWorkflows().then((fired) => {
         if (fired) queryClient.invalidateQueries({ queryKey: ["projects"] });
       });
+      fireWebhook("project.updated", {
+        project_id: project.id,
+        merchant_name: project.merchantName,
+        fields_updated: changes.map((c) => c.field),
+      });
+      const stateChange = changes.find((c) => c.field === "Project State");
+      if (stateChange) {
+        fireWebhook("project.state_changed", {
+          project_id: project.id,
+          merchant_name: project.merchantName,
+          old_state: stateChange.from,
+          new_state: stateChange.to,
+        });
+      }
     },
     onError: (error) => {
       console.error("Error updating project:", error);

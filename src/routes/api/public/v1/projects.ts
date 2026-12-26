@@ -11,6 +11,7 @@ import {
 } from "@/lib/crm-projects.server";
 import { publicAppUrl } from "@/lib/public-url.server";
 import { kickWorkflows } from "@/lib/workflows.server";
+import { dispatchWebhooks } from "@/lib/webhooks.server";
 
 // SERVICE-ROLE: bypass-rls — CRM API (API-key auth); no JWT
 
@@ -76,6 +77,11 @@ async function POST({ request }: { request: Request }): Promise<Response> {
       await kickWorkflows(request, auth.tenantId);
       await logApiActivity(auth.tenantId, `CRM updated project ${input.merchant_name}`, {
         project_id: found.id,
+        external_id: input.external_id,
+      });
+      void dispatchWebhooks(auth.tenantId, "project.updated", {
+        project_id: found.id,
+        merchant_name: input.merchant_name,
         external_id: input.external_id,
       });
       return apiJson({
@@ -145,6 +151,13 @@ async function POST({ request }: { request: Request }): Promise<Response> {
 
   await logApiActivity(auth.tenantId, `CRM created project ${input.merchant_name}`, {
     project_id: project.id,
+    external_id: input.external_id ?? null,
+  });
+
+  void dispatchWebhooks(auth.tenantId, "project.created", {
+    project_id: project.id,
+    merchant_name: input.merchant_name,
+    mid: project.mid,
     external_id: input.external_id ?? null,
   });
 

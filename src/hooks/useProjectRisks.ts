@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { logActivity } from "@/hooks/useActivityLogs";
+import { fireWebhook } from "@/lib/dispatch-webhook";
 
 export interface ProjectRisk {
   id: string;
@@ -67,7 +68,7 @@ export const useProjectRisks = () => {
       qc.invalidateQueries({ queryKey: ["project_risks"] });
       toast({ title: "Risk created" });
       const d = data as any;
-      if (d?.project_id)
+      if (d?.project_id) {
         logActivity({
           action_type: "user",
           category: "risk",
@@ -75,6 +76,13 @@ export const useProjectRisks = () => {
           entity_type: "project",
           entity_id: d.project_id,
         });
+        fireWebhook("risk.created", {
+          risk_id: d.id,
+          project_id: d.project_id,
+          title: d.title,
+          severity: d.severity,
+        });
+      }
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -87,9 +95,15 @@ export const useProjectRisks = () => {
         .eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ["project_risks"] });
       toast({ title: "Risk updated" });
+      if (variables.status === "resolved" && variables.project_id) {
+        fireWebhook("risk.resolved", {
+          risk_id: variables.id,
+          project_id: variables.project_id,
+        });
+      }
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });

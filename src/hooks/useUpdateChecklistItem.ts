@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fireWebhook } from "@/lib/dispatch-webhook";
 
 export interface ChecklistItemPatch {
   stage?: string | null;
@@ -37,11 +38,17 @@ export function useUpdateChecklistItem(projectId: string) {
 
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       if (projectId) {
         queryClient.invalidateQueries({ queryKey: ["checklist_items", projectId] });
       }
+      const event = variables.patch.completed ? "checklist.completed" : "checklist.updated";
+      fireWebhook(event, {
+        checklist_item_id: variables.id,
+        project_id: projectId,
+        fields_updated: Object.keys(variables.patch),
+      });
     },
   });
 }

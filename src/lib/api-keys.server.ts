@@ -26,9 +26,16 @@ export function generateApiKey(): string {
   );
 }
 
+export type ApiScope = "read" | "write" | "webhooks" | "*";
+
 export interface ApiKeyAuth {
   tenantId: string;
   keyId: string;
+  scopes: ApiScope[];
+}
+
+export function hasScope(auth: ApiKeyAuth, required: ApiScope): boolean {
+  return auth.scopes.includes("*") || auth.scopes.includes(required);
 }
 
 /**
@@ -66,11 +73,11 @@ export async function authenticateApiKey(req: Request): Promise<ApiKeyAuth | nul
   const admin = adminClient();
   const { data } = await admin
     .from("api_keys")
-    .select("id, tenant_id, revoked_at")
+    .select("id, tenant_id, revoked_at, scopes")
     .eq("key_hash", hash)
     .maybeSingle();
 
-  const row = data as { id: string; tenant_id: string; revoked_at: string | null } | null;
+  const row = data as { id: string; tenant_id: string; revoked_at: string | null; scopes: string[] | null } | null;
   if (!row) {
     explain("rejected: no key with that hash in this database");
     return null;
@@ -81,13 +88,16 @@ export async function authenticateApiKey(req: Request): Promise<ApiKeyAuth | nul
   }
 
   void admin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", row.id);
-  return { tenantId: row.tenant_id, keyId: row.id };
+  const scopes: ApiScope[] = Array.isArray(row.scopes) && row.scopes.length > 0
+    ? (row.scopes as ApiScope[])
+    : ["*"];
+  return { tenantId: row.tenant_id, keyId: row.id, scopes };
 }
 
 export const apiCors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
 };
 
 export const apiJson = (body: unknown, status = 200) =>
