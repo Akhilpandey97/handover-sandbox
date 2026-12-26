@@ -461,6 +461,58 @@ async function handler(req: Request): Promise<Response> {
     }
   }
 
+  // ---- SOW sign-off (POST /sow-sign) ----
+  if (req.method === "POST" && url.pathname.endsWith("/sow-sign")) {
+    try {
+      const body = await req.json();
+      const { token, signer_name, signer_email } = body;
+      if (!token) return json({ error: "token required" }, 400);
+      if (!signer_name?.trim()) return json({ error: "Signer name required" }, 400);
+
+      const { data: tokenRow } = await supabase
+        .from("merchant_portal_tokens")
+        .select("*")
+        .eq("token", token)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!tokenRow) return json({ error: "Invalid token" }, 403);
+
+      const projectId = tokenRow.project_id;
+      const tenantId = tokenRow.tenant_id;
+
+      const { data: project } = await supabase
+        .from("projects")
+        .select("id, tenant_id, merchant_name, assigned_owner, created_by")
+        .eq("id", projectId)
+        .maybeSingle();
+      if (!project) return json({ error: "Project not found" }, 404);
+
+      // Record the sign-off as an activity log
+      await supabase.from("activity_logs").insert({
+        tenant_id: tenantId,
+        user_name: signer_name.trim(),
+        action_type: "sow_signed",
+        category: "portal",
+        description: `SOW signed off by ${signer_name.trim()}${signer_email ? ` (${signer_email})` : ""}`,
+        entity_type: "project",
+        entity_id: projectId,
+        metadata: { signer_name: signer_name.trim(), signer_email: signer_email || null, signed_at: new Date().toISOString() },
+        status: "success",
+      });
+
+      void notifyTeamOfPortalAction(supabase, project as any, {
+        type: "sow_signed",
+        title: `SOW signed on ${project.merchant_name}`,
+        body: `Signed by ${signer_name.trim()}${signer_email ? ` (${signer_email})` : ""}`,
+        actorName: signer_name.trim(),
+      });
+
+      return json({ success: true });
+    } catch (err) {
+      return json({ error: (err as Error).message }, 500);
+    }
+  }
+
   // ---- Handle MID verification (POST /verify) ----
   if (req.method === "POST" && url.pathname.endsWith("/verify")) {
     try {
@@ -780,7 +832,8 @@ async function handler(req: Request): Promise<Response> {
     try {
       const body = await req.json();
       const { token, task_id, action, comment, customer_name } = body;
-      if (!token || !task_id || !action) return json({ error: "token, task_id, action required" }, 400);
+      if (!token || !action) return json({ error: "token and action required" }, 400);
+      if (action !== "create_task" && !task_id) return json({ error: "task_id required" }, 400);
 
       const { data: tokenRow } = await supabase
         .from("merchant_portal_tokens")
@@ -795,22 +848,25 @@ async function handler(req: Request): Promise<Response> {
       const projectId = tokenRow.project_id;
       const tenantId = tokenRow.tenant_id;
 
-      // Verify task belongs to this project and is customer-visible
-      const [{ data: task }, { data: project }] = await Promise.all([
-        supabase
+      const { data: project } = await supabase
+        .from("projects")
+        .select("id, tenant_id, merchant_name, assigned_owner, created_by")
+        .eq("id", projectId)
+        .maybeSingle();
+
+      // For create_task, skip existing task lookup
+      let task: { id: string; checklist_item_id: string; status: string; title: string } | null = null;
+      if (action !== "create_task") {
+        const { data: found } = await supabase
           .from("checklist_tasks")
           .select("id, checklist_item_id, status, title")
           .eq("id", task_id)
           .eq("project_id", projectId)
           .eq("is_client_visible", true)
-          .maybeSingle(),
-        supabase
-          .from("projects")
-          .select("id, tenant_id, merchant_name, assigned_owner, created_by")
-          .eq("id", projectId)
-          .maybeSingle(),
-      ]);
-      if (!task) return json({ error: "Task not found" }, 404);
+          .maybeSingle();
+        task = found;
+        if (!task) return json({ error: "Task not found" }, 404);
+      }
 
       const actorName = customer_name || "Customer";
       const notifProject = project as { id: string; tenant_id: string | null; merchant_name: string; assigned_owner: string | null; created_by: string | null } | null;
@@ -824,12 +880,12 @@ async function handler(req: Request): Promise<Response> {
           await supabase
             .from("checklist_items")
             .update({ completed: true, completed_at: new Date().toISOString() })
-            .eq("id", task.checklist_item_id);
+            .eq("id", task!.checklist_item_id);
         } else {
           await supabase
             .from("checklist_items")
             .update({ completed: false, completed_at: null })
-            .eq("id", task.checklist_item_id);
+            .eq("id", task!.checklist_item_id);
         }
 
         // Auto-comment so the team sees it in Discussion
@@ -838,7 +894,7 @@ async function handler(req: Request): Promise<Response> {
             ? `✅ Marked as done by ${actorName}`
             : `↩️ Reopened by ${actorName}`;
         await supabase.from("checklist_comments").insert({
-          checklist_item_id: task.checklist_item_id,
+          checklist_item_id: task!.checklist_item_id,
           checklist_task_id: task_id,
           user_name: actorName,
           user_id: null,
@@ -864,7 +920,7 @@ async function handler(req: Request): Promise<Response> {
         const { data: inserted, error: insertErr } = await supabase
           .from("checklist_comments")
           .insert({
-            checklist_item_id: task.checklist_item_id,
+            checklist_item_id: task!.checklist_item_id,
             checklist_task_id: task_id,
             user_name: actorName,
             user_id: null,
@@ -886,6 +942,49 @@ async function handler(req: Request): Promise<Response> {
         }
 
         return json({ success: true, comment: inserted });
+      }
+
+      // ---- Create a task for the POC (from customer) ----
+      if (action === "create_task") {
+        const title = String(body.title || "").trim();
+        if (!title) return json({ error: "title required" }, 400);
+        const description = String(body.description || "").trim() || null;
+
+        // Find first checklist item to anchor task to
+        const { data: firstItem } = await supabase
+          .from("checklist_items")
+          .select("id")
+          .eq("project_id", projectId)
+          .order("sort_order", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        const { data: created, error: createErr } = await supabase
+          .from("checklist_tasks")
+          .insert({
+            project_id: projectId,
+            checklist_item_id: firstItem?.id ?? task_id,
+            title,
+            description,
+            status: "todo",
+            is_client_visible: true,
+            assigned_to_ext: actorName,
+            tenant_id: tenantId,
+          })
+          .select("id, title, description, status, due_date, checklist_item_id, assigned_to_ext")
+          .single();
+        if (createErr) return json({ error: createErr.message }, 500);
+
+        if (notifProject) {
+          void notifyTeamOfPortalAction(supabase, notifProject, {
+            type: "merchant_task_created",
+            title: `${actorName} created a task on ${notifProject.merchant_name}`,
+            body: `Task: "${title}"${description ? `\n${description}` : ""}`,
+            actorName,
+          });
+        }
+
+        return json({ success: true, task: created });
       }
 
       return json({ error: "Unknown action" }, 400);
@@ -994,6 +1093,14 @@ async function handler(req: Request): Promise<Response> {
           .eq("is_client_visible", true)
           .order("created_at", { ascending: true }),
       ]);
+
+    // Fetch chat messages (project_comment_logs used as the chat channel)
+    const { data: chatMessages } = await supabase
+      .from("project_comment_logs")
+      .select("id, author_name, author_type, content, created_at")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: true })
+      .limit(200);
 
     // Fetch comments for all client-visible tasks
     const taskIds: string[] = ((tasksRes as any).data ?? []).map((t: any) => t.id);
@@ -1233,6 +1340,13 @@ async function handler(req: Request): Promise<Response> {
         user_id: c.user_id,
         comment: c.comment,
         created_at: c.created_at,
+      })),
+      chat_messages: (chatMessages ?? []).map((m: any) => ({
+        id: m.id,
+        author_name: m.author_name,
+        author_type: m.author_type,
+        content: m.content,
+        created_at: m.created_at,
       })),
     });
   } catch (err) {

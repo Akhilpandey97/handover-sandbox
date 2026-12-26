@@ -41,6 +41,11 @@ import {
   CheckCheck,
   Folder,
   ListTodo,
+  MessageSquare,
+  FileBox,
+  FilePen,
+  Plus,
+  PenLine,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -175,6 +180,13 @@ interface PortalData {
     comment: string;
     created_at: string;
   }[];
+  chat_messages: {
+    id: string;
+    author_name: string;
+    author_type: string;
+    content: string;
+    created_at: string;
+  }[];
 }
 
 // STAGES are dynamically derived from the checklist items (MINT checklist)
@@ -220,7 +232,7 @@ function deriveCurrentStage(data: PortalData): number {
 }
 
 type NavPage =
-  "integration" | "credentials" | "my-actions" | "faq" | "simulator" | "brd";
+  "integration" | "credentials" | "tasks" | "chat" | "documents" | "sow" | "faq" | "simulator" | "brd";
 
 // ========== COPY BUTTON ==========
 function CopyButton({ text }: { text: string }) {
@@ -1087,7 +1099,10 @@ export default function MerchantPortal() {
       tour: "tour-integration",
     },
     { key: "credentials", label: "Credentials", icon: Lock, tour: "tour-credentials" },
-    { key: "my-actions", label: "My Actions", icon: ListTodo, tour: "tour-my-actions" },
+    { key: "tasks", label: "Tasks", icon: ListTodo, tour: "tour-tasks" },
+    { key: "chat", label: "Chat", icon: MessageSquare, tour: "tour-chat" },
+    { key: "documents", label: "Documents", icon: FileBox, tour: "tour-documents" },
+    { key: "sow", label: "SOW Sign Off", icon: FilePen, tour: "tour-sow" },
     // Offered only when this tenant has a BRD form. It used to be listed
     // unconditionally, so merchants saw a form nobody had set up for them.
     ...(data.brd_configured
@@ -1227,7 +1242,7 @@ export default function MerchantPortal() {
                                       onClick={() => {
                                         setReadNotifIds((prev) => new Set([...prev, task.id]));
                                         setFocusedTaskId(task.id);
-                                        setActivePage("my-actions");
+                                        setActivePage("tasks");
                                         setNotifOpen(false);
                                       }}
                                       className="flex w-full gap-2.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted/60 bg-primary/5"
@@ -1398,23 +1413,42 @@ export default function MerchantPortal() {
           {activePage === "credentials" && (
             <CredentialsPage project={project} credentials={data.credentials} labels={data.labels ?? {}} />
           )}
-          {activePage === "my-actions" && (
-            <MyActionsPage
+          {activePage === "tasks" && (
+            <TasksPage
               data={data}
               token={token!}
-              onUploaded={refreshData}
-              noteText={noteText}
-              setNoteText={setNoteText}
-              savedNotes={savedNotes}
-              onSaveNote={saveNote}
-              onEditNote={editNote}
-              onDeleteNote={deleteNote}
               taskStatuses={taskStatuses}
               taskComments={taskComments}
               onToggleTask={toggleTask}
               onSubmitTaskComment={submitTaskComment}
               focusedTaskId={focusedTaskId}
               onFocusCleared={() => setFocusedTaskId(null)}
+              onTaskCreated={refreshData}
+              merchantEmail={merchantEmail}
+            />
+          )}
+          {activePage === "chat" && (
+            <ChatPage
+              data={data}
+              token={token!}
+              owner={owner}
+              merchantEmail={merchantEmail}
+              onMessageSent={refreshData}
+            />
+          )}
+          {activePage === "documents" && (
+            <DocumentsPage
+              data={data}
+              token={token!}
+              onUploaded={refreshData}
+            />
+          )}
+          {activePage === "sow" && (
+            <SowPage
+              data={data}
+              token={token!}
+              onUploaded={refreshData}
+              merchantEmail={merchantEmail}
             />
           )}
           {activePage === "brd" && <BrdPage token={token!} onProgress={refreshData} />}
@@ -1520,65 +1554,118 @@ function Card({
 }
 
 /* ===================== INTEGRATION PAGE ===================== */
+interface BrdField {
+  id: string;
+  question: string;
+  field_type: string;
+  options: string[];
+  is_required: boolean;
+  category: string;
+  sort_order: number;
+}
+
 function BrdPage({ token, onProgress }: { token: string; onProgress?: () => void }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [brdToken, setBrdToken] = useState<string | null>(null);
   const [notConfigured, setNotConfigured] = useState(false);
-  const [info, setInfo] = useState<{
-    percent: number;
-    answered: number;
-    total: number;
-    status: string | null;
-  } | null>(null);
+  const [fields, setFields] = useState<BrdField[]>([]);
+  const [responses, setResponses] = useState<Record<string, string>>({});
+  const [formName, setFormName] = useState("BRD Form");
+  const [completed, setCompleted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchSession = useCallback(
-    async (withLoading: boolean) => {
-      if (withLoading) setLoading(true);
-      setError(null);
+  const BRD_API = `/api/public/brd-form-api`;
+
+  const fetchSession = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_URL}/brd-session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: API_KEY },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      if (res.status === 404 && data.error === "not_configured") {
+        setNotConfigured(true);
+        return;
+      }
+      if (!res.ok) throw new Error(data.error || "Failed to load BRD");
+      setBrdToken(data.brd_token);
+
+      const formRes = await fetch(`${BRD_API}?token=${data.brd_token}`, {
+        headers: { apikey: API_KEY },
+      });
+      if (!formRes.ok) throw new Error("Failed to load form fields");
+      const formData = await formRes.json();
+      setFields(formData.fields || []);
+      setResponses(formData.responses || {});
+      setFormName(formData.form?.name || "BRD Form");
+      if (formData.session?.status === "completed") setCompleted(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load BRD");
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => { fetchSession(); }, [fetchSession]);
+
+  const autoSave = useCallback((fieldId: string, value: string) => {
+    if (!brdToken || !value?.trim()) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      setSaving(true);
       try {
-        const res = await fetch(`${API_URL}/brd-session`, {
+        await fetch(`${BRD_API}?token=${brdToken}`, {
           method: "POST",
           headers: { "Content-Type": "application/json", apikey: API_KEY },
-          body: JSON.stringify({ token }),
+          body: JSON.stringify({ responses: { [fieldId]: value } }),
         });
-        const data = await res.json();
-        if (res.status === 404 && data.error === "not_configured") {
-          setNotConfigured(true);
-          return;
-        }
-        if (!res.ok) throw new Error(data.error || "Failed to load BRD");
-        // Only set brd_token on the very first load; never replace it on poll —
-        // changing the iframe src would reload the form and wipe the in-progress answer.
-        setBrdToken((prev) => prev ?? data.brd_token);
-        setInfo({
-          percent: data.percent,
-          answered: data.answered,
-          total: data.total,
-          status: data.status,
-        });
-      } catch (e) {
-        if (withLoading) setError(e instanceof Error ? e.message : "Failed to load BRD");
-      } finally {
-        if (withLoading) setLoading(false);
-      }
-    },
-    [token],
-  );
+      } catch {}
+      setSaving(false);
+    }, 1500);
+  }, [brdToken]);
 
-  useEffect(() => {
-    fetchSession(true);
-  }, [fetchSession]);
+  const handleChange = (fieldId: string, value: string) => {
+    setResponses((prev) => ({ ...prev, [fieldId]: value }));
+    autoSave(fieldId, value);
+  };
 
-  // Lightweight progress poll: never touches brdToken or loading, so the iframe stays mounted.
-  useEffect(() => {
-    if (!brdToken) return;
-    const id = window.setInterval(() => {
-      fetchSession(false);
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch(`${BRD_API}?token=${brdToken}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: API_KEY },
+        body: JSON.stringify({ responses, complete: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Submission failed");
+      setCompleted(true);
+      toast.success("BRD form submitted successfully");
       onProgress?.();
-    }, 60_000);
-    return () => window.clearInterval(id);
-  }, [brdToken, fetchSession, onProgress]);
+    } catch (e: any) {
+      toast.error(e.message || "Submission failed");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const answeredCount = Object.keys(responses).filter((k) => responses[k]?.trim()).length;
+  const progress = fields.length > 0 ? Math.round((answeredCount / fields.length) * 100) : 0;
+  const canSubmit = fields.filter((f) => f.is_required).every((f) => responses[f.id]?.trim());
+
+  const categories: { name: string; fields: BrdField[] }[] = [];
+  const catMap: Record<string, BrdField[]> = {};
+  fields.forEach((f) => {
+    const cat = f.category || "General";
+    if (!catMap[cat]) { catMap[cat] = []; categories.push({ name: cat, fields: catMap[cat] }); }
+    catMap[cat].push(f);
+  });
 
   if (notConfigured) {
     return (
@@ -1607,7 +1694,7 @@ function BrdPage({ token, onProgress }: { token: string; onProgress?: () => void
           <AlertTriangle className="w-8 h-8 text-destructive-strong mx-auto mb-2" />
           <p className="text-sm font-medium text-destructive-strong">{error}</p>
           <button
-            onClick={() => fetchSession(true)}
+            onClick={fetchSession}
             className="mt-3 text-xs font-bold text-white px-4 py-1.5 rounded"
             style={{ background: BRAND.primary }}
           >
@@ -1618,51 +1705,128 @@ function BrdPage({ token, onProgress }: { token: string; onProgress?: () => void
     );
   }
 
-  const brdUrl = brdToken ? `/brd?token=${brdToken}` : "";
+  if (completed) {
+    return (
+      <div className="px-8 py-10 max-w-2xl mx-auto text-center">
+        <CheckCircle2 className="w-12 h-12 mx-auto mb-4" style={{ color: BRAND.green }} />
+        <h1 className="heading-page text-foreground mb-2">BRD Submitted</h1>
+        <p className="text-sm text-muted-foreground">
+          Thank you! Your Business Requirements Document has been submitted.
+          Your onboarding team will review it and get back to you.
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="px-6 py-3 border-b border-border flex items-center justify-between gap-4 bg-card">
-        <div className="flex items-center gap-3 min-w-0">
-          <ClipboardList className="w-5 h-5 flex-shrink-0" style={{ color: BRAND.primary }} />
-          <div className="min-w-0">
-            <h1 className="text-base font-bold text-foreground truncate">BRD Form</h1>
-            <p className="text-2xs text-muted-foreground">
-              {info?.answered ?? 0}/{info?.total ?? 0} answered · {info?.percent ?? 0}% complete
-              {info?.status === "completed" && " · Submitted"}
-            </p>
-          </div>
+    <div className="px-8 py-7 space-y-6 max-w-4xl mx-auto">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="heading-page text-foreground">{formName}</h1>
+          <p className="text-sm text-muted-foreground">
+            {answeredCount}/{fields.length} answered · {progress}% complete
+            {saving && <span className="ml-2 text-xs text-muted-foreground/60">Saving…</span>}
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="w-40 h-2 bg-muted rounded-full overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all"
-              style={{
-                width: `${info?.percent ?? 0}%`,
-                background: (info?.percent ?? 0) === 100 ? BRAND.green : BRAND.accent,
-              }}
-            />
+        <button
+          onClick={handleSubmit}
+          disabled={submitting || !canSubmit}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white disabled:opacity-50 transition-opacity"
+          style={{ background: BRAND.primary }}
+        >
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+          {submitting ? "Submitting…" : "Submit BRD"}
+        </button>
+      </div>
+
+      <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
+        <div
+          className="h-full rounded-full transition-all"
+          style={{ width: `${progress}%`, background: progress === 100 ? BRAND.green : BRAND.accent }}
+        />
+      </div>
+
+      {categories.map((cat) => (
+        <Card key={cat.name} className="p-6">
+          <h2 className="heading-section text-foreground mb-4">{cat.name}</h2>
+          <div className="space-y-5">
+            {cat.fields.map((field) => {
+              const value = responses[field.id] || "";
+              return (
+                <div key={field.id}>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">
+                    {field.question}
+                    {field.is_required && <span className="text-destructive ml-1">*</span>}
+                  </label>
+                  {(field.field_type === "text" || field.field_type === "url" || field.field_type === "number" || field.field_type === "date") && (
+                    <input
+                      type={field.field_type === "url" ? "url" : field.field_type === "number" ? "number" : field.field_type === "date" ? "date" : "text"}
+                      value={value}
+                      onChange={(e) => handleChange(field.id, e.target.value)}
+                      placeholder={field.field_type === "url" ? "https://…" : "Type your answer…"}
+                      className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
+                    />
+                  )}
+                  {(field.field_type === "textarea" || field.field_type === "long_text") && (
+                    <textarea
+                      value={value}
+                      onChange={(e) => handleChange(field.id, e.target.value)}
+                      placeholder="Type your answer…"
+                      rows={3}
+                      className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30 resize-y"
+                    />
+                  )}
+                  {field.field_type === "select" && (
+                    <select
+                      value={value}
+                      onChange={(e) => handleChange(field.id, e.target.value)}
+                      className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
+                    >
+                      <option value="">Select an option…</option>
+                      {(field.options || []).map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  )}
+                  {field.field_type === "boolean" && (
+                    <div className="flex gap-3">
+                      {["Yes", "No"].map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => handleChange(field.id, opt)}
+                          className={cn(
+                            "px-4 py-2 rounded-lg text-sm font-medium border transition-colors",
+                            value === opt
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <a
-            href={brdUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs font-bold flex items-center gap-1 px-3 py-1.5 rounded border border-border text-muted-foreground hover:bg-muted/50"
+        </Card>
+      ))}
+
+      {fields.length > 0 && (
+        <div className="flex justify-end pb-6">
+          <button
+            onClick={handleSubmit}
+            disabled={submitting || !canSubmit}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white disabled:opacity-50 transition-opacity"
+            style={{ background: BRAND.primary }}
           >
-            <ExternalLink className="w-3 h-3" /> Open in new tab
-          </a>
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+            {submitting ? "Submitting…" : "Submit BRD"}
+          </button>
         </div>
-      </div>
-      <div className="flex-1 bg-card">
-        {brdUrl && (
-          <iframe
-            src={brdUrl}
-            title="BRD Form"
-            className="w-full h-full border-0"
-            style={{ minHeight: "calc(100vh - 180px)" }}
-          />
-        )}
-      </div>
+      )}
     </div>
   );
 }
@@ -2609,7 +2773,685 @@ function MyActionsPage({
   );
 }
 
+/* ===================== TASKS PAGE ===================== */
+function TasksPage({
+  data,
+  token,
+  taskStatuses,
+  taskComments,
+  onToggleTask,
+  onSubmitTaskComment,
+  focusedTaskId,
+  onFocusCleared,
+  onTaskCreated,
+  merchantEmail,
+}: {
+  data: PortalData;
+  token: string;
+  taskStatuses: Record<string, string>;
+  taskComments: PortalData["task_comments"];
+  onToggleTask: (taskId: string) => void;
+  onSubmitTaskComment: (taskId: string, comment: string) => Promise<any>;
+  focusedTaskId?: string | null;
+  onFocusCleared?: () => void;
+  onTaskCreated: () => void;
+  merchantEmail: string | null;
+}) {
+  const [showCreate, setShowCreate] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [creating, setCreating] = useState(false);
+  const taskRowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
 
+  useEffect(() => {
+    if (!focusedTaskId) return;
+    const el = taskRowRefs.current[focusedTaskId];
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-primary", "ring-offset-1", "rounded");
+      const t = setTimeout(() => {
+        el.classList.remove("ring-2", "ring-primary", "ring-offset-1", "rounded");
+        onFocusCleared?.();
+      }, 2000);
+      return () => clearTimeout(t);
+    }
+  }, [focusedTaskId]);
+
+  const handleCreate = async () => {
+    if (!newTitle.trim()) return;
+    setCreating(true);
+    try {
+      const res = await fetch(API_URL, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          action: "create_task",
+          customer_name: merchantEmail || "Customer",
+          title: newTitle.trim(),
+          description: newDesc.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || "Failed to create task");
+      toast.success("Task created");
+      setNewTitle("");
+      setNewDesc("");
+      setShowCreate(false);
+      onTaskCreated();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to create task");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <div className="px-8 py-7 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="heading-page text-foreground">Tasks</h1>
+          <p className="text-sm text-muted-foreground">Track and manage your action items.</p>
+        </div>
+        <button
+          onClick={() => setShowCreate(true)}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity"
+          style={{ background: BRAND.primary }}
+        >
+          <Plus className="w-4 h-4" /> New Task
+        </button>
+      </div>
+
+      {showCreate && (
+        <Card className="p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-foreground">Create a Task</h3>
+          <input
+            type="text"
+            placeholder="Task title *"
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
+            autoFocus
+          />
+          <textarea
+            placeholder="Description (optional)"
+            value={newDesc}
+            onChange={(e) => setNewDesc(e.target.value)}
+            rows={2}
+            className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30 resize-y"
+          />
+          <div className="flex gap-2 justify-end">
+            <button
+              onClick={() => { setShowCreate(false); setNewTitle(""); setNewDesc(""); }}
+              className="text-sm px-4 py-1.5 rounded-lg border border-border text-muted-foreground hover:bg-muted"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleCreate}
+              disabled={creating || !newTitle.trim()}
+              className="text-sm px-4 py-1.5 rounded-lg text-white disabled:opacity-50"
+              style={{ background: BRAND.primary }}
+            >
+              {creating ? "Creating…" : "Create"}
+            </button>
+          </div>
+        </Card>
+      )}
+
+      {data.tasks && data.tasks.length > 0 ? (
+        <Card className="p-6">
+          <div className="max-h-[600px] overflow-y-auto">
+            <table className="w-full text-sm table-fixed">
+              <colgroup>
+                <col style={{ width: "30%" }} />
+                <col className="w-auto" />
+                <col style={{ width: "8rem" }} />
+                <col style={{ width: "7.5rem" }} />
+              </colgroup>
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5">Task</th>
+                  <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Description</th>
+                  <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Owner</th>
+                  <th className="text-right text-xs font-semibold text-muted-foreground pb-2.5 whitespace-nowrap">Due Date</th>
+                </tr>
+              </thead>
+              {data.tasks.map((task) => (
+                <tbody
+                  key={task.id}
+                  className="divide-y divide-border"
+                  ref={(el) => {
+                    taskRowRefs.current[task.id] = el?.querySelector("tr") ?? null;
+                  }}
+                >
+                  <TaskActionItem
+                    task={task}
+                    status={taskStatuses[task.id] ?? task.status}
+                    comments={taskComments.filter((c) => c.checklist_task_id === task.id)}
+                    onToggle={() => onToggleTask(task.id)}
+                    onComment={(text) => onSubmitTaskComment(task.id, text)}
+                  />
+                </tbody>
+              ))}
+            </table>
+          </div>
+        </Card>
+      ) : (
+        <Card className="p-10 text-center">
+          <ListTodo className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">No tasks yet. Create one to get started.</p>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/* ===================== CHAT PAGE ===================== */
+function ChatPage({
+  data,
+  token,
+  owner,
+  merchantEmail,
+  onMessageSent,
+}: {
+  data: PortalData;
+  token: string;
+  owner: { name: string; email: string; team: string } | null;
+  merchantEmail: string | null;
+  onMessageSent: () => void;
+}) {
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [messages, setMessages] = useState(data.chat_messages || []);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    setMessages(data.chat_messages || []);
+  }, [data.chat_messages]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  useEffect(() => {
+    pollRef.current = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_URL}?token=${encodeURIComponent(token)}`);
+        if (!res.ok) return;
+        const fresh = await res.json();
+        if (fresh.chat_messages) setMessages(fresh.chat_messages);
+      } catch {}
+    }, 10000);
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [token]);
+
+  const handleSend = async () => {
+    if (!message.trim()) return;
+    setSending(true);
+    try {
+      const res = await fetch(`${API_URL}/note`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, email: merchantEmail, note: message.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || "Failed to send");
+      setMessage("");
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `temp-${Date.now()}`,
+          author_name: merchantEmail || "You",
+          author_type: "merchant",
+          content: message.trim(),
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      onMessageSent();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to send message");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const pocName = owner?.name || "your onboarding manager";
+
+  return (
+    <div className="px-8 py-7 flex flex-col" style={{ height: "calc(100vh - 2rem)" }}>
+      <div className="mb-4">
+        <h1 className="heading-page text-foreground">Chat with {pocName}</h1>
+        <p className="text-sm text-muted-foreground">Send messages to your onboarding team. They'll be notified by email.</p>
+      </div>
+
+      <Card className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-3">
+          {messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+              <MessageSquare className="w-10 h-10 mb-3 opacity-30" />
+              <p className="text-sm">No messages yet. Start the conversation!</p>
+            </div>
+          ) : (
+            messages.map((msg) => {
+              const isMerchant = msg.author_type === "merchant";
+              return (
+                <div key={msg.id} className={cn("flex", isMerchant ? "justify-end" : "justify-start")}>
+                  <div
+                    className={cn(
+                      "max-w-[70%] rounded-xl px-4 py-2.5 text-sm",
+                      isMerchant
+                        ? "bg-primary text-primary-foreground rounded-br-sm"
+                        : "bg-muted rounded-bl-sm",
+                    )}
+                  >
+                    {!isMerchant && (
+                      <p className="text-xs font-semibold mb-1 opacity-70">{msg.author_name}</p>
+                    )}
+                    <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                    <p className={cn("text-2xs mt-1", isMerchant ? "text-primary-foreground/60" : "text-muted-foreground")}>
+                      {timeAgo(msg.created_at)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="border-t border-border p-4 flex gap-3 items-end">
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
+            }}
+            placeholder="Type a message…"
+            rows={1}
+            className="flex-1 text-sm border border-border rounded-lg px-3 py-2.5 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30 resize-none"
+          />
+          <button
+            onClick={handleSend}
+            disabled={sending || !message.trim()}
+            className="flex items-center justify-center w-10 h-10 rounded-lg text-white disabled:opacity-50 transition-opacity"
+            style={{ background: BRAND.primary }}
+          >
+            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+          </button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/* ===================== DOCUMENTS PAGE ===================== */
+function DocumentsPage({
+  data,
+  token,
+  onUploaded,
+}: {
+  data: PortalData;
+  token: string;
+  onUploaded: () => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const teamDocs: { icon: React.ReactNode; title: string; desc: string; link?: string | null }[] = [];
+  if (data.project.brd_link) {
+    teamDocs.push({ icon: <FileText className="w-5 h-5" style={{ color: BRAND.primary }} />, title: "BRD Document", desc: "Business Requirements Document", link: data.project.brd_link });
+  }
+  if (data.project.sow_link) {
+    teamDocs.push({ icon: <BookOpen className="w-5 h-5" style={{ color: BRAND.primary }} />, title: "SOW / Merchant Playbook", desc: "Statement of Work & Integration Playbook", link: data.project.sow_link });
+  }
+  if (data.project.mint_checklist_link) {
+    teamDocs.push({ icon: <ListChecks className="w-5 h-5" style={{ color: BRAND.primary }} />, title: "Onboarding Checklist", desc: "Pre-integration checklist for your onboarding", link: data.project.mint_checklist_link });
+  }
+  if (data.project.integration_checklist_link) {
+    teamDocs.push({ icon: <ListChecks className="w-5 h-5" style={{ color: BRAND.primary }} />, title: "Integration Checklist", desc: "Technical checklist for your integration", link: data.project.integration_checklist_link });
+  }
+  if (data.project.jira_link) {
+    teamDocs.push({ icon: <ExternalLink className="w-5 h-5" style={{ color: BRAND.primary }} />, title: "Project Tracker", desc: "Live ticket board for this integration", link: data.project.jira_link });
+  }
+
+  const teamUploads = (data.uploads || []).filter(
+    (u) => u.upload_type !== "customer_document" && u.uploaded_by !== "merchant",
+  );
+  const customerUploads = (data.uploads || []).filter(
+    (u) => u.upload_type === "customer_document" || u.uploaded_by === "merchant",
+  );
+
+  const handleFileUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("token", token);
+      form.append("upload_type", "customer_document");
+      const res = await fetch(`${API_URL}/upload`, { method: "POST", body: form });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || "Upload failed");
+      toast.success("Document uploaded");
+      onUploaded();
+    } catch (err: any) {
+      toast.error(err.message || "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="px-8 py-7 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="heading-page text-foreground">Documents</h1>
+          <p className="text-sm text-muted-foreground">Shared documents and resources for your integration.</p>
+        </div>
+        <button
+          type="button"
+          disabled={uploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-60"
+          style={{ background: BRAND.primary }}
+        >
+          {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+          {uploading ? "Uploading…" : "Upload Document"}
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) { handleFileUpload(f); e.target.value = ""; }
+          }}
+        />
+      </div>
+
+      {/* Team Documents & Resources */}
+      {(teamDocs.length > 0 || teamUploads.length > 0) && (
+        <div>
+          <h2 className="text-base font-semibold text-foreground mb-3">From Your Onboarding Team</h2>
+          <div className="space-y-3">
+            {teamDocs.map((doc, i) => (
+              <a key={`doc-${i}`} href={doc.link || "#"} target="_blank" rel="noopener noreferrer" className="block">
+                <Card className="p-5 flex items-center gap-4 hover:border-primary/40 transition-colors cursor-pointer">
+                  <div className="w-10 h-10 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
+                    {doc.icon}
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-bold text-foreground">{doc.title}</p>
+                    <p className="text-xs text-muted-foreground">{doc.desc}</p>
+                  </div>
+                  <span className="text-2xs font-bold px-2.5 py-1 rounded bg-success-soft text-success-strong">Available</span>
+                  <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                </Card>
+              </a>
+            ))}
+            {teamUploads.map((u) => (
+              <a key={u.id} href={u.file_url || "#"} target="_blank" rel="noopener noreferrer" className="block">
+                <Card className="p-4 flex items-center gap-4 hover:border-primary/40 transition-colors cursor-pointer">
+                  <div className="w-9 h-9 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
+                    <FileText className="w-4 h-4 text-muted-foreground" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{u.file_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Uploaded by team · {new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                    </p>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                </Card>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Your Documents */}
+      <div>
+        <h2 className="text-base font-semibold text-foreground mb-3">Your Documents</h2>
+        {customerUploads.length > 0 ? (
+          <div className="space-y-3">
+            {customerUploads.map((u) => (
+              <a key={u.id} href={u.file_url || "#"} target="_blank" rel="noopener noreferrer" className="block">
+                <Card className="p-4 flex items-center gap-4 hover:border-primary/40 transition-colors cursor-pointer">
+                  <div className="w-9 h-9 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
+                    <FileText className="w-4 h-4 text-muted-foreground" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{u.file_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                    </p>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                </Card>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <Card className="p-6 text-center">
+            <Upload className="w-6 h-6 text-muted-foreground/40 mx-auto mb-2" />
+            <p className="text-sm text-muted-foreground">No documents uploaded yet. Use the button above to share files with your team.</p>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ===================== SOW PAGE ===================== */
+function SowPage({
+  data,
+  token,
+  onUploaded,
+  merchantEmail,
+}: {
+  data: PortalData;
+  token: string;
+  onUploaded: () => void;
+  merchantEmail: string | null;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [signing, setSigning] = useState(false);
+  const [signerName, setSignerName] = useState("");
+  const [signerEmail, setSignerEmail] = useState(merchantEmail || "");
+  const [signed, setSigned] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const sowUploads = (data.uploads || []).filter((u) => u.upload_type === "sow");
+  const sowLink = data.project.sow_link;
+
+  const sowSignLog = (data.recent_activity || []).find(
+    (a) => a.category === "portal" && a.description?.toLowerCase().includes("sow signed"),
+  );
+
+  const handleUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("token", token);
+      form.append("upload_type", "sow");
+      const res = await fetch(`${API_URL}/upload`, { method: "POST", body: form });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || "Upload failed");
+      toast.success("SOW document uploaded");
+      onUploaded();
+    } catch (err: any) {
+      toast.error(err.message || "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSign = async () => {
+    if (!signerName.trim()) { toast.error("Please enter your name"); return; }
+    setSigning(true);
+    try {
+      const res = await fetch(`${API_URL}/sow-sign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          signer_name: signerName.trim(),
+          signer_email: signerEmail.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || "Sign-off failed");
+      toast.success("SOW signed off successfully");
+      setSigned(true);
+      onUploaded();
+    } catch (err: any) {
+      toast.error(err.message || "Sign-off failed");
+    } finally {
+      setSigning(false);
+    }
+  };
+
+  const alreadySigned = !!sowSignLog || signed;
+
+  return (
+    <div className="px-8 py-7 space-y-6">
+      <div>
+        <h1 className="heading-page text-foreground">SOW Sign Off</h1>
+        <p className="text-sm text-muted-foreground">View, upload, and sign off on the Statement of Work.</p>
+      </div>
+
+      {/* Current SOW document */}
+      {(sowLink || sowUploads.length > 0) ? (
+        <Card className="p-6 space-y-4">
+          <h2 className="heading-section text-foreground">SOW Document</h2>
+          {sowLink && (
+            <a href={sowLink} target="_blank" rel="noopener noreferrer" className="block">
+              <div className="flex items-center gap-4 p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer">
+                <div className="w-10 h-10 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
+                  <BookOpen className="w-5 h-5" style={{ color: BRAND.primary }} />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-bold text-foreground">SOW / Merchant Playbook</p>
+                  <p className="text-xs text-muted-foreground">Statement of Work shared by your onboarding team</p>
+                </div>
+                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+              </div>
+            </a>
+          )}
+          {sowUploads.map((u) => (
+            <a key={u.id} href={u.file_url || "#"} target="_blank" rel="noopener noreferrer" className="block">
+              <div className="flex items-center gap-4 p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer">
+                <div className="w-9 h-9 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
+                  <FileText className="w-4 h-4 text-muted-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground truncate">{u.file_name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Uploaded {new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  </p>
+                </div>
+                <ExternalLink className="w-4 h-4 text-muted-foreground" />
+              </div>
+            </a>
+          ))}
+        </Card>
+      ) : (
+        <Card className="p-6 text-center">
+          <FilePen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">No SOW document has been shared yet.</p>
+        </Card>
+      )}
+
+      {/* Upload updated SOW */}
+      <Card className="p-6">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h2 className="heading-section text-foreground">Upload SOW</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Upload a new or updated SOW document for review.</p>
+          </div>
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-60"
+            style={{ background: BRAND.primary }}
+          >
+            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            {uploading ? "Uploading…" : "Upload SOW"}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            accept=".pdf,.doc,.docx,.xlsx,.xls"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) { handleUpload(f); e.target.value = ""; }
+            }}
+          />
+        </div>
+      </Card>
+
+      {/* Digital Sign Off */}
+      <Card className="p-6">
+        <h2 className="heading-section text-foreground mb-4">Digital Sign Off</h2>
+        {alreadySigned ? (
+          <div className="flex items-center gap-3 p-4 rounded-lg bg-success-soft">
+            <CheckCircle2 className="w-5 h-5 text-success-strong" />
+            <div>
+              <p className="text-sm font-semibold text-success-strong">SOW Signed Off</p>
+              <p className="text-xs text-success-strong/70">
+                {sowSignLog
+                  ? `Signed by ${sowSignLog.user_name} · ${new Date(sowSignLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+                  : "Signed off successfully"}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              By signing below, you confirm that you have reviewed and accept the Statement of Work.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Full Name *</label>
+                <input
+                  type="text"
+                  value={signerName}
+                  onChange={(e) => setSignerName(e.target.value)}
+                  placeholder="Your full name"
+                  className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Email</label>
+                <input
+                  type="email"
+                  value={signerEmail}
+                  onChange={(e) => setSignerEmail(e.target.value)}
+                  placeholder="Your email"
+                  className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
+                />
+              </div>
+            </div>
+            <button
+              onClick={handleSign}
+              disabled={signing || !signerName.trim()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-white disabled:opacity-50 transition-opacity"
+              style={{ background: BRAND.primary }}
+            >
+              {signing ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
+              {signing ? "Signing…" : "Sign Off SOW"}
+            </button>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
 
 /* ===================== PAYMENT SIMULATOR PAGE ===================== */
 function PaymentSimulatorPage({ link }: { link: string }) {
