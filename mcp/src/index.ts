@@ -45,7 +45,7 @@ const api = async (
 
 const server = new McpServer({
   name: "handover",
-  version: "1.1.0",
+  version: "1.1.1",
 });
 
 // ── Projects ───────────────────────────────────────────────────────────────
@@ -324,6 +324,10 @@ server.tool(
     description: z.string().optional(),
     assigned_to: z.string().uuid().optional().describe("User UUID to assign"),
     due_date: z.string().optional().describe("YYYY-MM-DD"),
+    is_client_visible: z
+      .boolean()
+      .optional()
+      .describe("Show this task to the merchant on their portal (default false)"),
   },
   async (params) => {
     const data = await api("/tasks", {
@@ -347,6 +351,10 @@ server.tool(
     description: z.string().nullable().optional(),
     assigned_to: z.string().uuid().nullable().optional(),
     due_date: z.string().nullable().optional().describe("YYYY-MM-DD or null"),
+    is_client_visible: z
+      .boolean()
+      .optional()
+      .describe("Show this task to the merchant on their portal"),
   },
   async ({ task_id, ...patch }) => {
     const data = await api(`/tasks/${task_id}`, {

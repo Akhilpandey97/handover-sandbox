@@ -40,6 +40,7 @@ async function PATCH({ request, params }: { request: Request; params: { taskId: 
   if (typeof body.description === "string" || body.description === null) patch.description = body.description;
   if (typeof body.assigned_to === "string" || body.assigned_to === null) patch.assigned_to = body.assigned_to;
   if (typeof body.due_date === "string" || body.due_date === null) patch.due_date = body.due_date;
+  if (typeof body.is_client_visible === "boolean") patch.is_client_visible = body.is_client_visible;
 
   if (Object.keys(patch).length === 0) return apiJson({ error: "No valid fields to update" }, 400);
 

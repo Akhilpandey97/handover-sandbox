@@ -34,6 +34,7 @@ async function POST({ request }: { request: Request }) {
       description: body.description ? String(body.description) : null,
       assigned_to: body.assigned_to ? String(body.assigned_to) : null,
       due_date: body.due_date ? String(body.due_date) : null,
+      is_client_visible: body.is_client_visible === true,
       status,
       created_by: String(body.created_by || "API"),
       tenant_id: auth.tenantId,
