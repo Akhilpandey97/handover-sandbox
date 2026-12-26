@@ -18,6 +18,7 @@ const SETTINGS_KEY = "buddy_settings";
 
 interface Settings {
   disabled_actions: string[];
+  auto_execute_actions: string[];
   bulk_limit: number;
   instructions: string;
   brief_enabled: boolean;
@@ -25,10 +26,24 @@ interface Settings {
 
 const DEFAULTS: Settings = {
   disabled_actions: [],
+  auto_execute_actions: [],
   bulk_limit: 25,
   instructions: "",
   brief_enabled: true,
 };
+
+const LOW_RISK_ACTIONS = [
+  "update_project_field",
+  "toggle_responsibility",
+  "complete_checklist_item",
+  "set_checklist_due_date",
+  "toggle_item_responsibility",
+  "add_checklist_comment",
+  "add_task",
+  "update_task_status",
+  "assign_owner",
+  "flag_risk",
+];
 
 const parse = (raw: unknown): Settings => {
   let v: any = raw;
@@ -43,6 +58,7 @@ const parse = (raw: unknown): Settings => {
   const limit = Number(v.bulk_limit);
   return {
     disabled_actions: Array.isArray(v.disabled_actions) ? v.disabled_actions.map(String) : [],
+    auto_execute_actions: Array.isArray(v.auto_execute_actions) ? v.auto_execute_actions.map(String) : [],
     bulk_limit: Number.isFinite(limit) && limit >= 1 ? Math.min(Math.round(limit), 500) : 25,
     instructions: typeof v.instructions === "string" ? v.instructions : "",
     brief_enabled: v.brief_enabled !== false,
@@ -154,6 +170,44 @@ const BuddyControls = () => {
                 </label>
               );
             })}
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <p className="eyebrow">Auto-execute (no approval needed)</p>
+          <p className="text-xs text-muted-foreground">
+            Buddy will run these actions immediately without asking. Only low-risk, single-project
+            actions are eligible. Bulk changes, emails, and workspace settings always need approval.
+          </p>
+          <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+            {LOW_RISK_ACTIONS.filter((name) => !draft.disabled_actions.includes(name)).map(
+              (name) => {
+                const on = draft.auto_execute_actions.includes(name);
+                return (
+                  <label
+                    key={`auto-${name}`}
+                    htmlFor={`buddy-auto-${name}`}
+                    className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-muted/60"
+                  >
+                    <span className="text-sm text-foreground">
+                      {ACTION_LABELS[name] || name.replace(/_/g, " ")}
+                    </span>
+                    <Switch
+                      id={`buddy-auto-${name}`}
+                      checked={on}
+                      onCheckedChange={(v) =>
+                        setDraft((d) => ({
+                          ...d,
+                          auto_execute_actions: v
+                            ? [...d.auto_execute_actions, name]
+                            : d.auto_execute_actions.filter((a) => a !== name),
+                        }))
+                      }
+                    />
+                  </label>
+                );
+              },
+            )}
           </div>
         </section>
 

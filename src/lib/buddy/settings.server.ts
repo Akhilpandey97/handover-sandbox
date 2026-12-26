@@ -10,6 +10,8 @@ export const BUDDY_SETTINGS_KEY = "buddy_settings";
 export interface BuddySettings {
   /** Action names Buddy must not offer or run in this workspace. */
   disabled_actions: string[];
+  /** Action names Buddy may execute without asking — the trust list. */
+  auto_execute_actions: string[];
   /** Largest bulk change allowed without typing the count to confirm. */
   bulk_limit: number;
   /** Extra guidance an admin gives Buddy: tone, terminology, house rules. */
@@ -20,6 +22,7 @@ export interface BuddySettings {
 
 export const DEFAULT_BUDDY_SETTINGS: BuddySettings = {
   disabled_actions: [],
+  auto_execute_actions: [],
   bulk_limit: DEFAULT_BULK_LIMIT,
   instructions: "",
   brief_enabled: true,
@@ -38,6 +41,7 @@ export function parseBuddySettings(raw: unknown): BuddySettings {
   const limit = Number(v.bulk_limit);
   return {
     disabled_actions: Array.isArray(v.disabled_actions) ? v.disabled_actions.map(String) : [],
+    auto_execute_actions: Array.isArray(v.auto_execute_actions) ? v.auto_execute_actions.map(String) : [],
     bulk_limit:
       Number.isFinite(limit) && limit >= 1 ? Math.min(Math.round(limit), 500) : DEFAULT_BULK_LIMIT,
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 2000) : "",

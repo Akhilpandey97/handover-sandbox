@@ -380,7 +380,25 @@ export function useBuddyChat({
                   arguments: c.arguments || {},
                   status: "previewing",
                 }));
-                patchMessage(assistant.id, (m) => ({ ...m, actions: proposed }));
+                patchMessage(assistant.id, (m) => ({ ...m, actions: [...(m.actions || []), ...proposed] }));
+                break;
+              case "auto_executed":
+                patchMessage(assistant.id, (m) => ({
+                  ...m,
+                  actions: [
+                    ...(m.actions || []),
+                    ...evt.results.map((r) => ({
+                      callId: r.id,
+                      name: r.name,
+                      arguments: r.args,
+                      status: (r.success ? "done" : "failed") as BuddyAction["status"],
+                      result: r.success
+                        ? { message: r.message, link: r.link, logId: r.logId, undoable: !!r.undoUntil, undoUntil: r.undoUntil }
+                        : undefined,
+                      error: r.success ? undefined : r.message,
+                    })),
+                  ],
+                }));
                 break;
               case "error":
                 patchMessage(assistant.id, (m) => ({ ...m, error: evt.message }));
@@ -401,6 +419,10 @@ export function useBuddyChat({
       }
 
       if (proposed.length) await loadPreviews(assistant.id, proposed);
+      const hasAutoExec = messagesRef.current
+        .find((m) => m.id === assistant.id)
+        ?.actions?.some((a) => a.status === "done" || a.status === "failed");
+      if (hasAutoExec) refreshData();
       const final = messagesRef.current.find((m) => m.id === assistant.id);
       if (final) {
         const snapshot: BuddyMessage = { ...final, streaming: false };

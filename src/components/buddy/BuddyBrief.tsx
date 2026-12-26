@@ -284,7 +284,36 @@ export const DailyBrief = ({ onPick }: { onPick: (prompt: string, draft?: boolea
             ))}
           </ul>
         )}
-        {more > 0 && (
+        {items.length >= 2 && (
+          <div className="border-t border-border px-4 py-2.5 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                void logActivity({
+                  action_type: "ai",
+                  category: "buddy_brief",
+                  description: `Used daily brief: handle all ${items.length} items`,
+                });
+                const prompt = `Handle these ${items.length} projects that need attention today:\n${items.map((it, i) => `${i + 1}. ${it.merchant} — ${it.title.replace(it.merchant + ": ", "")}`).join("\n")}\nFor each one, propose the right action.`;
+                onPick(prompt);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Let Buddy handle all {items.length}
+            </button>
+            {more > 0 && (
+              <button
+                type="button"
+                onClick={openDashboard}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                +{more} more on dashboard
+              </button>
+            )}
+          </div>
+        )}
+        {more > 0 && items.length < 2 && (
           <button
             type="button"
             onClick={openDashboard}

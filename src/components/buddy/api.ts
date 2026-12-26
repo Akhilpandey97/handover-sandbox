@@ -1,12 +1,24 @@
 import { apiAuthHeaders } from "@/lib/api-invoke";
 import type { ActionPreview, BuddyPage, BuddyReport, BuddySource, Mention } from "./types";
 
+export interface AutoExecutedResult {
+  id: string;
+  name: string;
+  args: Record<string, any>;
+  success: boolean;
+  message: string;
+  link?: { label: string; href: string };
+  logId?: string;
+  undoUntil?: string;
+}
+
 export type ChatEvent =
   | { type: "delta"; content: string }
   | { type: "step"; label: string }
   | { type: "sources"; items: BuddySource[] }
   | { type: "report"; report: BuddyReport }
   | { type: "actions"; calls: { id: string; name: string; arguments: Record<string, any> }[] }
+  | { type: "auto_executed"; results: AutoExecutedResult[] }
   | { type: "error"; message: string };
 
 /** Streams one Buddy turn, calling onEvent for every server event. */

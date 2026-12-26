@@ -18,11 +18,14 @@ import {
   ALL_ACTION_TOOL_DEFS as ACTION_TOOL_DEFS,
   actionRequires,
   actionIsPortfolioOnly,
+  getAnyAction,
 } from "@/lib/buddy/registry.server";
 import { SETUP_TOOL_DEF, runSetupTool, teamNameMap } from "@/lib/buddy/setup-read.server";
 import { hasRole } from "@/lib/buddy/setup-catalog.server";
 import { DEFAULT_LABELS } from "@/data/defaultLabels";
 import { loadBuddySettings } from "@/lib/buddy/settings.server";
+import { drainQueue } from "@/lib/workflows.server";
+import { UNDO_WINDOW_MS } from "@/lib/buddy/actions.server";
 import { aiStream, BUDDY_MODEL } from "@/lib/ai-gateway.server";
 import Anthropic from "@anthropic-ai/sdk";
 
@@ -240,9 +243,9 @@ Summaries:
 Changing things:
 ${
   caller.canAct
-    ? `- To change anything, call the matching action tool. The user sees an approval card with before and after values, so don't ask "shall I?" first and don't restate the details. Say in one short sentence what you've prepared.
+    ? `- To change anything, call the matching action tool. Some actions run immediately (the workspace admin has trusted you with them); others show an approval card. Either way, don't ask "shall I?" first. Say in one short sentence what you're doing or have prepared.
 - Get ids from the read tools first (project_id from search_projects or get_project, item and task ids from get_project, user ids from list_people). Never invent ids.
-- Propose one action per reply unless the user asked for several.
+- When several changes belong together (e.g. "move to In Progress, assign Arbaaz, update go-live, and email the merchant"), call all the action tools in one reply as a chained plan. The user sees all the cards and can approve them together or individually. Propose up to 5 actions in a chain; for more, do them in batches.
 - For emails, write the full subject and body yourself in a clear, friendly, professional tone, signed with the user's name. Use send_email for merchants or anyone outside Handover, and send_notification for teammates inside Handover.
 - Meeting links: use create_meeting_link. Times are IST (+05:30) unless the user says otherwise; if no time was given, ask for it. Attach the meeting to a checklist item when one clearly fits, so it's saved and invites go out.
 - Tasks, checklist comments and checklist changes need item or task ids: read the project with get_project first, or use a tagged checklist item.
@@ -370,12 +373,89 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
 
           const actionCalls = parsed.filter((c) => !isReadTool(c.name));
           if (actionCalls.length > 0) {
-            actionsProposed += actionCalls.length;
-            emit({
-              type: "actions",
-              calls: actionCalls.map((c) => ({ id: c.id, name: c.name, arguments: c.args })),
-            });
-            break;
+            const autoExec = actionCalls.filter(
+              (c) => settings.auto_execute_actions.includes(c.name) && !c.args?.project_ids,
+            );
+            const needApproval = actionCalls.filter(
+              (c) => !settings.auto_execute_actions.includes(c.name) || c.args?.project_ids,
+            );
+
+            if (autoExec.length > 0) {
+              const autoResults: Array<{
+                id: string;
+                name: string;
+                args: Record<string, any>;
+                success: boolean;
+                message: string;
+                link?: { label: string; href: string };
+                logId?: string;
+                undoUntil?: string;
+              }> = [];
+              for (const c of autoExec) {
+                const def = getAnyAction(c.name);
+                if (!def) continue;
+                try {
+                  const ctx = { req, bulkLimit: settings.bulk_limit };
+                  const outcome = await def.execute(caller, c.args, ctx);
+                  const { data: log } = await caller.client
+                    .from("activity_logs")
+                    .insert({
+                      tenant_id: caller.tenantId,
+                      user_id: caller.userId,
+                      user_name: caller.name,
+                      action_type: "ai",
+                      category: outcome.log.category,
+                      description: outcome.log.description,
+                      entity_type: outcome.log.entityType,
+                      entity_id: outcome.log.entityId,
+                      metadata: {
+                        action: c.name,
+                        params: def.redactParams ? def.redactParams(c.args) : c.args,
+                        result: { message: outcome.message },
+                        undo: outcome.undo,
+                        log_category: outcome.log.category,
+                        via: "buddy",
+                        auto_executed: true,
+                      },
+                      status: "success",
+                    })
+                    .select("id")
+                    .single();
+                  autoResults.push({
+                    id: c.id,
+                    name: c.name,
+                    args: c.args,
+                    success: true,
+                    message: outcome.message,
+                    link: outcome.link,
+                    logId: (log as { id: string } | null)?.id,
+                    undoUntil: outcome.undo
+                      ? new Date(Date.now() + UNDO_WINDOW_MS).toISOString()
+                      : undefined,
+                  });
+                  await drainQueue(req, caller.tenantId).catch(() => {});
+                } catch (e) {
+                  autoResults.push({
+                    id: c.id,
+                    name: c.name,
+                    args: c.args,
+                    success: false,
+                    message: e instanceof Error ? e.message : "Failed",
+                  });
+                }
+              }
+              emit({ type: "auto_executed", results: autoResults });
+            }
+
+            if (needApproval.length > 0) {
+              actionsProposed += needApproval.length;
+              emit({
+                type: "actions",
+                calls: needApproval.map((c) => ({ id: c.id, name: c.name, arguments: c.args })),
+              });
+            }
+
+            if (needApproval.length > 0 || autoExec.length > 0) break;
           }
 
           convo.push(assistantTurn());

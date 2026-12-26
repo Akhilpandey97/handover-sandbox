@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   Check,
+  CheckCheck,
   Copy,
   FileSpreadsheet,
   Loader2,
@@ -105,6 +106,30 @@ export const MessageView = ({
             onUndo={() => onUndo(a.callId)}
           />
         ))}
+
+        {(() => {
+          const pending = message.actions?.filter((a) => a.status === "pending") || [];
+          if (pending.length < 2) return null;
+          return (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+                onClick={() => pending.forEach((a) => onApprove(a.callId))}
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                Approve all {pending.length}
+              </button>
+              <button
+                type="button"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => pending.forEach((a) => onCancel(a.callId))}
+              >
+                Cancel all
+              </button>
+            </div>
+          );
+        })()}
 
         {message.error && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive-strong">
