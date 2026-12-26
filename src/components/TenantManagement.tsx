@@ -43,6 +43,7 @@ import {
   Loader2,
   FolderKanban,
   ShieldCheck,
+  KeyRound,
 } from "lucide-react";
 
 interface Tenant {
@@ -115,6 +116,9 @@ export const TenantManagement = () => {
   const [usersTenant, setUsersTenant] = useState<Tenant | null>(null);
   const [tenantUsers, setTenantUsers] = useState<TenantUser[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+  const [passwordUser, setPasswordUser] = useState<TenantUser | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [isSettingPassword, setIsSettingPassword] = useState(false);
 
   // Form state
   const [tenantName, setTenantName] = useState("");
@@ -198,6 +202,29 @@ export const TenantManagement = () => {
       toast.error(err.message || "Failed to load users");
     } finally {
       setIsLoadingUsers(false);
+    }
+  };
+
+  const handleSetPassword = async () => {
+    if (!passwordUser || newPassword.length < 6) return;
+    setIsSettingPassword(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Not authenticated");
+      const res = await fetch("/api/public/set-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ userId: passwordUser.id, newPassword }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || "Failed to set password");
+      toast.success(`Password updated for ${passwordUser.name}`);
+      setPasswordUser(null);
+      setNewPassword("");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to set password");
+    } finally {
+      setIsSettingPassword(false);
     }
   };
 
@@ -711,6 +738,37 @@ export const TenantManagement = () => {
         </DialogContent>
       </Dialog>
 
+      {/* Set Password Dialog */}
+      <Dialog open={!!passwordUser} onOpenChange={(o) => { if (!o) { setPasswordUser(null); setNewPassword(""); } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Set Password</DialogTitle>
+            <DialogDescription>
+              Set a new password for {passwordUser?.name} ({passwordUser?.email})
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); handleSetPassword(); }} className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>New Password</Label>
+              <Input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Min 6 characters"
+                minLength={6}
+                autoFocus
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setPasswordUser(null)}>Cancel</Button>
+              <Button type="submit" disabled={newPassword.length < 6 || isSettingPassword}>
+                {isSettingPassword ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Setting...</> : "Set Password"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Tenant Users Dialog */}
       <Dialog open={!!usersTenant} onOpenChange={(o) => { if (!o) setUsersTenant(null); }}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
@@ -738,6 +796,7 @@ export const TenantManagement = () => {
                     <TableHead>Email</TableHead>
                     <TableHead>Team</TableHead>
                     <TableHead>Last Login</TableHead>
+                    <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -752,6 +811,16 @@ export const TenantManagement = () => {
                         {u.last_login
                           ? new Date(u.last_login).toLocaleDateString()
                           : "Never"}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Set password"
+                          onClick={() => { setPasswordUser(u); setNewPassword(""); }}
+                        >
+                          <KeyRound className="h-4 w-4" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
