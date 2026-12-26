@@ -61,6 +61,15 @@ interface TenantStats {
   project_count: number;
 }
 
+interface TenantUser {
+  id: string;
+  name: string;
+  email: string;
+  team: string;
+  last_login: string | null;
+  created_at: string | null;
+}
+
 export const TenantManagement = () => {
   const [accessTarget, setAccessTarget] = useState<Tenant | null>(null);
   const [accessDays, setAccessDays] = useState("7");
@@ -103,6 +112,9 @@ export const TenantManagement = () => {
   const [isManagerDialogOpen, setIsManagerDialogOpen] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
   const [selectedTenantForManager, setSelectedTenantForManager] = useState<string>("");
+  const [usersTenant, setUsersTenant] = useState<Tenant | null>(null);
+  const [tenantUsers, setTenantUsers] = useState<TenantUser[]>([]);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
 
   // Form state
   const [tenantName, setTenantName] = useState("");
@@ -171,6 +183,23 @@ export const TenantManagement = () => {
   useEffect(() => {
     fetchTenants();
   }, []);
+
+  const openUsersDialog = async (tenant: Tenant) => {
+    setUsersTenant(tenant);
+    setIsLoadingUsers(true);
+    setTenantUsers([]);
+    try {
+      const { data, error } = await (supabase as any).rpc("tenant_users", {
+        _tenant_id: tenant.id,
+      });
+      if (error) throw error;
+      setTenantUsers((data || []) as TenantUser[]);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to load users");
+    } finally {
+      setIsLoadingUsers(false);
+    }
+  };
 
   const generateSlug = (name: string) => {
     return name
@@ -400,10 +429,13 @@ export const TenantManagement = () => {
                         <code className="text-sm bg-muted px-2 py-1 rounded">{tenant.slug}</code>
                       </TableCell>
                       <TableCell className="text-center">
-                        <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          className="inline-flex items-center justify-center gap-1.5 hover:text-primary transition-colors cursor-pointer"
+                          onClick={() => openUsersDialog(tenant)}
+                        >
                           <Users className="h-4 w-4 text-muted-foreground" />
-                          <span>{stats?.user_count || 0}</span>
-                        </div>
+                          <span className="underline decoration-dotted underline-offset-2">{stats?.user_count || 0}</span>
+                        </button>
                       </TableCell>
                       <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-1.5">
@@ -676,6 +708,57 @@ export const TenantManagement = () => {
                   : "Grant access"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Tenant Users Dialog */}
+      <Dialog open={!!usersTenant} onOpenChange={(o) => { if (!o) setUsersTenant(null); }}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              {usersTenant?.name} — Users
+            </DialogTitle>
+            <DialogDescription>
+              {tenantUsers.length} user{tenantUsers.length !== 1 ? "s" : ""} in this workspace
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-y-auto flex-1 -mx-6 px-6">
+            {isLoadingUsers ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : tenantUsers.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No users in this workspace.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Team</TableHead>
+                    <TableHead>Last Login</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tenantUsers.map((u) => (
+                    <TableRow key={u.id}>
+                      <TableCell className="font-medium">{u.name}</TableCell>
+                      <TableCell className="text-muted-foreground">{u.email}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="capitalize">{u.team}</Badge>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {u.last_login
+                          ? new Date(u.last_login).toLocaleDateString()
+                          : "Never"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>
