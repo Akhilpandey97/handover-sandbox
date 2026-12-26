@@ -57,17 +57,24 @@ export async function streamChat(opts: {
       // Ignore a malformed event rather than dropping the whole answer.
     }
   };
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let nl: number;
-    while ((nl = buffer.indexOf("\n")) !== -1) {
-      handle(buffer.slice(0, nl).replace(/\r$/, ""));
-      buffer = buffer.slice(nl + 1);
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = buffer.indexOf("\n")) !== -1) {
+        handle(buffer.slice(0, nl).replace(/\r$/, ""));
+        buffer = buffer.slice(nl + 1);
+      }
     }
+    if (buffer.trim()) buffer.split("\n").forEach((l) => handle(l.replace(/\r$/, "")));
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    // Network error (tab backgrounded, connection dropped) — surface it
+    // so the caller can show "try again" instead of hanging forever.
+    throw new Error("Connection lost while streaming. Try again.");
   }
-  if (buffer.trim()) buffer.split("\n").forEach((l) => handle(l.replace(/\r$/, "")));
 }
 
 async function postAction<T>(body: Record<string, unknown>): Promise<T> {

@@ -568,6 +568,34 @@ export function useBuddyChat({
     [patchMessage, persistMeta],
   );
 
+  // ── Recover from background tab killing the stream ──────────────────────
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      // If the page was backgrounded and the stream died, the UI is stuck in
+      // loading state with no abort controller (connection dropped silently).
+      // Give it a moment to settle, then unstick it.
+      setTimeout(() => {
+        if (!abortRef.current && isLoading) {
+          setIsLoading(false);
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            if (last?.streaming) {
+              return prev.map((m, i) =>
+                i === prev.length - 1
+                  ? { ...m, streaming: false, error: m.content ? undefined : "Connection lost — try again." }
+                  : m,
+              );
+            }
+            return prev;
+          });
+        }
+      }, 1500);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [isLoading]);
+
   // ── Threads ─────────────────────────────────────────────────────────────
   const startNewChat = useCallback(() => {
     abortRef.current?.abort();
