@@ -55,6 +55,13 @@ interface EnabledProducts {
   customer_portal: boolean;
 }
 
+const AI_MODELS = [
+  { id: "", label: "Default (Opus 5)", description: "Best quality, highest cost" },
+  { id: "claude-opus-5", label: "Claude Opus 5", description: "Flagship — best judgement" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", description: "Balanced — 5x cheaper" },
+  { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", description: "Fast — 20x cheaper" },
+];
+
 interface Tenant {
   id: string;
   name: string;
@@ -62,6 +69,7 @@ interface Tenant {
   logo_url: string | null;
   is_active: boolean;
   ai_monthly_limit: number | null;
+  ai_model: string | null;
   enabled_products: EnabledProducts | null;
   created_at: string;
   updated_at: string;
@@ -143,6 +151,7 @@ export const TenantManagement = () => {
   const [configTenant, setConfigTenant] = useState<Tenant | null>(null);
   const [configProducts, setConfigProducts] = useState<EnabledProducts>({ buddy: true, customer_portal: true });
   const [configAiLimit, setConfigAiLimit] = useState<string>("");
+  const [configModel, setConfigModel] = useState<string>("");
   const [aiUsage, setAiUsage] = useState<AiUsageRow | null>(null);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
 
@@ -259,6 +268,7 @@ export const TenantManagement = () => {
     const products = tenant.enabled_products ?? { buddy: true, customer_portal: true };
     setConfigProducts({ buddy: products.buddy !== false, customer_portal: products.customer_portal !== false });
     setConfigAiLimit(tenant.ai_monthly_limit != null ? String(tenant.ai_monthly_limit) : "");
+    setConfigModel(tenant.ai_model || "");
     setAiUsage(null);
     // Load current month usage
     const month = new Date().toISOString().slice(0, 7);
@@ -284,6 +294,7 @@ export const TenantManagement = () => {
         .from("tenants")
         .update({
           ai_monthly_limit: limit,
+          ai_model: configModel || null,
           enabled_products: configProducts,
         })
         .eq("id", configTenant.id);
@@ -890,6 +901,29 @@ export const TenantManagement = () => {
                     onCheckedChange={(v) => setConfigProducts((p) => ({ ...p, customer_portal: v }))}
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* AI model */}
+            <div className="space-y-3">
+              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">AI Model</Label>
+              <div className="space-y-2">
+                <Select value={configModel || "__default__"} onValueChange={(v) => setConfigModel(v === "__default__" ? "" : v)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Default (Opus 5)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AI_MODELS.map((m) => (
+                      <SelectItem key={m.id} value={m.id || "__default__"}>
+                        <span className="font-medium">{m.label}</span>
+                        <span className="ml-2 text-muted-foreground">— {m.description}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Controls which Claude model Buddy uses. Lower-tier models use fewer tokens per request.
+                </p>
               </div>
             </div>
 

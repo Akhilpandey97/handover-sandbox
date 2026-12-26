@@ -27,7 +27,7 @@ import { loadBuddySettings } from "@/lib/buddy/settings.server";
 import { drainQueue } from "@/lib/workflows.server";
 import { UNDO_WINDOW_MS } from "@/lib/buddy/actions.server";
 import { aiStream, BUDDY_MODEL } from "@/lib/ai-gateway.server";
-import { checkAiLimit, isProductEnabled, recordUsage } from "@/lib/ai-usage.server";
+import { checkAiLimit, isProductEnabled, recordUsage, getTenantAiModel } from "@/lib/ai-usage.server";
 import Anthropic from "@anthropic-ai/sdk";
 
 /**
@@ -136,15 +136,17 @@ async function handler(req: Request): Promise<Response> {
   const caller = await buddyCaller(req);
   if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders(req));
 
-  // Product gate + AI usage limit
-  const [buddyEnabled, aiLimit] = await Promise.all([
+  // Product gate + AI usage limit + model selection
+  const [buddyEnabled, aiLimit, tenantModel] = await Promise.all([
     isProductEnabled(caller.tenantId, "buddy"),
     checkAiLimit(caller.tenantId),
+    getTenantAiModel(caller.tenantId),
   ]);
   if (!buddyEnabled)
     return json({ error: "Buddy is not enabled for this workspace. Contact your administrator." }, 403, corsHeaders(req));
   if (!aiLimit.allowed)
     return json({ error: aiLimit.reason }, 429, corsHeaders(req));
+  const model = tenantModel || MODEL;
 
   const body = (await req.json().catch(() => ({}))) as {
     messages?: ClientMessage[];
@@ -318,7 +320,7 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
               messages: convo,
               system,
               tools: anthropicTools,
-              model: MODEL,
+              model: model,
               signal: req.signal,
             })) {
               if (event.type === "text") {

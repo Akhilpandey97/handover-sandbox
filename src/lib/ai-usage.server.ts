@@ -59,3 +59,26 @@ export async function isProductEnabled(tenantId: string, product: string): Promi
   if (!products) return true;
   return products[product] !== false;
 }
+
+export const ALLOWED_MODELS = [
+  { id: "claude-opus-5", label: "Claude Opus 5", tier: "flagship" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", tier: "balanced" },
+  { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", tier: "fast" },
+] as const;
+
+const ALLOWED_MODEL_IDS: Set<string> = new Set(ALLOWED_MODELS.map((m) => m.id));
+
+/**
+ * Returns the AI model configured for this tenant, or null for the server default.
+ */
+export async function getTenantAiModel(tenantId: string): Promise<string | null> {
+  const { data, error } = await admin()
+    .from("tenants")
+    .select("ai_model")
+    .eq("id", tenantId)
+    .single();
+  if (error || !data) return null;
+  const model = (data as { ai_model?: string | null }).ai_model;
+  if (!model || !ALLOWED_MODEL_IDS.has(model)) return null;
+  return model;
+}
