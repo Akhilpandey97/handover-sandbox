@@ -3272,6 +3272,7 @@ function SowPage({
   const [signerName, setSignerName] = useState("");
   const [signerEmail, setSignerEmail] = useState(merchantEmail || "");
   const [signed, setSigned] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const sowUploads = (data.uploads || []).filter((u) => u.upload_type === "sow");
@@ -3280,6 +3281,14 @@ function SowPage({
   const sowSignLog = (data.recent_activity || []).find(
     (a) => a.category === "portal" && a.description?.toLowerCase().includes("sow signed"),
   );
+
+  const bestPreview = sowUploads.length > 0
+    ? sowUploads[sowUploads.length - 1].file_url
+    : sowLink || null;
+
+  useEffect(() => {
+    setPreviewUrl(bestPreview);
+  }, [bestPreview]);
 
   const handleUpload = async (file: File) => {
     setUploading(true);
@@ -3327,68 +3336,67 @@ function SowPage({
 
   const alreadySigned = !!sowSignLog || signed;
 
+  const signedByName = sowSignLog?.user_name || signerName;
+  const signedDate = sowSignLog
+    ? new Date(sowSignLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+    : new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  const downloadCertificate = () => {
+    const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>SOW Sign-Off Certificate</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 700px; margin: 60px auto; padding: 40px; color: #1a1a1a; }
+  .header { text-align: center; border-bottom: 3px solid #0074F8; padding-bottom: 20px; margin-bottom: 30px; }
+  .header h1 { font-size: 22px; color: #0074F8; margin: 0 0 4px; }
+  .header p { font-size: 13px; color: #666; margin: 0; }
+  .field { margin-bottom: 16px; }
+  .field .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #888; margin-bottom: 2px; }
+  .field .value { font-size: 15px; font-weight: 600; }
+  .signature-box { margin-top: 40px; padding: 24px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; }
+  .sig-name { font-size: 24px; font-family: 'Georgia', serif; font-style: italic; color: #1a1a1a; margin-bottom: 4px; }
+  .footer { margin-top: 40px; text-align: center; font-size: 11px; color: #aaa; }
+</style>
+</head><body>
+  <div class="header">
+    <h1>Statement of Work — Sign-Off Certificate</h1>
+    <p>Digital acknowledgement record</p>
+  </div>
+  <div class="field"><div class="label">Project</div><div class="value">${data.project.merchant_name}</div></div>
+  <div class="field"><div class="label">MID</div><div class="value">${data.project.mid || "—"}</div></div>
+  <div class="field"><div class="label">Signed By</div><div class="value">${signedByName}</div></div>
+  <div class="field"><div class="label">Email</div><div class="value">${signerEmail || merchantEmail || "—"}</div></div>
+  <div class="field"><div class="label">Date</div><div class="value">${signedDate}</div></div>
+  <div class="signature-box">
+    <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#888;margin-bottom:8px;">Digital Signature</div>
+    <div class="sig-name">${signedByName}</div>
+    <div style="font-size:12px;color:#666;">Electronically signed via Customer Portal</div>
+  </div>
+  <div class="footer">This certificate was generated automatically upon digital sign-off via the customer portal.</div>
+</body></html>`;
+    const blob = new Blob([html], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `SOW-SignOff-${data.project.merchant_name.replace(/\s+/g, "-")}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="px-8 py-7 space-y-6">
-      <div>
-        <h1 className="heading-page text-foreground">SOW Sign Off</h1>
-        <p className="text-sm text-muted-foreground">View, upload, and sign off on the Statement of Work.</p>
-      </div>
-
-      {/* Current SOW document */}
-      {(sowLink || sowUploads.length > 0) ? (
-        <Card className="p-6 space-y-4">
-          <h2 className="heading-section text-foreground">SOW Document</h2>
-          {sowLink && (
-            <a href={sowLink} target="_blank" rel="noopener noreferrer" className="block">
-              <div className="flex items-center gap-4 p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer">
-                <div className="w-10 h-10 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
-                  <BookOpen className="w-5 h-5" style={{ color: BRAND.primary }} />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-bold text-foreground">SOW / Merchant Playbook</p>
-                  <p className="text-xs text-muted-foreground">Statement of Work shared by your onboarding team</p>
-                </div>
-                <ExternalLink className="w-4 h-4 text-muted-foreground" />
-              </div>
-            </a>
-          )}
-          {sowUploads.map((u) => (
-            <a key={u.id} href={u.file_url || "#"} target="_blank" rel="noopener noreferrer" className="block">
-              <div className="flex items-center gap-4 p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer">
-                <div className="w-9 h-9 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
-                  <FileText className="w-4 h-4 text-muted-foreground" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{u.file_name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Uploaded {new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                  </p>
-                </div>
-                <ExternalLink className="w-4 h-4 text-muted-foreground" />
-              </div>
-            </a>
-          ))}
-        </Card>
-      ) : (
-        <Card className="p-6 text-center">
-          <FilePen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">No SOW document has been shared yet.</p>
-        </Card>
-      )}
-
-      {/* Upload updated SOW */}
-      <Card className="p-6">
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h2 className="heading-section text-foreground">Upload SOW</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Upload a new or updated SOW document for review.</p>
-          </div>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="heading-page text-foreground">SOW Sign Off</h1>
+          <p className="text-sm text-muted-foreground">View, upload, and sign off on the Statement of Work.</p>
+        </div>
+        <div className="flex gap-2">
           <button
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity disabled:opacity-60"
-            style={{ background: BRAND.primary }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60"
           >
             {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             {uploading ? "Uploading…" : "Upload SOW"}
@@ -3403,22 +3411,84 @@ function SowPage({
               if (f) { handleUpload(f); e.target.value = ""; }
             }}
           />
+          {previewUrl && (
+            <a
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-border text-foreground hover:bg-muted transition-colors"
+            >
+              <Download className="w-4 h-4" /> Download
+            </a>
+          )}
         </div>
-      </Card>
+      </div>
+
+      {/* Document preview */}
+      {previewUrl ? (
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-muted/30">
+            <div className="flex items-center gap-2 min-w-0">
+              <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+              <span className="text-sm font-medium text-foreground truncate">
+                {sowUploads.length > 0 ? sowUploads[sowUploads.length - 1].file_name : "SOW Document"}
+              </span>
+            </div>
+            {sowUploads.length > 1 && (
+              <div className="flex gap-1">
+                {sowUploads.map((u, i) => (
+                  <button
+                    key={u.id}
+                    onClick={() => setPreviewUrl(u.file_url)}
+                    className={cn(
+                      "text-xs px-2.5 py-1 rounded-md transition-colors",
+                      previewUrl === u.file_url
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-muted",
+                    )}
+                  >
+                    v{i + 1}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <iframe
+            src={previewUrl}
+            title="SOW Document Preview"
+            className="w-full border-0"
+            style={{ height: "60vh", minHeight: "400px" }}
+          />
+        </Card>
+      ) : (
+        <Card className="p-10 text-center">
+          <FilePen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">No SOW document has been shared yet.</p>
+          <p className="text-xs text-muted-foreground mt-1">Upload a document or ask your onboarding team to share one.</p>
+        </Card>
+      )}
 
       {/* Digital Sign Off */}
       <Card className="p-6">
         <h2 className="heading-section text-foreground mb-4">Digital Sign Off</h2>
         {alreadySigned ? (
-          <div className="flex items-center gap-3 p-4 rounded-lg bg-success-soft">
-            <CheckCircle2 className="w-5 h-5 text-success-strong" />
-            <div>
-              <p className="text-sm font-semibold text-success-strong">SOW Signed Off</p>
-              <p className="text-xs text-success-strong/70">
-                {sowSignLog
-                  ? `Signed by ${sowSignLog.user_name} · ${new Date(sowSignLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
-                  : "Signed off successfully"}
-              </p>
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 p-4 rounded-lg bg-success-soft">
+              <CheckCircle2 className="w-5 h-5 text-success-strong" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-success-strong">SOW Signed Off</p>
+                <p className="text-xs text-success-strong/70">
+                  {sowSignLog
+                    ? `Signed by ${sowSignLog.user_name} · ${new Date(sowSignLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+                    : "Signed off successfully"}
+                </p>
+              </div>
+              <button
+                onClick={downloadCertificate}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-success-strong/30 text-success-strong hover:bg-success-soft/60 transition-colors"
+              >
+                <Download className="w-4 h-4" /> Download Certificate
+              </button>
             </div>
           </div>
         ) : (
