@@ -24,15 +24,19 @@ async function GET({ request }: { request: Request }): Promise<Response> {
   const url = new URL(request.url);
   const updatedSince = url.searchParams.get("updated_since");
   const limit = Math.min(Number(url.searchParams.get("limit") || 100), 500);
+  const includeArchived = url.searchParams.get("archived") === "true";
+  const stateFilter = url.searchParams.get("state");
 
   let query = adminClient()
     .from("projects")
     .select(
-      "id, merchant_name, mid, external_id, project_state, go_live_percent, arr, kick_off_date, expected_go_live_date, go_live_date, updated_at",
+      "id, merchant_name, mid, external_id, project_state, go_live_percent, arr, kick_off_date, expected_go_live_date, go_live_date, archived, updated_at",
     )
     .eq("tenant_id", auth.tenantId)
     .order("updated_at", { ascending: false })
     .limit(limit);
+  if (!includeArchived) query = query.or("archived.is.null,archived.eq.false");
+  if (stateFilter) query = query.eq("project_state", stateFilter);
   if (updatedSince) query = query.gte("updated_at", updatedSince);
 
   const { data, error } = await query;

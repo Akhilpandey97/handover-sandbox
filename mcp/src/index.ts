@@ -45,14 +45,14 @@ const api = async (
 
 const server = new McpServer({
   name: "handover",
-  version: "1.0.1",
+  version: "1.0.2",
 });
 
 // ── Projects ───────────────────────────────────────────────────────────────
 
 server.tool(
   "list_projects",
-  "List merchant onboarding projects. Optionally filter by updated_since (ISO datetime) and limit (max 500).",
+  "List merchant onboarding projects. By default, archived projects are excluded.",
   {
     updated_since: z
       .string()
@@ -65,11 +65,23 @@ server.tool(
       .max(500)
       .optional()
       .describe("Max results (default 100)"),
+    state: z
+      .string()
+      .optional()
+      .describe(
+        "Filter by project state: not_started, in_progress, live, on_hold, blocked",
+      ),
+    archived: z
+      .boolean()
+      .optional()
+      .describe("Include archived projects (default false)"),
   },
-  async ({ updated_since, limit }) => {
+  async ({ updated_since, limit, state, archived }) => {
     const params = new URLSearchParams();
     if (updated_since) params.set("updated_since", updated_since);
     if (limit) params.set("limit", String(limit));
+    if (state) params.set("state", state);
+    if (archived) params.set("archived", "true");
     const qs = params.toString();
     const data = await api(`/projects${qs ? `?${qs}` : ""}`);
     return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
