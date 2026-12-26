@@ -16,7 +16,9 @@ That's it — the server starts on stdio and your agent can call it.
 
 ### Claude Desktop
 
-Add to `~/.claude/claude_desktop_config.json`:
+Add to your Claude Desktop config:
+- **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
 
 ```json
 {
@@ -116,4 +118,4 @@ Each delivery includes an `X-Handover-Signature` header (HMAC-SHA256) for verifi
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `HANDOVER_API_KEY` | Yes | Your `hk_live_...` API key |
-| `HANDOVER_BASE_URL` | No | Defaults to `http://localhost:3000` |
+| `HANDOVER_BASE_URL` | Yes | Your Handover instance URL (e.g. `https://your-app.up.railway.app`) |

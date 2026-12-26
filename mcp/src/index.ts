@@ -5,14 +5,20 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 const API_KEY = process.env.HANDOVER_API_KEY;
-const BASE_URL = (
-  process.env.HANDOVER_BASE_URL || "http://localhost:3000"
-).replace(/\/$/, "");
+const BASE_URL = process.env.HANDOVER_BASE_URL?.replace(/\/$/, "");
 
 if (!API_KEY) {
   console.error(
     "Missing HANDOVER_API_KEY. Set it as an environment variable.\n" +
       "Get one from Handover → Settings → API Keys.",
+  );
+  process.exit(1);
+}
+
+if (!BASE_URL) {
+  console.error(
+    "Missing HANDOVER_BASE_URL. Set it to your Handover instance URL.\n" +
+      "Example: HANDOVER_BASE_URL=https://your-app.up.railway.app",
   );
   process.exit(1);
 }
@@ -30,12 +36,16 @@ const api = async (
       ...options.headers,
     },
   });
-  return res.json();
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`Handover API ${res.status}: ${text.slice(0, 300)}`);
+  }
+  return text ? JSON.parse(text) : { success: true };
 };
 
 const server = new McpServer({
   name: "handover",
-  version: "1.0.0",
+  version: "1.0.1",
 });
 
 // ── Projects ───────────────────────────────────────────────────────────────

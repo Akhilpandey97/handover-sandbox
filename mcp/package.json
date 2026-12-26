@@ -1,6 +1,6 @@
 {
   "name": "handover-mcp-server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server for the Handover onboarding platform — lets AI agents manage projects, checklists, risks, and webhooks.",
   "type": "module",
   "bin": {
@@ -21,6 +21,11 @@
     "claude",
     "cursor"
   ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Akhilpandey97/handover-sandbox.git",
+    "directory": "mcp"
+  },
   "license": "MIT",
   "engines": {
     "node": ">=18"

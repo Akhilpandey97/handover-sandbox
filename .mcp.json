@@ -8,7 +8,7 @@
       "command": "npx",
       "args": ["-y", "handover-mcp-server"],
       "env": {
-        "HANDOVER_API_KEY": "hk_live_YOUR_KEY_HERE",
+        "HANDOVER_API_KEY": "hk_live_130c96128823e6bed570e54b2315263396106fc19bea64fa",
         "HANDOVER_BASE_URL": "https://handover-sandbox-production.up.railway.app"
       }
     }
