@@ -1747,71 +1747,82 @@ function BrdPage({ token, onProgress }: { token: string; onProgress?: () => void
       </div>
 
       {categories.map((cat) => (
-        <Card key={cat.name} className="p-6">
-          <h2 className="heading-section text-foreground mb-4">{cat.name}</h2>
-          <div className="space-y-5">
-            {cat.fields.map((field) => {
-              const value = responses[field.id] || "";
-              return (
-                <div key={field.id}>
-                  <label className="block text-sm font-medium text-foreground mb-1.5">
-                    {field.question}
-                    {field.is_required && <span className="text-destructive ml-1">*</span>}
-                  </label>
-                  {(field.field_type === "text" || field.field_type === "url" || field.field_type === "number" || field.field_type === "date") && (
-                    <input
-                      type={field.field_type === "url" ? "url" : field.field_type === "number" ? "number" : field.field_type === "date" ? "date" : "text"}
-                      value={value}
-                      onChange={(e) => handleChange(field.id, e.target.value)}
-                      placeholder={field.field_type === "url" ? "https://…" : "Type your answer…"}
-                      className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
-                    />
-                  )}
-                  {(field.field_type === "textarea" || field.field_type === "long_text") && (
-                    <textarea
-                      value={value}
-                      onChange={(e) => handleChange(field.id, e.target.value)}
-                      placeholder="Type your answer…"
-                      rows={3}
-                      className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30 resize-y"
-                    />
-                  )}
-                  {field.field_type === "select" && (
-                    <select
-                      value={value}
-                      onChange={(e) => handleChange(field.id, e.target.value)}
-                      className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
-                    >
-                      <option value="">Select an option…</option>
-                      {(field.options || []).map((opt) => (
-                        <option key={opt} value={opt}>{opt}</option>
-                      ))}
-                    </select>
-                  )}
-                  {field.field_type === "boolean" && (
-                    <div className="flex gap-3">
-                      {["Yes", "No"].map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => handleChange(field.id, opt)}
-                          className={cn(
-                            "px-4 py-2 rounded-lg text-sm font-medium border transition-colors",
-                            value === opt
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border text-muted-foreground hover:bg-muted",
-                          )}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+        <div key={cat.name}>
+          <div className="border border-border rounded-t-lg overflow-hidden">
+            <div className="bg-muted/60 px-4 py-2.5 border-b border-border">
+              <h2 className="text-sm font-bold text-foreground">{cat.name}</h2>
+            </div>
+            <table className="w-full text-sm border-collapse">
+              <colgroup>
+                <col style={{ width: "40%" }} />
+                <col style={{ width: "60%" }} />
+              </colgroup>
+              <tbody>
+                {cat.fields.map((field, idx) => {
+                  const value = responses[field.id] || "";
+                  return (
+                    <tr key={field.id} className={idx < cat.fields.length - 1 ? "border-b border-border" : ""}>
+                      <td className="px-4 py-2.5 align-top bg-muted/20 border-r border-border font-medium text-foreground">
+                        {field.question}
+                        {field.is_required && <span className="text-destructive ml-1">*</span>}
+                      </td>
+                      <td className="px-3 py-1.5 align-middle">
+                        {(field.field_type === "text" || field.field_type === "url" || field.field_type === "number" || field.field_type === "date") && (
+                          <input
+                            type={field.field_type === "url" ? "url" : field.field_type === "number" ? "number" : field.field_type === "date" ? "date" : "text"}
+                            value={value}
+                            onChange={(e) => handleChange(field.id, e.target.value)}
+                            placeholder={field.field_type === "url" ? "https://…" : ""}
+                            className="w-full text-sm px-2 py-1.5 bg-transparent border-0 focus:outline-none focus:bg-primary/5 rounded"
+                          />
+                        )}
+                        {(field.field_type === "textarea" || field.field_type === "long_text") && (
+                          <textarea
+                            value={value}
+                            onChange={(e) => handleChange(field.id, e.target.value)}
+                            rows={2}
+                            className="w-full text-sm px-2 py-1.5 bg-transparent border-0 focus:outline-none focus:bg-primary/5 rounded resize-y"
+                          />
+                        )}
+                        {field.field_type === "select" && (
+                          <select
+                            value={value}
+                            onChange={(e) => handleChange(field.id, e.target.value)}
+                            className="w-full text-sm px-2 py-1.5 bg-transparent border-0 focus:outline-none focus:bg-primary/5 rounded"
+                          >
+                            <option value="">—</option>
+                            {(field.options || []).map((opt) => (
+                              <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                          </select>
+                        )}
+                        {field.field_type === "boolean" && (
+                          <div className="flex gap-2 py-0.5">
+                            {["Yes", "No"].map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() => handleChange(field.id, opt)}
+                                className={cn(
+                                  "px-3 py-1 rounded text-xs font-medium border transition-colors",
+                                  value === opt
+                                    ? "border-primary bg-primary/10 text-primary"
+                                    : "border-border text-muted-foreground hover:bg-muted",
+                                )}
+                              >
+                                {opt}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </Card>
+        </div>
       ))}
 
       {fields.length > 0 && (
