@@ -1102,7 +1102,7 @@ export default function MerchantPortal() {
     { key: "tasks", label: "Tasks", icon: ListTodo, tour: "tour-tasks" },
     { key: "chat", label: "Chat", icon: MessageSquare, tour: "tour-chat" },
     { key: "documents", label: "Documents", icon: FileBox, tour: "tour-documents" },
-    { key: "sow", label: "SOW Sign Off", icon: FilePen, tour: "tour-sow" },
+    { key: "sow", label: "Document Sign Off", icon: FilePen, tour: "tour-sow" },
     // Offered only when this tenant has a BRD form. It used to be listed
     // unconditionally, so merchants saw a form nobody had set up for them.
     ...(data.brd_configured
@@ -2982,7 +2982,11 @@ function ChatPage({
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    setMessages(data.chat_messages || []);
+    const fresh = data.chat_messages || [];
+    setMessages((prev) => {
+      if (prev.length === fresh.length && prev.every((m, i) => m.id === fresh[i]?.id)) return prev;
+      return fresh;
+    });
   }, [data.chat_messages]);
 
   useEffect(() => {
@@ -3303,7 +3307,7 @@ function SowPage({
       const res = await fetch(`${API_URL}/upload`, { method: "POST", body: form });
       const json = await res.json();
       if (!res.ok || json.error) throw new Error(json.error || "Upload failed");
-      toast.success("SOW document uploaded");
+      toast.success("Document uploaded");
       onUploaded();
     } catch (err: any) {
       toast.error(err.message || "Upload failed");
@@ -3327,7 +3331,7 @@ function SowPage({
       });
       const json = await res.json();
       if (!res.ok || json.error) throw new Error(json.error || "Sign-off failed");
-      toast.success("SOW signed off successfully");
+      toast.success("Document signed off successfully");
       setSigned(true);
       onUploaded();
     } catch (err: any) {
@@ -3346,7 +3350,7 @@ function SowPage({
 
   const downloadCertificate = () => {
     const html = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>SOW Sign-Off Certificate</title>
+<html><head><meta charset="utf-8"><title>Document Sign-Off Certificate</title>
 <style>
   body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 700px; margin: 60px auto; padding: 40px; color: #1a1a1a; }
   .header { text-align: center; border-bottom: 3px solid #0074F8; padding-bottom: 20px; margin-bottom: 30px; }
@@ -3361,7 +3365,7 @@ function SowPage({
 </style>
 </head><body>
   <div class="header">
-    <h1>Statement of Work — Sign-Off Certificate</h1>
+    <h1>Document Sign-Off Certificate</h1>
     <p>Digital acknowledgement record</p>
   </div>
   <div class="field"><div class="label">Project</div><div class="value">${data.project.merchant_name}</div></div>
@@ -3374,13 +3378,13 @@ function SowPage({
     <div class="sig-name">${signedByName}</div>
     <div style="font-size:12px;color:#666;">Electronically signed via Customer Portal</div>
   </div>
-  <div class="footer">This certificate was generated automatically upon digital sign-off via the customer portal.</div>
+  <div class="footer">This certificate was generated upon digital sign-off via the customer portal.</div>
 </body></html>`;
     const blob = new Blob([html], { type: "text/html" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `SOW-SignOff-${data.project.merchant_name.replace(/\s+/g, "-")}.html`;
+    a.download = `SignOff-Certificate-${data.project.merchant_name.replace(/\s+/g, "-")}.html`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -3391,8 +3395,8 @@ function SowPage({
     <div className="px-8 py-7 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="heading-page text-foreground">SOW Sign Off</h1>
-          <p className="text-sm text-muted-foreground">View, upload, and sign off on the Statement of Work.</p>
+          <h1 className="heading-page text-foreground">Document Sign Off</h1>
+          <p className="text-sm text-muted-foreground">View, upload, and sign off on documents shared by your team.</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -3402,7 +3406,7 @@ function SowPage({
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60"
           >
             {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            {uploading ? "Uploading…" : "Upload SOW"}
+            {uploading ? "Uploading…" : "Upload Document"}
           </button>
           <input
             ref={fileInputRef}
@@ -3458,7 +3462,7 @@ function SowPage({
           </div>
           <iframe
             src={previewUrl}
-            title="SOW Document Preview"
+            title="Document Preview"
             className="w-full border-0"
             style={{ height: "60vh", minHeight: "400px" }}
           />
@@ -3466,7 +3470,7 @@ function SowPage({
       ) : (
         <Card className="p-10 text-center">
           <FilePen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">No SOW document has been shared yet.</p>
+          <p className="text-sm text-muted-foreground">No document has been shared yet.</p>
           <p className="text-xs text-muted-foreground mt-1">Upload a document or ask your onboarding team to share one.</p>
         </Card>
       )}
@@ -3479,7 +3483,7 @@ function SowPage({
             <div className="flex items-center gap-3 p-4 rounded-lg bg-success-soft">
               <CheckCircle2 className="w-5 h-5 text-success-strong" />
               <div className="flex-1">
-                <p className="text-sm font-semibold text-success-strong">SOW Signed Off</p>
+                <p className="text-sm font-semibold text-success-strong">Document Signed Off</p>
                 <p className="text-xs text-success-strong/70">
                   {sowSignLog
                     ? `Signed by ${sowSignLog.user_name} · ${new Date(sowSignLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
@@ -3497,7 +3501,7 @@ function SowPage({
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              By signing below, you confirm that you have reviewed and accept the Statement of Work.
+              By signing below, you confirm that you have reviewed and accept the document.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -3528,7 +3532,7 @@ function SowPage({
               style={{ background: BRAND.primary }}
             >
               {signing ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
-              {signing ? "Signing…" : "Sign Off SOW"}
+              {signing ? "Signing…" : "Sign Off"}
             </button>
           </div>
         )}
