@@ -888,7 +888,18 @@ async function handler(req: Request): Promise<Response> {
             .eq("id", task!.checklist_item_id);
         }
 
-        // Notify team (no auto-comment — those were spamming the Discussion tab)
+        await supabase.from("activity_logs").insert({
+          tenant_id: tenantId,
+          user_name: actorName,
+          action_type: action === "complete" ? "task_completed" : "task_reopened",
+          category: "portal",
+          description: `${actorName} ${action === "complete" ? "completed" : "reopened"} task: "${(task as any).title}"`,
+          entity_type: "project",
+          entity_id: projectId,
+          metadata: { task_id, title: (task as any).title },
+          status: "success",
+        });
+
         if (notifProject) {
           void notifyTeamOfPortalAction(supabase, notifProject, {
             type: "merchant_task_action",
@@ -960,6 +971,18 @@ async function handler(req: Request): Promise<Response> {
           .select("id, title, description, status, due_date, checklist_item_id, assigned_to_ext")
           .single();
         if (createErr) return json({ error: createErr.message }, 500);
+
+        await supabase.from("activity_logs").insert({
+          tenant_id: tenantId,
+          user_name: actorName,
+          action_type: "task_created",
+          category: "portal",
+          description: `${actorName} created a task: "${title}"`,
+          entity_type: "project",
+          entity_id: projectId,
+          metadata: { task_id: created.id, title, description },
+          status: "success",
+        });
 
         if (notifProject) {
           void notifyTeamOfPortalAction(supabase, notifProject, {
