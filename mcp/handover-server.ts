@@ -1,6 +1,6 @@
 #!/usr/bin/env npx tsx
 /**
- * DEPRECATED — use `npx -y @handover/mcp-server` instead.
+ * DEPRECATED — use `npx -y handover-mcp-server` instead.
  * This file is kept for local development; customers should use the npm package.
  */
 

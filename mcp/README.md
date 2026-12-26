@@ -7,7 +7,7 @@ Lets AI agents (Claude, Cursor, etc.) manage Handover projects, checklists, risk
 You need **Node 18+** and an API key from Handover → Settings → API Keys.
 
 ```bash
-HANDOVER_API_KEY=hk_live_... HANDOVER_BASE_URL=https://your-instance.up.railway.app npx @handover/mcp-server
+HANDOVER_API_KEY=hk_live_... HANDOVER_BASE_URL=https://your-instance.up.railway.app npx handover-mcp-server
 ```
 
 That's it — the server starts on stdio and your agent can call it.
@@ -23,7 +23,7 @@ Add to `~/.claude/claude_desktop_config.json`:
   "mcpServers": {
     "handover": {
       "command": "npx",
-      "args": ["-y", "@handover/mcp-server"],
+      "args": ["-y", "handover-mcp-server"],
       "env": {
         "HANDOVER_API_KEY": "hk_live_...",
         "HANDOVER_BASE_URL": "https://your-instance.up.railway.app"
@@ -42,7 +42,7 @@ Add to `.mcp.json` in your project root:
   "mcpServers": {
     "handover": {
       "command": "npx",
-      "args": ["-y", "@handover/mcp-server"],
+      "args": ["-y", "handover-mcp-server"],
       "env": {
         "HANDOVER_API_KEY": "hk_live_...",
         "HANDOVER_BASE_URL": "https://your-instance.up.railway.app"
@@ -61,7 +61,7 @@ Add to `.cursor/mcp.json`:
   "mcpServers": {
     "handover": {
       "command": "npx",
-      "args": ["-y", "@handover/mcp-server"],
+      "args": ["-y", "handover-mcp-server"],
       "env": {
         "HANDOVER_API_KEY": "hk_live_...",
         "HANDOVER_BASE_URL": "https://your-instance.up.railway.app"
