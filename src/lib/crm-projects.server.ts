@@ -26,6 +26,7 @@ export const projectInputSchema = z.object({
   owner_email: z.string().email().optional(),
   integration_type: z.string().max(80).optional(),
   project_notes: z.string().max(5000).optional(),
+  project_state: z.enum(["not_started", "in_progress", "live", "on_hold", "blocked"]).optional(),
   custom_fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   allow_duplicate: z.boolean().optional(),
 });
@@ -69,6 +70,7 @@ export function toProjectRow(input: ProjectInput, ownerId: string | null) {
     ["sales_spoc", "sales_spoc"],
     ["integration_type", "integration_type"],
     ["project_notes", "project_notes"],
+    ["project_state", "project_state"],
     ["mid", "mid"],
   ];
   for (const [from, to] of map) {

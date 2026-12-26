@@ -45,7 +45,7 @@ const api = async (
 
 const server = new McpServer({
   name: "handover",
-  version: "1.1.1",
+  version: "1.2.0",
 });
 
 // ── Projects ───────────────────────────────────────────────────────────────
@@ -137,7 +137,7 @@ server.tool(
 
 server.tool(
   "update_project",
-  "Update fields on an existing project.",
+  "Update fields on an existing project — state, owner, dates, notes, etc.",
   {
     id: z.string().describe("Project UUID or external_id"),
     merchant_name: z.string().optional(),
@@ -148,8 +148,12 @@ server.tool(
       .string()
       .optional()
       .describe("YYYY-MM-DD"),
-    owner_email: z.string().email().optional(),
+    owner_email: z.string().email().optional().describe("Reassign owner by email"),
     project_notes: z.string().optional(),
+    project_state: z
+      .enum(["not_started", "in_progress", "live", "on_hold", "blocked"])
+      .optional()
+      .describe("Change project state"),
   },
   async ({ id, ...patch }) => {
     const data = await api(`/projects/${encodeURIComponent(id)}`, {
@@ -511,6 +515,273 @@ server.tool(
   { id: z.string().uuid().describe("Webhook UUID") },
   async ({ id }) => {
     const data = await api(`/webhooks?id=${id}`, { method: "DELETE" });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Risk Updates ─────────────────────────────────────────────────────────
+
+server.tool(
+  "update_risk",
+  "Update a risk — change status (open/mitigating/resolved), severity, mitigation plan, or reassign.",
+  {
+    risk_id: z.string().uuid().describe("Risk UUID"),
+    status: z
+      .enum(["open", "mitigating", "resolved"])
+      .optional()
+      .describe("New status"),
+    severity: z
+      .enum(["low", "medium", "high", "critical"])
+      .optional(),
+    mitigation_plan: z.string().nullable().optional(),
+    description: z.string().nullable().optional(),
+    assigned_to: z.string().uuid().nullable().optional(),
+  },
+  async (params) => {
+    const data = await api("/risks", {
+      method: "PATCH",
+      body: JSON.stringify(params),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Notifications ────────────────────────────────────────────────────────
+
+server.tool(
+  "send_notification",
+  "Send an in-app notification to a team member. If no recipient_email is given, it goes to the project owner.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+    title: z.string().describe("Notification title"),
+    message: z.string().optional().describe("Notification body"),
+    recipient_email: z
+      .string()
+      .email()
+      .optional()
+      .describe("Recipient's email (default: project owner)"),
+  },
+  async (params) => {
+    const data = await api("/notifications", {
+      method: "POST",
+      body: JSON.stringify(params),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Portal (Chat + Sign-off) ─────────────────────────────────────────────
+
+server.tool(
+  "list_portal_chat",
+  "List chat messages between the merchant and internal team on the customer portal.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+  },
+  async ({ project_id }) => {
+    const data = await api(
+      `/projects/${project_id}/portal?resource=chat`,
+    );
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "send_portal_chat",
+  "Send a chat message to the merchant via the customer portal.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+    message: z.string().describe("Message content"),
+    author_name: z
+      .string()
+      .optional()
+      .describe("Display name for the sender (default: API)"),
+  },
+  async ({ project_id, ...body }) => {
+    const data = await api(`/projects/${project_id}/portal`, {
+      method: "POST",
+      body: JSON.stringify({ action: "send_chat", ...body }),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "list_portal_uploads",
+  "List documents uploaded via the customer portal for a project.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+  },
+  async ({ project_id }) => {
+    const data = await api(
+      `/projects/${project_id}/portal?resource=uploads`,
+    );
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "portal_sign_off",
+  "Record a document/SOW sign-off on the customer portal for a project.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+    signer_name: z.string().describe("Full name of the person signing"),
+    signer_email: z
+      .string()
+      .email()
+      .optional()
+      .describe("Email of the signer"),
+  },
+  async ({ project_id, ...body }) => {
+    const data = await api(`/projects/${project_id}/portal`, {
+      method: "POST",
+      body: JSON.stringify({ action: "sign_off", ...body }),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── BRD ──────────────────────────────────────────────────────────────────
+
+server.tool(
+  "get_brd",
+  "Get the Business Requirements Document (BRD) fields and responses for a project.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+  },
+  async ({ project_id }) => {
+    const data = await api(`/projects/${project_id}/brd`);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "submit_brd",
+  "Save or submit BRD responses for a project. Pass responses as {field_id: value} pairs. Set submit=true to mark it complete.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+    responses: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe("Map of field_id → response value"),
+    submit: z
+      .boolean()
+      .optional()
+      .describe("true to mark the BRD as submitted/complete"),
+  },
+  async ({ project_id, ...body }) => {
+    const data = await api(`/projects/${project_id}/brd`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Jira ─────────────────────────────────────────────────────────────────
+
+server.tool(
+  "list_jira_tickets",
+  "List Jira tickets linked to a project.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+  },
+  async ({ project_id }) => {
+    const data = await api(`/projects/${project_id}/jira`);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "create_jira_ticket",
+  "Create a Jira ticket linked to a project. Requires Jira credentials configured in the workspace.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+    summary: z.string().describe("Ticket summary / title"),
+    description: z.string().optional(),
+    issue_type: z
+      .string()
+      .optional()
+      .describe("Jira issue type (default: Task)"),
+    priority: z
+      .string()
+      .optional()
+      .describe("Jira priority (e.g. High, Medium, Low)"),
+    project_key: z
+      .string()
+      .optional()
+      .describe("Jira project key (default: workspace setting)"),
+  },
+  async ({ project_id, ...body }) => {
+    const data = await api(`/projects/${project_id}/jira`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Meetings ─────────────────────────────────────────────────────────────
+
+server.tool(
+  "list_meetings",
+  "List meetings scheduled for a project.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+  },
+  async ({ project_id }) => {
+    const data = await api(`/projects/${project_id}/meetings`);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "create_meeting",
+  "Schedule a meeting for a project. Supply your own meeting_link, or leave blank for manual entry.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+    title: z.string().optional().describe("Meeting title"),
+    scheduled_at: z
+      .string()
+      .describe("ISO datetime for the meeting"),
+    duration_minutes: z
+      .number()
+      .int()
+      .optional()
+      .describe("Duration in minutes (default 30)"),
+    meeting_link: z
+      .string()
+      .url()
+      .optional()
+      .describe("Video call link (Zoom, Google Meet, etc.)"),
+  },
+  async ({ project_id, ...body }) => {
+    const data = await api(`/projects/${project_id}/meetings`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Emails ───────────────────────────────────────────────────────────────
+
+server.tool(
+  "list_project_emails",
+  "List emails captured for a project (from the linked Gmail inbox).",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Max results (default 25)"),
+  },
+  async ({ project_id, limit }) => {
+    const qs = limit ? `?limit=${limit}` : "";
+    const data = await api(`/projects/${project_id}/emails${qs}`);
     return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
   },
 );
