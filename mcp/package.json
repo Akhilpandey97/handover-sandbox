@@ -1,6 +1,6 @@
 {
   "name": "handover-mcp-server",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "MCP server for the Handover onboarding platform — lets AI agents manage projects, checklists, risks, and webhooks.",
   "type": "module",
   "bin": {

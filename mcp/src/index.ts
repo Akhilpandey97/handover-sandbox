@@ -45,7 +45,7 @@ const api = async (
 
 const server = new McpServer({
   name: "handover",
-  version: "1.0.2",
+  version: "1.1.0",
 });
 
 // ── Projects ───────────────────────────────────────────────────────────────
@@ -269,6 +269,185 @@ server.tool(
       if (v !== undefined) qs.set(k, String(v));
     }
     const data = await api(`/risks?${qs}`);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Create Risk ───────────────────────────────────────────────────────────
+
+server.tool(
+  "create_risk",
+  "Flag a risk on a project. Mitigation is due in 24 hours by default.",
+  {
+    project_id: z.string().uuid().describe("Project UUID"),
+    title: z.string().describe("Short risk title"),
+    severity: z
+      .enum(["low", "medium", "high", "critical"])
+      .describe("Risk severity"),
+    category: z
+      .enum([
+        "merchant_dependency",
+        "external_dependency",
+        "internal_dependency",
+        "project_viability",
+      ])
+      .optional()
+      .describe("Risk category (default: merchant_dependency)"),
+    description: z.string().optional().describe("Detailed description"),
+    mitigation_plan: z.string().optional().describe("Planned mitigation"),
+    assigned_to: z
+      .string()
+      .uuid()
+      .optional()
+      .describe("User UUID to own this risk"),
+  },
+  async (params) => {
+    const data = await api("/risks", {
+      method: "POST",
+      body: JSON.stringify(params),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Tasks ─────────────────────────────────────────────────────────────────
+
+server.tool(
+  "create_task",
+  "Add an ad-hoc task underneath a checklist item. Tasks don't count toward project progress — they're work items for the team.",
+  {
+    checklist_item_id: z
+      .string()
+      .uuid()
+      .describe("Checklist item UUID this task belongs to"),
+    title: z.string().describe("Task title"),
+    description: z.string().optional(),
+    assigned_to: z.string().uuid().optional().describe("User UUID to assign"),
+    due_date: z.string().optional().describe("YYYY-MM-DD"),
+  },
+  async (params) => {
+    const data = await api("/tasks", {
+      method: "POST",
+      body: JSON.stringify(params),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "update_task",
+  "Update a task's status, title, assignee, or due date.",
+  {
+    task_id: z.string().uuid().describe("Task UUID"),
+    status: z
+      .enum(["open", "in_progress", "done"])
+      .optional()
+      .describe("New status"),
+    title: z.string().optional(),
+    description: z.string().nullable().optional(),
+    assigned_to: z.string().uuid().nullable().optional(),
+    due_date: z.string().nullable().optional().describe("YYYY-MM-DD or null"),
+  },
+  async ({ task_id, ...patch }) => {
+    const data = await api(`/tasks/${task_id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "delete_task",
+  "Delete a task permanently.",
+  { task_id: z.string().uuid().describe("Task UUID") },
+  async ({ task_id }) => {
+    const data = await api(`/tasks/${task_id}`, { method: "DELETE" });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Comments ──────────────────────────────────────────────────────────────
+
+server.tool(
+  "add_comment",
+  "Post a comment on a checklist item.",
+  {
+    checklist_item_id: z
+      .string()
+      .uuid()
+      .describe("Checklist item UUID"),
+    comment: z.string().describe("Comment text"),
+    user_name: z
+      .string()
+      .optional()
+      .describe("Display name for the comment author (default: API)"),
+  },
+  async ({ checklist_item_id, ...body }) => {
+    const data = await api(`/checklists/${checklist_item_id}/comments`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "list_comments",
+  "List recent comments on a checklist item.",
+  {
+    checklist_item_id: z
+      .string()
+      .uuid()
+      .describe("Checklist item UUID"),
+  },
+  async ({ checklist_item_id }) => {
+    const data = await api(`/checklists/${checklist_item_id}/comments`);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Archive & Transfer ────────────────────────────────────────────────────
+
+server.tool(
+  "archive_project",
+  "Archive a project (removes it from dashboards) or restore an archived one.",
+  {
+    id: z.string().uuid().describe("Project UUID"),
+    archive: z
+      .boolean()
+      .optional()
+      .describe("true to archive (default), false to restore"),
+  },
+  async ({ id, archive }) => {
+    const data = await api(`/projects/${id}/archive`, {
+      method: "POST",
+      body: JSON.stringify({ archive: archive !== false }),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "transfer_project",
+  "Transfer a project to the next team in the pipeline. The receiving team must accept it.",
+  {
+    id: z.string().uuid().describe("Project UUID"),
+    assignee_id: z
+      .string()
+      .uuid()
+      .optional()
+      .describe("User UUID to assign as the new owner"),
+    notes: z
+      .string()
+      .optional()
+      .describe("Handover notes for the receiving team"),
+  },
+  async ({ id, ...body }) => {
+    const data = await api(`/projects/${id}/transfer`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
     return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
   },
 );

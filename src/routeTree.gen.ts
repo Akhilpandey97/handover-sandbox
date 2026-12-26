@@ -92,11 +92,16 @@ import { Route as ApiPublicV1HealthRouteImport } from './routes/api/public/v1/he
 import { Route as ApiPublicV1OpenapiRouteImport } from './routes/api/public/v1/openapi'
 import { Route as ApiPublicV1ProjectsRouteImport } from './routes/api/public/v1/projects'
 import { Route as ApiPublicV1RisksRouteImport } from './routes/api/public/v1/risks'
+import { Route as ApiPublicV1TasksRouteImport } from './routes/api/public/v1/tasks'
 import { Route as ApiPublicV1TeamsRouteImport } from './routes/api/public/v1/teams'
 import { Route as ApiPublicV1UsersRouteImport } from './routes/api/public/v1/users'
 import { Route as ApiPublicV1WebhooksRouteImport } from './routes/api/public/v1/webhooks'
 import { Route as ApiPublicV1ChecklistsItemIdRouteImport } from './routes/api/public/v1/checklists.$itemId'
 import { Route as ApiPublicV1ProjectsIdRouteImport } from './routes/api/public/v1/projects.$id'
+import { Route as ApiPublicV1TasksTaskIdRouteImport } from './routes/api/public/v1/tasks.$taskId'
+import { Route as ApiPublicV1ChecklistsItemIdCommentsRouteImport } from './routes/api/public/v1/checklists.$itemId.comments'
+import { Route as ApiPublicV1ProjectsIdArchiveRouteImport } from './routes/api/public/v1/projects.$id.archive'
+import { Route as ApiPublicV1ProjectsIdTransferRouteImport } from './routes/api/public/v1/projects.$id.transfer'
 
 const DashRoute = DashRouteImport.update({
   id: '/_dash',
@@ -544,6 +549,11 @@ const ApiPublicV1RisksRoute = ApiPublicV1RisksRouteImport.update({
   path: '/api/public/v1/risks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1TasksRoute = ApiPublicV1TasksRouteImport.update({
+  id: '/api/public/v1/tasks',
+  path: '/api/public/v1/tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1TeamsRoute = ApiPublicV1TeamsRouteImport.update({
   id: '/api/public/v1/teams',
   path: '/api/public/v1/teams',
@@ -570,6 +580,29 @@ const ApiPublicV1ProjectsIdRoute = ApiPublicV1ProjectsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiPublicV1ProjectsRoute,
 } as any)
+const ApiPublicV1TasksTaskIdRoute = ApiPublicV1TasksTaskIdRouteImport.update({
+  id: '/$taskId',
+  path: '/$taskId',
+  getParentRoute: () => ApiPublicV1TasksRoute,
+} as any)
+const ApiPublicV1ChecklistsItemIdCommentsRoute =
+  ApiPublicV1ChecklistsItemIdCommentsRouteImport.update({
+    id: '/comments',
+    path: '/comments',
+    getParentRoute: () => ApiPublicV1ChecklistsItemIdRoute,
+  } as any)
+const ApiPublicV1ProjectsIdArchiveRoute =
+  ApiPublicV1ProjectsIdArchiveRouteImport.update({
+    id: '/archive',
+    path: '/archive',
+    getParentRoute: () => ApiPublicV1ProjectsIdRoute,
+  } as any)
+const ApiPublicV1ProjectsIdTransferRoute =
+  ApiPublicV1ProjectsIdTransferRouteImport.update({
+    id: '/transfer',
+    path: '/transfer',
+    getParentRoute: () => ApiPublicV1ProjectsIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof DashIndexRoute
@@ -654,11 +687,16 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
   '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
+  '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
   '/api/public/v1/users': typeof ApiPublicV1UsersRoute
   '/api/public/v1/webhooks': typeof ApiPublicV1WebhooksRoute
-  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRoute
-  '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRoute
+  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRouteWithChildren
+  '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRouteWithChildren
+  '/api/public/v1/tasks/$taskId': typeof ApiPublicV1TasksTaskIdRoute
+  '/api/public/v1/checklists/$itemId/comments': typeof ApiPublicV1ChecklistsItemIdCommentsRoute
+  '/api/public/v1/projects/$id/archive': typeof ApiPublicV1ProjectsIdArchiveRoute
+  '/api/public/v1/projects/$id/transfer': typeof ApiPublicV1ProjectsIdTransferRoute
 }
 export interface FileRoutesByTo {
   '/brd': typeof BrdRoute
@@ -743,11 +781,16 @@ export interface FileRoutesByTo {
   '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
   '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
+  '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
   '/api/public/v1/users': typeof ApiPublicV1UsersRoute
   '/api/public/v1/webhooks': typeof ApiPublicV1WebhooksRoute
-  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRoute
-  '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRoute
+  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRouteWithChildren
+  '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRouteWithChildren
+  '/api/public/v1/tasks/$taskId': typeof ApiPublicV1TasksTaskIdRoute
+  '/api/public/v1/checklists/$itemId/comments': typeof ApiPublicV1ChecklistsItemIdCommentsRoute
+  '/api/public/v1/projects/$id/archive': typeof ApiPublicV1ProjectsIdArchiveRoute
+  '/api/public/v1/projects/$id/transfer': typeof ApiPublicV1ProjectsIdTransferRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -834,11 +877,16 @@ export interface FileRoutesById {
   '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
   '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
+  '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
   '/api/public/v1/users': typeof ApiPublicV1UsersRoute
   '/api/public/v1/webhooks': typeof ApiPublicV1WebhooksRoute
-  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRoute
-  '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRoute
+  '/api/public/v1/checklists/$itemId': typeof ApiPublicV1ChecklistsItemIdRouteWithChildren
+  '/api/public/v1/projects/$id': typeof ApiPublicV1ProjectsIdRouteWithChildren
+  '/api/public/v1/tasks/$taskId': typeof ApiPublicV1TasksTaskIdRoute
+  '/api/public/v1/checklists/$itemId/comments': typeof ApiPublicV1ChecklistsItemIdCommentsRoute
+  '/api/public/v1/projects/$id/archive': typeof ApiPublicV1ProjectsIdArchiveRoute
+  '/api/public/v1/projects/$id/transfer': typeof ApiPublicV1ProjectsIdTransferRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -925,11 +973,16 @@ export interface FileRouteTypes {
     | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
     | '/api/public/v1/risks'
+    | '/api/public/v1/tasks'
     | '/api/public/v1/teams'
     | '/api/public/v1/users'
     | '/api/public/v1/webhooks'
     | '/api/public/v1/checklists/$itemId'
     | '/api/public/v1/projects/$id'
+    | '/api/public/v1/tasks/$taskId'
+    | '/api/public/v1/checklists/$itemId/comments'
+    | '/api/public/v1/projects/$id/archive'
+    | '/api/public/v1/projects/$id/transfer'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/brd'
@@ -1014,11 +1067,16 @@ export interface FileRouteTypes {
     | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
     | '/api/public/v1/risks'
+    | '/api/public/v1/tasks'
     | '/api/public/v1/teams'
     | '/api/public/v1/users'
     | '/api/public/v1/webhooks'
     | '/api/public/v1/checklists/$itemId'
     | '/api/public/v1/projects/$id'
+    | '/api/public/v1/tasks/$taskId'
+    | '/api/public/v1/checklists/$itemId/comments'
+    | '/api/public/v1/projects/$id/archive'
+    | '/api/public/v1/projects/$id/transfer'
   id:
     | '__root__'
     | '/_dash'
@@ -1104,11 +1162,16 @@ export interface FileRouteTypes {
     | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
     | '/api/public/v1/risks'
+    | '/api/public/v1/tasks'
     | '/api/public/v1/teams'
     | '/api/public/v1/users'
     | '/api/public/v1/webhooks'
     | '/api/public/v1/checklists/$itemId'
     | '/api/public/v1/projects/$id'
+    | '/api/public/v1/tasks/$taskId'
+    | '/api/public/v1/checklists/$itemId/comments'
+    | '/api/public/v1/projects/$id/archive'
+    | '/api/public/v1/projects/$id/transfer'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1174,6 +1237,7 @@ export interface RootRouteChildren {
   ApiPublicV1OpenapiRoute: typeof ApiPublicV1OpenapiRoute
   ApiPublicV1ProjectsRoute: typeof ApiPublicV1ProjectsRouteWithChildren
   ApiPublicV1RisksRoute: typeof ApiPublicV1RisksRoute
+  ApiPublicV1TasksRoute: typeof ApiPublicV1TasksRouteWithChildren
   ApiPublicV1TeamsRoute: typeof ApiPublicV1TeamsRoute
   ApiPublicV1UsersRoute: typeof ApiPublicV1UsersRoute
   ApiPublicV1WebhooksRoute: typeof ApiPublicV1WebhooksRoute
@@ -1762,6 +1826,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1RisksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/tasks': {
+      id: '/api/public/v1/tasks'
+      path: '/api/public/v1/tasks'
+      fullPath: '/api/public/v1/tasks'
+      preLoaderRoute: typeof ApiPublicV1TasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/teams': {
       id: '/api/public/v1/teams'
       path: '/api/public/v1/teams'
@@ -1796,6 +1867,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/v1/projects/$id'
       preLoaderRoute: typeof ApiPublicV1ProjectsIdRouteImport
       parentRoute: typeof ApiPublicV1ProjectsRoute
+    }
+    '/api/public/v1/tasks/$taskId': {
+      id: '/api/public/v1/tasks/$taskId'
+      path: '/$taskId'
+      fullPath: '/api/public/v1/tasks/$taskId'
+      preLoaderRoute: typeof ApiPublicV1TasksTaskIdRouteImport
+      parentRoute: typeof ApiPublicV1TasksRoute
+    }
+    '/api/public/v1/checklists/$itemId/comments': {
+      id: '/api/public/v1/checklists/$itemId/comments'
+      path: '/comments'
+      fullPath: '/api/public/v1/checklists/$itemId/comments'
+      preLoaderRoute: typeof ApiPublicV1ChecklistsItemIdCommentsRouteImport
+      parentRoute: typeof ApiPublicV1ChecklistsItemIdRoute
+    }
+    '/api/public/v1/projects/$id/archive': {
+      id: '/api/public/v1/projects/$id/archive'
+      path: '/archive'
+      fullPath: '/api/public/v1/projects/$id/archive'
+      preLoaderRoute: typeof ApiPublicV1ProjectsIdArchiveRouteImport
+      parentRoute: typeof ApiPublicV1ProjectsIdRoute
+    }
+    '/api/public/v1/projects/$id/transfer': {
+      id: '/api/public/v1/projects/$id/transfer'
+      path: '/transfer'
+      fullPath: '/api/public/v1/projects/$id/transfer'
+      preLoaderRoute: typeof ApiPublicV1ProjectsIdTransferRouteImport
+      parentRoute: typeof ApiPublicV1ProjectsIdRoute
     }
   }
 }
@@ -1872,12 +1971,28 @@ const ApiPublicMerchantPortalDataRouteWithChildren =
     ApiPublicMerchantPortalDataRouteChildren,
   )
 
+interface ApiPublicV1ChecklistsItemIdRouteChildren {
+  ApiPublicV1ChecklistsItemIdCommentsRoute: typeof ApiPublicV1ChecklistsItemIdCommentsRoute
+}
+
+const ApiPublicV1ChecklistsItemIdRouteChildren: ApiPublicV1ChecklistsItemIdRouteChildren =
+  {
+    ApiPublicV1ChecklistsItemIdCommentsRoute:
+      ApiPublicV1ChecklistsItemIdCommentsRoute,
+  }
+
+const ApiPublicV1ChecklistsItemIdRouteWithChildren =
+  ApiPublicV1ChecklistsItemIdRoute._addFileChildren(
+    ApiPublicV1ChecklistsItemIdRouteChildren,
+  )
+
 interface ApiPublicV1ChecklistsRouteChildren {
-  ApiPublicV1ChecklistsItemIdRoute: typeof ApiPublicV1ChecklistsItemIdRoute
+  ApiPublicV1ChecklistsItemIdRoute: typeof ApiPublicV1ChecklistsItemIdRouteWithChildren
 }
 
 const ApiPublicV1ChecklistsRouteChildren: ApiPublicV1ChecklistsRouteChildren = {
-  ApiPublicV1ChecklistsItemIdRoute: ApiPublicV1ChecklistsItemIdRoute,
+  ApiPublicV1ChecklistsItemIdRoute:
+    ApiPublicV1ChecklistsItemIdRouteWithChildren,
 }
 
 const ApiPublicV1ChecklistsRouteWithChildren =
@@ -1885,16 +2000,42 @@ const ApiPublicV1ChecklistsRouteWithChildren =
     ApiPublicV1ChecklistsRouteChildren,
   )
 
+interface ApiPublicV1ProjectsIdRouteChildren {
+  ApiPublicV1ProjectsIdArchiveRoute: typeof ApiPublicV1ProjectsIdArchiveRoute
+  ApiPublicV1ProjectsIdTransferRoute: typeof ApiPublicV1ProjectsIdTransferRoute
+}
+
+const ApiPublicV1ProjectsIdRouteChildren: ApiPublicV1ProjectsIdRouteChildren = {
+  ApiPublicV1ProjectsIdArchiveRoute: ApiPublicV1ProjectsIdArchiveRoute,
+  ApiPublicV1ProjectsIdTransferRoute: ApiPublicV1ProjectsIdTransferRoute,
+}
+
+const ApiPublicV1ProjectsIdRouteWithChildren =
+  ApiPublicV1ProjectsIdRoute._addFileChildren(
+    ApiPublicV1ProjectsIdRouteChildren,
+  )
+
 interface ApiPublicV1ProjectsRouteChildren {
-  ApiPublicV1ProjectsIdRoute: typeof ApiPublicV1ProjectsIdRoute
+  ApiPublicV1ProjectsIdRoute: typeof ApiPublicV1ProjectsIdRouteWithChildren
 }
 
 const ApiPublicV1ProjectsRouteChildren: ApiPublicV1ProjectsRouteChildren = {
-  ApiPublicV1ProjectsIdRoute: ApiPublicV1ProjectsIdRoute,
+  ApiPublicV1ProjectsIdRoute: ApiPublicV1ProjectsIdRouteWithChildren,
 }
 
 const ApiPublicV1ProjectsRouteWithChildren =
   ApiPublicV1ProjectsRoute._addFileChildren(ApiPublicV1ProjectsRouteChildren)
+
+interface ApiPublicV1TasksRouteChildren {
+  ApiPublicV1TasksTaskIdRoute: typeof ApiPublicV1TasksTaskIdRoute
+}
+
+const ApiPublicV1TasksRouteChildren: ApiPublicV1TasksRouteChildren = {
+  ApiPublicV1TasksTaskIdRoute: ApiPublicV1TasksTaskIdRoute,
+}
+
+const ApiPublicV1TasksRouteWithChildren =
+  ApiPublicV1TasksRoute._addFileChildren(ApiPublicV1TasksRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   DashRoute: DashRouteWithChildren,
@@ -1964,6 +2105,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1OpenapiRoute: ApiPublicV1OpenapiRoute,
   ApiPublicV1ProjectsRoute: ApiPublicV1ProjectsRouteWithChildren,
   ApiPublicV1RisksRoute: ApiPublicV1RisksRoute,
+  ApiPublicV1TasksRoute: ApiPublicV1TasksRouteWithChildren,
   ApiPublicV1TeamsRoute: ApiPublicV1TeamsRoute,
   ApiPublicV1UsersRoute: ApiPublicV1UsersRoute,
   ApiPublicV1WebhooksRoute: ApiPublicV1WebhooksRoute,
