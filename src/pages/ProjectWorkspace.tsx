@@ -52,6 +52,7 @@ import { ProjectActivityHistoryPanel } from "@/components/ProjectActivityHistory
 import { JiraTicketsSection } from "@/components/JiraTicketsSection";
 import { WorkspaceTasksPanel } from "@/components/project-workspace/WorkspaceTasksPanel";
 import { WorkspaceMeetingsPanel } from "@/components/project-workspace/WorkspaceMeetingsPanel";
+import { WorkspacePortalChatPanel } from "@/components/project-workspace/WorkspacePortalChatPanel";
 import { NotificationCenter } from "@/components/NotificationCenter";
 import {
   ArrowLeft,
@@ -70,7 +71,7 @@ import {
 import { toast } from "sonner";
 import { formatArrCr } from "@/lib/arr";
 
-type WorkspaceTab = "activity" | "checklists" | "jira" | "tasks" | "meetings";
+type WorkspaceTab = "activity" | "checklists" | "jira" | "tasks" | "meetings" | "portal_chat";
 type ActivityKind = "user" | "system" | "handoff" | "milestone";
 
 const TAB_ORDER_KEY = "workspace_tab_order";
@@ -100,6 +101,7 @@ const tabOptions: Array<{ value: WorkspaceTab; label: string }> = [
   { value: "checklists", label: "Checklist" },
   { value: "tasks", label: "Tasks" },
   { value: "meetings", label: "Meetings" },
+  { value: "portal_chat", label: "Portal Chat" },
   { value: "activity", label: "Activity" },
   { value: "jira", label: "Jira" },
 ];
@@ -625,6 +627,10 @@ export const ProjectWorkspaceView = ({
 
           <TabsContent value="meetings" className="m-0 h-full">
             <WorkspaceMeetingsPanel project={project} />
+          </TabsContent>
+
+          <TabsContent value="portal_chat" className="m-0 h-full">
+            <WorkspacePortalChatPanel project={project} />
           </TabsContent>
         </div>
       </Tabs>

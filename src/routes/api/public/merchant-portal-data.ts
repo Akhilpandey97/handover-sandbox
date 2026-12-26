@@ -1095,10 +1095,12 @@ async function handler(req: Request): Promise<Response> {
       ]);
 
     // Fetch chat messages (project_comment_logs used as the chat channel)
+    // Only include merchant messages and internal replies, not field-change logs
     const { data: chatMessages } = await supabase
       .from("project_comment_logs")
       .select("id, author_name, author_type, content, created_at")
       .eq("project_id", projectId)
+      .in("author_type", ["merchant", "internal"])
       .order("created_at", { ascending: true })
       .limit(200);
 
