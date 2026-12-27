@@ -4,8 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { tenantScope } from "@/lib/tenant-scope";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -23,9 +21,8 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Sparkles, RefreshCw, ExternalLink, Eye, ListChecks, X, ChevronDown } from "lucide-react";
+import { Sparkles, RefreshCw, ExternalLink, ListChecks } from "lucide-react";
 import { SortableHeader } from "@/components/filters/SortableHeader";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -35,9 +32,9 @@ import { useLabels } from "@/contexts/LabelsContext";
 import { getProjectFunnelStage, funnelStageLabels, projectStateLabels } from "@/data/projectsData";
 import { RiskBadge } from "./RiskBadge";
 import { useProjectRiskVerdicts } from "@/hooks/useProjectRiskVerdicts";
-import { arrCroreValue, formatArrCr } from "@/lib/arr";
+import { formatArrCr } from "@/lib/arr";
 import { useCustomFields, useAllCustomFieldValues } from "@/hooks/useCustomFields";
-import { ToolbarIconButton, TOOLBAR_POPOVER, TOOLBAR_PANEL_MAX_H } from "./ToolbarIconButton";
+import { ToolbarIconButton, TOOLBAR_POPOVER } from "./ToolbarIconButton";
 import { openProjectInNewTab } from "@/lib/open-project";
 
 type Project = {
@@ -276,41 +273,6 @@ export const MonthlyGoLiveTracker = ({
   };
   const handleColDragEnd = () => setDraggedCol(null);
 
-  // Filters
-  const [stageFilter, setStageFilter] = useState<string[]>([]);
-  const [stateFilter, setStateFilter] = useState<string[]>([]);
-  const [confidenceFilter, setConfidenceFilter] = useState<string[]>([]);
-  const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
-  const [arrMin, setArrMin] = useState("");
-  const [arrMax, setArrMax] = useState("");
-  const [expectedFrom, setExpectedFrom] = useState("");
-  const [expectedTo, setExpectedTo] = useState("");
-
-  const activeFilterCount =
-    stageFilter.length +
-    stateFilter.length +
-    confidenceFilter.length +
-    (arrMin ? 1 : 0) +
-    (arrMax ? 1 : 0) +
-    (expectedFrom ? 1 : 0) +
-    (expectedTo ? 1 : 0) +
-    (needsAttentionOnly ? 1 : 0);
-
-  const clearFilters = () => {
-    setStageFilter([]);
-    setStateFilter([]);
-    setConfidenceFilter([]);
-    setNeedsAttentionOnly(false);
-    setArrMin("");
-    setArrMax("");
-    setExpectedFrom("");
-    setExpectedTo("");
-  };
-
-  const toggleValue = (setter: React.Dispatch<React.SetStateAction<string[]>>, value: string) => {
-    setter((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
-  };
-
   const load = async () => {
     setLoading(true);
     try {
@@ -430,21 +392,6 @@ export const MonthlyGoLiveTracker = ({
     const query = searchQuery.trim().toLowerCase();
     const filtered = projects.filter((p) => {
       if (query && !p.merchant_name.toLowerCase().includes(query)) return false;
-      if (stageFilter.length > 0 && !stageFilter.includes(stageOf(p.id))) return false;
-      if (stateFilter.length > 0 && !stateFilter.includes(p.project_state || "")) return false;
-      if (
-        confidenceFilter.length > 0 &&
-        !confidenceFilter.includes(insights[p.id]?.confidence || "")
-      )
-        return false;
-      if (needsAttentionOnly && riskVerdicts[p.id]?.level !== "high") return false;
-      const arrCr = p.arr != null ? Number(arrCroreValue(p.arr)) : null;
-      if (arrMin && (arrCr == null || arrCr < parseFloat(arrMin))) return false;
-      if (arrMax && (arrCr == null || arrCr > parseFloat(arrMax))) return false;
-      if (expectedFrom && (!p.expected_go_live_date || p.expected_go_live_date < expectedFrom))
-        return false;
-      if (expectedTo && (!p.expected_go_live_date || p.expected_go_live_date > expectedTo))
-        return false;
       return true;
     });
 
@@ -490,15 +437,6 @@ export const MonthlyGoLiveTracker = ({
   }, [
     projects,
     searchQuery,
-    stageFilter,
-    stateFilter,
-    confidenceFilter,
-    needsAttentionOnly,
-    riskVerdicts,
-    arrMin,
-    arrMax,
-    expectedFrom,
-    expectedTo,
     sortField,
     sortDir,
     insights,
@@ -516,13 +454,6 @@ export const MonthlyGoLiveTracker = ({
     }
     return opts;
   }, []);
-
-  const stageOptions = useMemo(() => {
-    const set = new Set<string>();
-    projects.forEach((p) => set.add(stageOf(p.id)));
-    return Array.from(set).sort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projects, funnelStages]);
 
   // Count only columns that still exist: "csm" was removed and may linger in a
   // saved arrangement, which would widen the empty-state colspan.
@@ -596,177 +527,6 @@ export const MonthlyGoLiveTracker = ({
       {toolbarContainer ? createPortal(toolbar, toolbarContainer) : toolbar}
       <Card className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-          {/* Inline filter strip */}
-          <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b bg-muted/30">
-            {/* At Risk toggle */}
-            <button
-              type="button"
-              onClick={() => setNeedsAttentionOnly((v) => !v)}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
-                needsAttentionOnly
-                  ? "bg-destructive/10 text-destructive border-destructive/30"
-                  : "bg-background text-muted-foreground border-border hover:bg-muted",
-              )}
-            >
-              <Eye className="h-3 w-3" />
-              At Risk
-              {needsAttentionOnly && (
-                <X
-                  className="h-2.5 w-2.5 ml-0.5 opacity-70"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setNeedsAttentionOnly(false);
-                  }}
-                />
-              )}
-            </button>
-
-            {/* Categorical pill popovers */}
-            {[
-              {
-                label: stageLabel,
-                values: stageFilter,
-                setter: setStageFilter,
-                options: stageOptions.map((s) => ({ value: s, label: funnelStageLabels[s] || s })),
-              },
-              {
-                label: stateLabel,
-                values: stateFilter,
-                setter: setStateFilter,
-                options: Object.keys(projectStateLabels).map((s) => ({
-                  value: s,
-                  label: projectStateLabels[s as keyof typeof projectStateLabels],
-                })),
-              },
-              {
-                label: "Confidence",
-                values: confidenceFilter,
-                setter: setConfidenceFilter,
-                options: ["High", "Medium", "Low"].map((c) => ({ value: c, label: c })),
-              },
-            ].map(({ label, values, setter, options }) => (
-              <Popover key={label}>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
-                      values.length > 0
-                        ? "bg-primary/10 text-primary border-primary/30"
-                        : "bg-background text-muted-foreground border-border hover:bg-muted",
-                    )}
-                  >
-                    {values.length > 0 ? `${label}: ${values.length}` : label}
-                    <ChevronDown className="h-2.5 w-2.5 opacity-50" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-52 p-2">
-                  <div className="max-h-48 overflow-y-auto space-y-0.5">
-                    {options.map((opt) => (
-                      <label
-                        key={opt.value}
-                        className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-xs"
-                      >
-                        <Checkbox
-                          checked={values.includes(opt.value)}
-                          onCheckedChange={() => toggleValue(setter, opt.value)}
-                        />
-                        <span className="truncate">{opt.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                  {values.length > 0 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="w-full mt-1 h-7 text-xs"
-                      onClick={() => setter([])}
-                    >
-                      Clear
-                    </Button>
-                  )}
-                </PopoverContent>
-              </Popover>
-            ))}
-
-            {/* ARR range */}
-            <div className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 bg-background text-2xs text-muted-foreground">
-              <span className="whitespace-nowrap">{arrLabel}:</span>
-              <input
-                type="number"
-                placeholder="min"
-                value={arrMin}
-                onChange={(e) => setArrMin(e.target.value)}
-                className="w-10 bg-transparent outline-none text-2xs text-foreground placeholder:text-muted-foreground/50"
-              />
-              <span>–</span>
-              <input
-                type="number"
-                placeholder="max"
-                value={arrMax}
-                onChange={(e) => setArrMax(e.target.value)}
-                className="w-10 bg-transparent outline-none text-2xs text-foreground placeholder:text-muted-foreground/50"
-              />
-              <span>Cr</span>
-            </div>
-
-            {/* Expected date range */}
-            <div className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 bg-background text-2xs text-muted-foreground">
-              <span className="whitespace-nowrap">{expectedLabel}:</span>
-              <input
-                type="date"
-                value={expectedFrom}
-                onChange={(e) => setExpectedFrom(e.target.value)}
-                className="bg-transparent outline-none text-2xs text-foreground"
-              />
-              <span>–</span>
-              <input
-                type="date"
-                value={expectedTo}
-                onChange={(e) => setExpectedTo(e.target.value)}
-                className="bg-transparent outline-none text-2xs text-foreground"
-              />
-            </div>
-
-            {/* Active chips */}
-            {[
-              ...stageFilter.map((v) => ({
-                label: funnelStageLabels[v as keyof typeof funnelStageLabels] || v,
-                clear: () => setStageFilter((p) => p.filter((x) => x !== v)),
-              })),
-              ...stateFilter.map((v) => ({
-                label: projectStateLabels[v as keyof typeof projectStateLabels] || v,
-                clear: () => setStateFilter((p) => p.filter((x) => x !== v)),
-              })),
-              ...confidenceFilter.map((v) => ({
-                label: v,
-                clear: () => setConfidenceFilter((p) => p.filter((x) => x !== v)),
-              })),
-            ].map(({ label, clear }) => (
-              <span
-                key={label}
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium bg-primary/10 text-primary border border-primary/30"
-              >
-                {label}
-                <button type="button" onClick={clear} className="opacity-60 hover:opacity-100">
-                  <X className="h-2.5 w-2.5" />
-                </button>
-              </span>
-            ))}
-
-            {activeFilterCount > 0 && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <X className="h-2.5 w-2.5" />
-                Clear all
-              </button>
-            )}
-          </div>
-          <div className="h-px w-full shrink-0 bg-border" />
           <div className="min-h-0 flex-1 overflow-auto">
             <Table
               wrapperClassName="rounded-none border-0 bg-transparent backdrop-blur-none overflow-visible"

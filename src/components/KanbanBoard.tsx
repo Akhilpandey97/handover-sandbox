@@ -25,14 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Checkbox } from "@/components/ui/checkbox";
-import { ChevronDown } from "lucide-react";
-import { Search, Eye, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ToolbarIconButton, TOOLBAR_POPOVER, TOOLBAR_PANEL_MAX_H } from "./ToolbarIconButton";
 
 const KANBAN_FIELD_OPTIONS = [
   { key: "funnelStage", label: "Project Stage" },
@@ -194,21 +187,6 @@ export const KanbanBoard = ({
   const { fields: customFields } = useCustomFields();
   const { verdicts: riskVerdicts } = useProjectRiskVerdicts();
   const [groupField, setGroupField] = useState("funnelStage");
-  const [funnelStageFilter, setFunnelStageFilter] = useState<string[]>([]);
-  const [teamFilter, setTeamFilter] = useState<string[]>([]);
-  const [stageFilter, setStageFilter] = useState<string[]>([]);
-  const [stateFilter, setStateFilter] = useState<string[]>([]);
-  const [platformFilter, setPlatformFilter] = useState<string[]>([]);
-  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
-  const [responsibilityFilter, setResponsibilityFilter] = useState<string[]>([]);
-  const [csmFilter, setCsmFilter] = useState<string[]>([]);
-  const [ownerFilter, setOwnerFilter] = useState<string[]>([]);
-  const [arrMin, setArrMin] = useState("");
-  const [arrMax, setArrMax] = useState("");
-  const [goLiveMin, setGoLiveMin] = useState("");
-  const [goLiveMax, setGoLiveMax] = useState("");
-  const [goLiveInProgressOnly, setGoLiveInProgressOnly] = useState(false);
-  const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
   const [liveThisYearOnly, setLiveThisYearOnly] = useState(false);
 
   // Column arrangement, per grouping, remembered per browser.
@@ -226,117 +204,13 @@ export const KanbanBoard = ({
   const projectIds = useMemo(() => activeProjects.map((p) => p.id), [activeProjects]);
   const { valuesMap: customValuesMap } = useAllCustomFieldValues(projectIds);
 
-  // Derive filter options from data
-  const filterOptions = useMemo(() => {
-    const teams = new Set<string>();
-    const stages = new Set<string>();
-    const states = new Set<string>();
-    const platforms = new Set<string>();
-    const categories = new Set<string>();
-    const responsibilities = new Set<string>();
-    const csms = new Set<string>();
-    const ownerMap = new Map<string, string>();
-    const csmField = customFields.find((f) => f.field_key === "custom_csm_manager");
-    activeProjects.forEach((p) => {
-      if (p.currentOwnerTeam) teams.add(p.currentOwnerTeam);
-      if (p.currentStage) stages.add(p.currentStage);
-      if (p.projectState) states.add(p.projectState);
-      if (p.platform) platforms.add(p.platform);
-      if (p.category) categories.add(p.category);
-      if (p.currentResponsibility) responsibilities.add(p.currentResponsibility);
-      if (p.assignedOwner && p.assignedOwnerName)
-        ownerMap.set(p.assignedOwner, p.assignedOwnerName);
-      if (csmField) {
-        const csm = customValuesMap[p.id]?.[csmField.id];
-        if (csm) csms.add(csm);
-      }
-    });
-    return {
-      teams: [...teams].sort(),
-      stages: [...stages].sort(),
-      states: [...states].sort(),
-      platforms: [...platforms].sort(),
-      categories: [...categories].sort(),
-      responsibilities: [...responsibilities].sort(),
-      csms: [...csms].sort(),
-      owners: Array.from(ownerMap.entries())
-        .map(([id, name]) => ({ id, name }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    };
-  }, [activeProjects, customFields, customValuesMap]);
-
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const csmField = customFields.find((f) => f.field_key === "custom_csm_manager");
-    return activeProjects.filter((p) => {
-      const matchesSearch =
-        !q || p.merchantName?.toLowerCase().includes(q) || p.mid?.toLowerCase().includes(q);
-      const matchesFunnel =
-        funnelStageFilter.length === 0 || funnelStageFilter.includes(getProjectFunnelStage(p));
-      const matchesTeam = teamFilter.length === 0 || teamFilter.includes(p.currentOwnerTeam);
-      const matchesStage = stageFilter.length === 0 || stageFilter.includes(p.currentStage);
-      const matchesState = stateFilter.length === 0 || stateFilter.includes(p.projectState);
-      const matchesPlatform =
-        platformFilter.length === 0 || platformFilter.includes(p.platform || "");
-      const matchesCategory =
-        categoryFilter.length === 0 || categoryFilter.includes(p.category || "");
-      const matchesResponsibility =
-        responsibilityFilter.length === 0 ||
-        responsibilityFilter.includes(p.currentResponsibility || "");
-      const csm = csmField ? customValuesMap[p.id]?.[csmField.id] : undefined;
-      const matchesCsm = csmFilter.length === 0 || (csm && csmFilter.includes(csm));
-      const matchesOwner =
-        ownerFilter.length === 0 ||
-        (ownerFilter.includes("unassigned") ? !p.assignedOwner : false) ||
-        (p.assignedOwner && ownerFilter.includes(p.assignedOwner));
-      const matchesArrMin = !arrMin || p.arr >= parseFloat(arrMin);
-      const matchesArrMax = !arrMax || p.arr <= parseFloat(arrMax);
-      const pct = Math.max(0, Math.min(100, Number(p.goLivePercent) || 0));
-      const matchesGoLiveMin = !goLiveMin || pct >= parseFloat(goLiveMin);
-      const matchesGoLiveMax = !goLiveMax || pct <= parseFloat(goLiveMax);
-      const matchesGoLiveInProgress = !goLiveInProgressOnly || (pct > 0 && pct < 100);
-      const matchesNeedsAttention = !needsAttentionOnly || riskVerdicts[p.id]?.level === "high";
-      return (
-        matchesSearch &&
-        matchesFunnel &&
-        matchesTeam &&
-        matchesStage &&
-        matchesState &&
-        matchesPlatform &&
-        matchesCategory &&
-        matchesResponsibility &&
-        matchesCsm &&
-        matchesOwner &&
-        matchesArrMin &&
-        matchesArrMax &&
-        matchesGoLiveMin &&
-        matchesGoLiveMax &&
-        matchesGoLiveInProgress &&
-        matchesNeedsAttention
-      );
-    });
-  }, [
-    activeProjects,
-    searchQuery,
-    funnelStageFilter,
-    teamFilter,
-    stageFilter,
-    stateFilter,
-    platformFilter,
-    categoryFilter,
-    responsibilityFilter,
-    csmFilter,
-    ownerFilter,
-    arrMin,
-    arrMax,
-    goLiveMin,
-    goLiveMax,
-    goLiveInProgressOnly,
-    needsAttentionOnly,
-    riskVerdicts,
-    customFields,
-    customValuesMap,
-  ]);
+    if (!q) return activeProjects;
+    return activeProjects.filter(
+      (p) => p.merchantName?.toLowerCase().includes(q) || p.mid?.toLowerCase().includes(q),
+    );
+  }, [activeProjects, searchQuery]);
 
   const allFieldOptions = useMemo(() => {
     const customOptions = customFields.map((f) => ({
@@ -453,52 +327,6 @@ export const KanbanBoard = ({
   const standardOptions = allFieldOptions.filter((o) => !o.key.startsWith("custom_field_"));
   const customOptions = allFieldOptions.filter((o) => o.key.startsWith("custom_field_"));
 
-  const toggleFunnel = (stage: string) => {
-    setFunnelStageFilter((prev) =>
-      prev.includes(stage) ? prev.filter((s) => s !== stage) : [...prev, stage],
-    );
-  };
-  const toggle = (setter: React.Dispatch<React.SetStateAction<string[]>>, value: string) => {
-    setter((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
-  };
-
-  const activeFilterCount =
-    funnelStageFilter.length +
-    teamFilter.length +
-    stageFilter.length +
-    stateFilter.length +
-    platformFilter.length +
-    categoryFilter.length +
-    responsibilityFilter.length +
-    csmFilter.length +
-    ownerFilter.length +
-    (arrMin ? 1 : 0) +
-    (arrMax ? 1 : 0) +
-    (goLiveMin ? 1 : 0) +
-    (goLiveMax ? 1 : 0) +
-    (goLiveInProgressOnly ? 1 : 0) +
-    (needsAttentionOnly ? 1 : 0);
-
-  const hasFilters = activeFilterCount > 0;
-
-  const clearAllFilters = () => {
-    setNeedsAttentionOnly(false);
-    setFunnelStageFilter([]);
-    setTeamFilter([]);
-    setStageFilter([]);
-    setStateFilter([]);
-    setPlatformFilter([]);
-    setCategoryFilter([]);
-    setResponsibilityFilter([]);
-    setCsmFilter([]);
-    setOwnerFilter([]);
-    setArrMin("");
-    setArrMax("");
-    setGoLiveMin("");
-    setGoLiveMax("");
-    setGoLiveInProgressOnly(false);
-  };
-
   const labelize = (val: string, kind: "team" | "stage" | "state" | "responsibility") => {
     if (kind === "team") return labels.teamLabels[val] || val;
     if (kind === "stage") return labels.stageLabels[val] || val;
@@ -541,245 +369,9 @@ export const KanbanBoard = ({
     </div>
   );
 
-  const allActiveChips = [
-    ...teamFilter.map((v) => ({
-      label: labelize(v, "team"),
-      clear: () => setTeamFilter((p) => p.filter((x) => x !== v)),
-    })),
-    ...stateFilter.map((v) => ({
-      label: labelize(v, "state"),
-      clear: () => setStateFilter((p) => p.filter((x) => x !== v)),
-    })),
-    ...platformFilter.map((v) => ({
-      label: v,
-      clear: () => setPlatformFilter((p) => p.filter((x) => x !== v)),
-    })),
-    ...categoryFilter.map((v) => ({
-      label: v,
-      clear: () => setCategoryFilter((p) => p.filter((x) => x !== v)),
-    })),
-    ...responsibilityFilter.map((v) => ({
-      label: labelize(v, "responsibility"),
-      clear: () => setResponsibilityFilter((p) => p.filter((x) => x !== v)),
-    })),
-    ...csmFilter.map((v) => ({
-      label: v,
-      clear: () => setCsmFilter((p) => p.filter((x) => x !== v)),
-    })),
-    ...ownerFilter.map((v) => ({
-      label:
-        v === "unassigned" ? "Unassigned" : filterOptions.owners.find((o) => o.id === v)?.name || v,
-      clear: () => setOwnerFilter((p) => p.filter((x) => x !== v)),
-    })),
-    ...funnelStageFilter.map((v) => ({
-      label: funnelStageLabels[v as FunnelStage] || v,
-      clear: () => setFunnelStageFilter((p) => p.filter((x) => x !== v)),
-    })),
-  ];
-
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
       {toolbarContainer ? createPortal(toolbar, toolbarContainer) : toolbar}
-
-      {/* Inline filter strip */}
-      <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border bg-muted/20">
-        {/* At Risk toggle */}
-        <button
-          type="button"
-          onClick={() => setNeedsAttentionOnly((v) => !v)}
-          className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
-            needsAttentionOnly
-              ? "bg-destructive/10 text-destructive border-destructive/30"
-              : "bg-background text-muted-foreground border-border hover:bg-muted",
-          )}
-        >
-          <Eye className="h-3 w-3" />
-          At Risk
-          {needsAttentionOnly && (
-            <X
-              className="h-2.5 w-2.5 ml-0.5 opacity-70"
-              onClick={(e) => {
-                e.stopPropagation();
-                setNeedsAttentionOnly(false);
-              }}
-            />
-          )}
-        </button>
-
-        {/* In Progress only toggle */}
-        <button
-          type="button"
-          onClick={() => setGoLiveInProgressOnly((v) => !v)}
-          className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
-            goLiveInProgressOnly
-              ? "bg-primary/10 text-primary border-primary/30"
-              : "bg-background text-muted-foreground border-border hover:bg-muted",
-          )}
-        >
-          In Progress
-          {goLiveInProgressOnly && (
-            <X
-              className="h-2.5 w-2.5 ml-0.5 opacity-70"
-              onClick={(e) => {
-                e.stopPropagation();
-                setGoLiveInProgressOnly(false);
-              }}
-            />
-          )}
-        </button>
-
-        {/* Categorical multi-select pill popovers */}
-        {[
-          {
-            label: "Team",
-            values: teamFilter,
-            setter: setTeamFilter,
-            options: filterOptions.teams.map((v) => ({ value: v, label: labelize(v, "team") })),
-          },
-          {
-            label: "State",
-            values: stateFilter,
-            setter: setStateFilter,
-            options: filterOptions.states.map((v) => ({ value: v, label: labelize(v, "state") })),
-          },
-          {
-            label: "Stage",
-            values: funnelStageFilter,
-            setter: setFunnelStageFilter,
-            options: (
-              ["sales", "pre_integration", "under_integration", "live", "none"] as FunnelStage[]
-            ).map((s) => ({ value: s, label: funnelStageLabels[s] })),
-          },
-          {
-            label: "Platform",
-            values: platformFilter,
-            setter: setPlatformFilter,
-            options: filterOptions.platforms.map((v) => ({ value: v, label: v })),
-          },
-          {
-            label: "Category",
-            values: categoryFilter,
-            setter: setCategoryFilter,
-            options: filterOptions.categories.map((v) => ({ value: v, label: v })),
-          },
-          {
-            label: "Responsibility",
-            values: responsibilityFilter,
-            setter: setResponsibilityFilter,
-            options: filterOptions.responsibilities.map((v) => ({
-              value: v,
-              label: labelize(v, "responsibility"),
-            })),
-          },
-          {
-            label: "CSM",
-            values: csmFilter,
-            setter: setCsmFilter,
-            options: filterOptions.csms.map((v) => ({ value: v, label: v })),
-          },
-          {
-            label: "Owner",
-            values: ownerFilter,
-            setter: setOwnerFilter,
-            options: [
-              { value: "unassigned", label: "Unassigned" },
-              ...filterOptions.owners.map((o) => ({ value: o.id, label: o.name })),
-            ],
-          },
-        ]
-          .filter((g) => g.options.length > 0)
-          .map(({ label, values, setter, options }) => (
-            <Popover key={label}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
-                    values.length > 0
-                      ? "bg-primary/10 text-primary border-primary/30"
-                      : "bg-background text-muted-foreground border-border hover:bg-muted",
-                  )}
-                >
-                  {values.length > 0 ? `${label}: ${values.length}` : label}
-                  <ChevronDown className="h-2.5 w-2.5 opacity-50" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-52 p-2">
-                <div className="max-h-48 overflow-y-auto space-y-0.5">
-                  {options.map((opt) => (
-                    <label
-                      key={opt.value}
-                      className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-xs"
-                    >
-                      <Checkbox
-                        checked={values.includes(opt.value)}
-                        onCheckedChange={() => toggle(setter, opt.value)}
-                      />
-                      <span className="truncate">{opt.label}</span>
-                    </label>
-                  ))}
-                </div>
-                {values.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full mt-1 h-7 text-xs"
-                    onClick={() => setter([])}
-                  >
-                    Clear
-                  </Button>
-                )}
-              </PopoverContent>
-            </Popover>
-          ))}
-
-        {/* ARR range */}
-        <div className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 bg-background text-2xs text-muted-foreground">
-          <span className="whitespace-nowrap">ARR:</span>
-          <input
-            type="number"
-            placeholder="min"
-            value={arrMin}
-            onChange={(e) => setArrMin(e.target.value)}
-            className="w-10 bg-transparent outline-none text-2xs text-foreground placeholder:text-muted-foreground/50"
-          />
-          <span>–</span>
-          <input
-            type="number"
-            placeholder="max"
-            value={arrMax}
-            onChange={(e) => setArrMax(e.target.value)}
-            className="w-10 bg-transparent outline-none text-2xs text-foreground placeholder:text-muted-foreground/50"
-          />
-          <span>Cr</span>
-        </div>
-
-        {/* Active value chips */}
-        {allActiveChips.map(({ label, clear }) => (
-          <span
-            key={label}
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium bg-primary/10 text-primary border border-primary/30"
-          >
-            {label}
-            <button type="button" onClick={clear} className="opacity-60 hover:opacity-100">
-              <X className="h-2.5 w-2.5" />
-            </button>
-          </span>
-        ))}
-
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearAllFilters}
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <X className="h-2.5 w-2.5" />
-            Clear all
-          </button>
-        )}
-      </div>
 
       {/* Board */}
       <div className="flex gap-3 w-full flex-1 min-h-0 overflow-x-auto pb-2">
@@ -891,29 +483,3 @@ export const KanbanBoard = ({
     </div>
   );
 };
-
-function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <p className="text-2xs font-semibold text-muted-foreground tracking-normal">{title}</p>
-      {children}
-    </div>
-  );
-}
-
-function CheckboxRow({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-}) {
-  return (
-    <label className="flex items-center gap-1.5 cursor-pointer">
-      <input type="checkbox" checked={checked} onChange={onChange} className="h-3.5 w-3.5" />
-      <span className="text-xs">{label}</span>
-    </label>
-  );
-}

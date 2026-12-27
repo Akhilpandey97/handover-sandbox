@@ -2081,6 +2081,78 @@ export const ManagerDashboard = () => {
                   </span>
                 ))}
 
+                {/* Add filter popover for advanced filters */}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border bg-background text-muted-foreground border-border hover:bg-muted border-dashed"
+                    >
+                      <Plus className="h-2.5 w-2.5" />
+                      Add filter
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-64 p-3 space-y-3">
+                    <p className="text-xs font-semibold text-muted-foreground">Advanced filters</p>
+                    <div className="space-y-2">
+                      <label className="block text-xs text-foreground font-medium">ARR range (Cr)</label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          placeholder="Min"
+                          value={lvArrMin}
+                          onChange={(e) => setLvArrMin(e.target.value)}
+                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                        />
+                        <span className="text-xs text-muted-foreground">&ndash;</span>
+                        <input
+                          type="number"
+                          placeholder="Max"
+                          value={lvArrMax}
+                          onChange={(e) => setLvArrMax(e.target.value)}
+                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-xs text-foreground font-medium">Kick-off date</label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="date"
+                          value={lvKickOffFrom}
+                          onChange={(e) => setLvKickOffFrom(e.target.value)}
+                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                        />
+                        <span className="text-xs text-muted-foreground">&ndash;</span>
+                        <input
+                          type="date"
+                          value={lvKickOffTo}
+                          onChange={(e) => setLvKickOffTo(e.target.value)}
+                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-xs text-foreground font-medium">Go-live date</label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="date"
+                          value={lvGoLiveFrom}
+                          onChange={(e) => setLvGoLiveFrom(e.target.value)}
+                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                        />
+                        <span className="text-xs text-muted-foreground">&ndash;</span>
+                        <input
+                          type="date"
+                          value={lvGoLiveTo}
+                          onChange={(e) => setLvGoLiveTo(e.target.value)}
+                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                        />
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+
                 {lvHasActiveFilters && (
                   <button
                     type="button"

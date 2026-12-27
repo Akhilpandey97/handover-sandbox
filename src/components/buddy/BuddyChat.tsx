@@ -21,6 +21,7 @@ interface Props {
   variant: "page" | "drawer";
   page: BuddyPage;
   onClose?: () => void;
+  initialPrompt?: string;
 }
 
 interface Starter {
@@ -31,7 +32,7 @@ interface Starter {
   draft?: boolean;
 }
 
-export const BuddyChat = ({ variant, page, onClose }: Props) => {
+export const BuddyChat = ({ variant, page, onClose, initialPrompt }: Props) => {
   const { currentUser } = useAuth();
   const { projects } = useProjects();
   const { teamLabels } = useLabels();
@@ -61,6 +62,14 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
     onAnswer: (text) => voice.autoSpeak && voice.speak(text),
     startFresh: !drawer,
   });
+
+  const sentInitial = useRef(false);
+  useEffect(() => {
+    if (initialPrompt && !sentInitial.current && chat.messages.length === 0) {
+      sentInitial.current = true;
+      void chat.send(initialPrompt);
+    }
+  }, [initialPrompt, chat]);
 
   useEffect(() => {
     let cancelled = false;
