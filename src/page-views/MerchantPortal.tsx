@@ -1203,13 +1203,6 @@ export default function MerchantPortal() {
               <>
                 <div className="min-w-0 flex-1" />
                 <div className="flex shrink-0 items-center gap-0.5">
-                  <button
-                    onClick={() => setSearchOpen((open) => !open)}
-                    title="Search checklist"
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-                  >
-                    <Search className="h-4 w-4" />
-                  </button>
                   <Popover open={notifOpen} onOpenChange={setNotifOpen}>
                     <PopoverTrigger asChild>
                       <button
@@ -1311,16 +1304,6 @@ export default function MerchantPortal() {
           {sidebarCollapsed && (
             <div className="mt-3 flex flex-col items-center gap-1">
               <button
-                onClick={() => {
-                  setSidebarCollapsed(false);
-                  setSearchOpen(true);
-                }}
-                title="Search checklist"
-                className="flex h-8 w-8 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-              >
-                <Search className="h-4 w-4" />
-              </button>
-              <button
                 onClick={() => { setSidebarCollapsed(false); setNotifOpen(true); }}
                 title="Pending actions"
                 className="relative flex h-8 w-8 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
@@ -1340,30 +1323,6 @@ export default function MerchantPortal() {
             </div>
           )}
         </div>
-
-        {!sidebarCollapsed && searchOpen && (
-          <div className="px-3 pb-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sidebar-foreground/50" />
-              <input
-                autoFocus
-                placeholder="Search checklist..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 w-full rounded-md border border-sidebar-border bg-sidebar-accent/40 pl-8 pr-7 text-xs text-sidebar-foreground placeholder:text-sidebar-foreground/50 focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  title="Clear search"
-                  className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-sidebar-foreground/60 hover:text-sidebar-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         <nav className="flex-1 overflow-y-auto px-2 pb-2 pt-8">
           <div className="space-y-0.5">
