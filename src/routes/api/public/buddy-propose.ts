@@ -414,21 +414,50 @@ async function handler(req: Request): Promise<Response> {
             if (daysSinceActivity < threshold) break;
             if (existingKeys.has(`${agent.slug}:${p.id}:add_checklist_comment`)) break;
             if (!agent.allowed_actions.includes("add_checklist_comment")) break;
+            const ownerProfile = teamMembers.find((m) => m.id === p.assigned_owner);
+            const ownerName = ownerProfile?.name || "Unassigned";
+            const ownerTeamName = teamNames[p.current_owner_team] || p.current_owner_team || "Unknown";
+            const lastDate = lastAct ? new Date(lastAct).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null;
+            const goLiveLabel = p.expected_go_live_date
+              ? new Date(p.expected_go_live_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+              : null;
+            const isStale = daysSinceActivity > 30;
+            const suggestion = isStale
+              ? `Escalate to ${ownerName} — project has been silent for over a month.`
+              : `Follow up with ${ownerName} on the ${ownerTeamName} team for a status update.`;
             candidates.push({
               agent_name: agent.slug,
               project_id: p.id,
-              title: `${p.merchant_name}: no activity for ${daysSinceActivity} days`,
-              detail: `Last activity was ${daysSinceActivity} day${daysSinceActivity === 1 ? "" : "s"} ago.`,
+              title: `Follow up on ${p.merchant_name} — ${daysSinceActivity}d inactive`,
+              detail: suggestion,
               action_name: "add_checklist_comment",
-              action_params: { project_id: p.id },
+              action_params: {
+                project_id: p.id,
+                comment: `No activity for ${daysSinceActivity} days. ${suggestion}`,
+                changes: [
+                  { field: "Last activity", before: lastDate || "No recorded activity", after: `${daysSinceActivity} days ago` },
+                  { field: "Owner", before: ownerName, after: ownerName },
+                  { field: "Status", before: "Inactive", after: isStale ? "Needs escalation" : "Needs follow-up" },
+                ],
+              },
               before_label: `${daysSinceActivity}d inactive`,
-              after_label: "Needs follow-up",
+              after_label: isStale ? `Escalate · ${ownerName}` : `Follow up · ${ownerName}`,
               checks: [
                 {
                   name: "Activity check",
                   status: "fail" as const,
-                  detail: `No updates since ${lastAct ? new Date(lastAct).toLocaleDateString() : "unknown"}`,
+                  detail: lastDate ? `No updates since ${lastDate}` : "No recorded activity",
                 },
+                {
+                  name: "Owner",
+                  status: p.assigned_owner ? "pass" as const : "fail" as const,
+                  detail: p.assigned_owner ? `${ownerName} (${ownerTeamName})` : "No owner assigned",
+                },
+                ...(goLiveLabel ? [{
+                  name: "Go-live",
+                  status: (daysToGoLive !== null && daysToGoLive < 0 ? "fail" : "pending") as "fail" | "pending",
+                  detail: daysToGoLive !== null && daysToGoLive < 0 ? `Missed: ${goLiveLabel}` : goLiveLabel,
+                }] : []),
               ],
             });
             break;
