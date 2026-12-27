@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, Download, MessageSquare, Sparkles, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -457,7 +457,7 @@ const relativeTime = (iso: string) => {
 
 export const ProposalsList = () => {
   const { currentUser } = useAuth();
-  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<"open" | "applied">("open");
 
   const { data: proposals = [] } = useQuery({
@@ -475,25 +475,14 @@ export const ProposalsList = () => {
     },
   });
 
-  const resolve = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: "approved" | "dismissed" }) => {
-      await supabase
-        .from("buddy_proposals" as any)
-        .update({
-          status,
-          resolved_by: currentUser!.id,
-          resolved_at: new Date().toISOString(),
-        } as any)
-        .eq("id", id);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["buddy-proposals"] }),
-  });
-
   const openP = proposals.filter((p) => p.status === "open");
   const appliedP = proposals.filter((p) => p.status === "approved" || p.status === "executed");
   const display = tab === "open" ? openP : appliedP;
 
   if (proposals.length === 0) return null;
+
+  const openProposal = (id: string) =>
+    navigate({ to: "/changes/$proposalId", params: { proposalId: id } });
 
   return (
     <section className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
@@ -535,7 +524,14 @@ export const ProposalsList = () => {
             const checksAll = p.checks.length > 0 && p.checks.every((c) => c.status === "pass");
             const checksFailing = p.checks.some((c) => c.status === "fail");
             return (
-              <li key={p.id} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/30 transition-colors">
+              <li
+                key={p.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => openProposal(p.id)}
+                onKeyDown={(e) => e.key === "Enter" && openProposal(p.id)}
+                className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-muted/30 transition-colors"
+              >
                 <div
                   className={cn(
                     "h-8 w-8 shrink-0 rounded-lg flex items-center justify-center",
@@ -547,7 +543,7 @@ export const ProposalsList = () => {
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium text-foreground truncate">{p.title}</p>
                   <p className="text-2xs text-muted-foreground truncate">
-                    #{p.id.slice(0, 4)} by {agentLabel(p.agent_name)}, {relativeTime(p.created_at)}
+                    #{p.id.slice(0, 8)} by {agentLabel(p.agent_name)}, {relativeTime(p.created_at)}
                   </p>
                 </div>
                 {p.checks.length > 0 && (
@@ -574,22 +570,9 @@ export const ProposalsList = () => {
                   </div>
                 )}
                 {p.status === "open" && (
-                  <div className="shrink-0 flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => resolve.mutate({ id: p.id, status: "approved" })}
-                      className="rounded-md bg-primary px-2 py-0.5 text-2xs font-medium text-primary-foreground hover:bg-primary/90"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resolve.mutate({ id: p.id, status: "dismissed" })}
-                      className="rounded-md border border-border px-2 py-0.5 text-2xs font-medium text-muted-foreground hover:bg-muted"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
+                  <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-2xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-300">
+                    Open
+                  </span>
                 )}
                 {(p.status === "approved" || p.status === "executed") && (
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />

@@ -25,6 +25,7 @@ import { Route as DashShopifyLtEmailsRouteImport } from './routes/_dash.shopify-
 import { Route as DashShopifySmeRouteImport } from './routes/_dash.shopify-sme'
 import { Route as DashTenantsRouteImport } from './routes/_dash.tenants'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ChangesProposalIdRouteImport } from './routes/changes.$proposalId'
 import { Route as PortalMidRouteImport } from './routes/portal.$mid'
 import { Route as ProjectsProjectIdRouteImport } from './routes/projects.$projectId'
 import { Route as DashProjectsGoLiveRouteImport } from './routes/_dash.projects.go-live'
@@ -191,6 +192,11 @@ const DashTenantsRoute = DashTenantsRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChangesProposalIdRoute = ChangesProposalIdRouteImport.update({
+  id: '/changes/$proposalId',
+  path: '/changes/$proposalId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortalMidRoute = PortalMidRouteImport.update({
@@ -694,6 +700,7 @@ export interface FileRoutesByFullPath {
   '/shopify-sme': typeof DashShopifySmeRoute
   '/tenants': typeof DashTenantsRoute
   '/api/health': typeof ApiHealthRoute
+  '/changes/$proposalId': typeof ChangesProposalIdRoute
   '/portal/$mid': typeof PortalMidRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/projects/go-live': typeof DashProjectsGoLiveRoute
@@ -798,6 +805,7 @@ export interface FileRoutesByTo {
   '/shopify-sme': typeof DashShopifySmeRoute
   '/tenants': typeof DashTenantsRoute
   '/api/health': typeof ApiHealthRoute
+  '/changes/$proposalId': typeof ChangesProposalIdRoute
   '/portal/$mid': typeof PortalMidRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/': typeof DashIndexRoute
@@ -905,6 +913,7 @@ export interface FileRoutesById {
   '/_dash/shopify-sme': typeof DashShopifySmeRoute
   '/_dash/tenants': typeof DashTenantsRoute
   '/api/health': typeof ApiHealthRoute
+  '/changes/$proposalId': typeof ChangesProposalIdRoute
   '/portal/$mid': typeof PortalMidRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/_dash/': typeof DashIndexRoute
@@ -1013,6 +1022,7 @@ export interface FileRouteTypes {
     | '/shopify-sme'
     | '/tenants'
     | '/api/health'
+    | '/changes/$proposalId'
     | '/portal/$mid'
     | '/projects/$projectId'
     | '/projects/go-live'
@@ -1117,6 +1127,7 @@ export interface FileRouteTypes {
     | '/shopify-sme'
     | '/tenants'
     | '/api/health'
+    | '/changes/$proposalId'
     | '/portal/$mid'
     | '/projects/$projectId'
     | '/'
@@ -1223,6 +1234,7 @@ export interface FileRouteTypes {
     | '/_dash/shopify-sme'
     | '/_dash/tenants'
     | '/api/health'
+    | '/changes/$proposalId'
     | '/portal/$mid'
     | '/projects/$projectId'
     | '/_dash/'
@@ -1320,6 +1332,7 @@ export interface RootRouteChildren {
   PortalRoute: typeof PortalRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ChangesProposalIdRoute: typeof ChangesProposalIdRoute
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
   ApiInternalDispatchWebhookRoute: typeof ApiInternalDispatchWebhookRoute
   ApiPublicAiActionsRoute: typeof ApiPublicAiActionsRoute
@@ -1499,6 +1512,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/changes/$proposalId': {
+      id: '/changes/$proposalId'
+      path: '/changes/$proposalId'
+      fullPath: '/changes/$proposalId'
+      preLoaderRoute: typeof ChangesProposalIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal/$mid': {
@@ -2287,6 +2307,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortalRoute: PortalRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ChangesProposalIdRoute: ChangesProposalIdRoute,
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
   ApiInternalDispatchWebhookRoute: ApiInternalDispatchWebhookRoute,
   ApiPublicAiActionsRoute: ApiPublicAiActionsRoute,

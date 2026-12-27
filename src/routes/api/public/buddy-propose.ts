@@ -227,7 +227,13 @@ async function handler(req: Request): Promise<Response> {
               title: `Hand ${p.merchant_name} over to ${nextName}`,
               detail: `The ${teamNames[p.current_owner_team] || p.current_owner_team} team's checklist is complete.`,
               action_name: "transfer_project",
-              action_params: { project_id: p.id, to_team: nextTeam },
+              action_params: {
+                project_id: p.id,
+                to_team: nextTeam,
+                changes: [
+                  { field: "Team", before: teamNames[p.current_owner_team] || p.current_owner_team, after: nextName },
+                ],
+              },
               before_label: teamNames[p.current_owner_team] || p.current_owner_team,
               after_label: nextName,
               checks: [
@@ -257,7 +263,13 @@ async function handler(req: Request): Promise<Response> {
               title: `${p.merchant_name}: ${detail.toLowerCase()}`,
               detail: `Risk level: ${riskVerdict.level}. ${riskVerdict.findings.length} issue${riskVerdict.findings.length === 1 ? "" : "s"} found.`,
               action_name: "flag_risk",
-              action_params: { project_id: p.id, reason: detail },
+              action_params: {
+                project_id: p.id,
+                reason: detail,
+                changes: [
+                  { field: "Risk level", before: "None", after: `${riskVerdict.level} risk` },
+                ],
+              },
               before_label: "",
               after_label: `${riskVerdict.level} risk`,
               checks: riskVerdict.findings.map((f) => ({
@@ -333,7 +345,15 @@ async function handler(req: Request): Promise<Response> {
               title: `Give ${p.merchant_name} ${missing.length === 1 ? `an ${missing[0]}` : "missing fields"}`,
               detail: `Missing: ${missing.join(", ")}`,
               action_name: actionName,
-              action_params: { project_id: p.id, missing },
+              action_params: {
+                project_id: p.id,
+                missing,
+                changes: missing.map((f) => ({
+                  field: f === "owner" ? "Owner" : "Go-live date",
+                  before: "Not set",
+                  after: f === "owner" ? "Needs assignment" : "Needs date",
+                })),
+              },
               before_label: `No ${missing[0]}`,
               after_label: missing[0] === "owner" ? "Assign" : "Set date",
               checks: missing.map((f) => ({
