@@ -83,6 +83,35 @@ async function loadNextTeamMap(caller: BuddyCaller): Promise<Record<string, stri
   return map;
 }
 
+interface TeamMember {
+  id: string;
+  name: string;
+  team: string;
+}
+
+async function loadTeamMembers(caller: BuddyCaller): Promise<TeamMember[]> {
+  const { data } = await caller.client
+    .from("profiles")
+    .select("id, name, team")
+    .eq("tenant_id", caller.tenantId)
+    .order("name");
+  return (data || []) as TeamMember[];
+}
+
+function pickLeastLoadedMember(
+  members: TeamMember[],
+  team: string,
+  projectCounts: Map<string, number>,
+): TeamMember | null {
+  const teamMembers = members.filter((m) => m.team === team);
+  if (teamMembers.length === 0) return null;
+  return teamMembers.reduce((best, m) => {
+    const bestCount = projectCounts.get(best.id) || 0;
+    const mCount = projectCounts.get(m.id) || 0;
+    return mCount < bestCount ? m : best;
+  });
+}
+
 async function loadLastActivity(caller: BuddyCaller): Promise<Map<string, string>> {
   const { data } = await caller.client.rpc(
     "project_last_activity" as never,
@@ -116,7 +145,7 @@ async function handler(req: Request): Promise<Response> {
     return json({ proposals: 0, message: "No enabled agents" }, 200, corsHeaders(req));
   }
 
-  const [{ data: projectRows }, riskRaw, teamNames, nextTeamMap, lastActivity] = await Promise.all([
+  const [{ data: projectRows }, riskRaw, teamNames, nextTeamMap, lastActivity, teamMembers] = await Promise.all([
     c.from("projects")
       .select("id, merchant_name, project_state, current_owner_team, expected_go_live_date, expected_go_live_is_manual, updated_at, assigned_owner, arr, pending_acceptance")
       .eq("tenant_id", caller.tenantId)
@@ -127,10 +156,19 @@ async function handler(req: Request): Promise<Response> {
     loadTeamNames(caller),
     loadNextTeamMap(caller),
     loadLastActivity(caller),
+    loadTeamMembers(caller),
   ]);
   const projects = (projectRows || []) as any[];
   const ids = projects.map((p: any) => p.id);
   const riskRules = parseRiskRules(riskRaw);
+
+  // Count projects per owner to find least-loaded members
+  const ownerProjectCounts = new Map<string, number>();
+  for (const p of projects) {
+    if (p.assigned_owner) {
+      ownerProjectCounts.set(p.assigned_owner, (ownerProjectCounts.get(p.assigned_owner) || 0) + 1);
+    }
+  }
 
   type Item = { completed: boolean; dueDate: string | null; isTask: boolean; merchant: boolean; ownerTeam: string };
   const checklists = new Map<string, Item[]>(ids.map((id: string) => [id, []]));
@@ -221,21 +259,31 @@ async function handler(req: Request): Promise<Response> {
             const nextName = teamNames[nextTeam] || nextTeam;
             if (existingKeys.has(`${agent.slug}:${p.id}:transfer_project`)) break;
             if (!agent.allowed_actions.includes("transfer_project")) break;
+            const nextOwner = pickLeastLoadedMember(teamMembers, nextTeam, ownerProjectCounts);
+            const currentTeamLabel = teamNames[p.current_owner_team] || p.current_owner_team;
+            const changes: { field: string; before: string; after: string }[] = [
+              { field: "Team", before: currentTeamLabel, after: nextName },
+            ];
+            if (nextOwner) {
+              changes.push({ field: "Owner", before: p.assigned_owner ? "Current owner" : "Unassigned", after: nextOwner.name });
+            }
             candidates.push({
               agent_name: agent.slug,
               project_id: p.id,
               title: `Hand ${p.merchant_name} over to ${nextName}`,
-              detail: `The ${teamNames[p.current_owner_team] || p.current_owner_team} team's checklist is complete.`,
+              detail: nextOwner
+                ? `The ${currentTeamLabel} team's checklist is complete. Suggesting ${nextOwner.name} from ${nextName} as the new owner.`
+                : `The ${currentTeamLabel} team's checklist is complete.`,
               action_name: "transfer_project",
               action_params: {
                 project_id: p.id,
                 to_team: nextTeam,
-                changes: [
-                  { field: "Team", before: teamNames[p.current_owner_team] || p.current_owner_team, after: nextName },
-                ],
+                next_owner_id: nextOwner?.id || null,
+                next_owner_name: nextOwner?.name || null,
+                changes,
               },
-              before_label: teamNames[p.current_owner_team] || p.current_owner_team,
-              after_label: nextName,
+              before_label: currentTeamLabel,
+              after_label: nextOwner ? `${nextName} · ${nextOwner.name}` : nextName,
               checks: [
                 {
                   name: "Checklist complete",
@@ -332,36 +380,79 @@ async function handler(req: Request): Promise<Response> {
           }
 
           case "field_missing": {
-            const missing: string[] = [];
-            if (!p.assigned_owner) missing.push("owner");
-            if (!p.expected_go_live_date) missing.push("expected go-live date");
-            if (missing.length === 0) break;
-            const actionName = !p.assigned_owner ? "assign_owner" : "update_project_field";
-            if (existingKeys.has(`${agent.slug}:${p.id}:${actionName}`)) break;
-            if (!agent.allowed_actions.includes(actionName)) break;
-            candidates.push({
-              agent_name: agent.slug,
-              project_id: p.id,
-              title: `Give ${p.merchant_name} ${missing.length === 1 ? `an ${missing[0]}` : "missing fields"}`,
-              detail: `Missing: ${missing.join(", ")}`,
-              action_name: actionName,
-              action_params: {
+            if (!p.assigned_owner) {
+              // Suggest a specific person from the project's team
+              const projectTeam = p.current_owner_team || "";
+              const suggested = pickLeastLoadedMember(teamMembers, projectTeam, ownerProjectCounts);
+              const actionName = "assign_owner";
+              if (existingKeys.has(`${agent.slug}:${p.id}:${actionName}`)) break;
+              if (!agent.allowed_actions.includes(actionName)) break;
+              const suggestedName = suggested?.name || "a team member";
+              const suggestedLoad = suggested ? (ownerProjectCounts.get(suggested.id) || 0) : 0;
+              const teamName = teamNames[projectTeam] || projectTeam;
+              candidates.push({
+                agent_name: agent.slug,
                 project_id: p.id,
-                missing,
-                changes: missing.map((f) => ({
-                  field: f === "owner" ? "Owner" : "Go-live date",
-                  before: "Not set",
-                  after: f === "owner" ? "Needs assignment" : "Needs date",
-                })),
-              },
-              before_label: `No ${missing[0]}`,
-              after_label: missing[0] === "owner" ? "Assign" : "Set date",
-              checks: missing.map((f) => ({
-                name: f,
-                status: "fail" as const,
-                detail: `${f} is not set`,
-              })),
-            });
+                title: `Assign ${p.merchant_name} to ${suggestedName}`,
+                detail: suggested
+                  ? `${suggestedName} is on the ${teamName} team with ${suggestedLoad} active project${suggestedLoad === 1 ? "" : "s"} — the least loaded on the team.`
+                  : `No team members found on the ${teamName} team.`,
+                action_name: actionName,
+                action_params: {
+                  project_id: p.id,
+                  owner_id: suggested?.id || null,
+                  owner_name: suggestedName,
+                  team: projectTeam,
+                  changes: [
+                    { field: "Owner", before: "Unassigned", after: suggestedName },
+                    { field: "Team", before: teamName, after: teamName },
+                  ],
+                },
+                before_label: "Unassigned",
+                after_label: suggestedName,
+                checks: [
+                  {
+                    name: "Owner",
+                    status: suggested ? "pass" as const : "fail" as const,
+                    detail: suggested
+                      ? `${suggestedName} (${suggestedLoad} project${suggestedLoad === 1 ? "" : "s"})`
+                      : "No team members available",
+                  },
+                  {
+                    name: "Team",
+                    status: "pass" as const,
+                    detail: teamName,
+                  },
+                ],
+              });
+            }
+            if (!p.expected_go_live_date) {
+              const actionName = "update_project_field";
+              if (existingKeys.has(`${agent.slug}:${p.id}:${actionName}`)) break;
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Set a go-live date for ${p.merchant_name}`,
+                detail: "No expected go-live date has been set for this project.",
+                action_name: actionName,
+                action_params: {
+                  project_id: p.id,
+                  field: "expected_go_live_date",
+                  changes: [
+                    { field: "Go-live date", before: "Not set", after: "Needs date" },
+                  ],
+                },
+                before_label: "No date",
+                after_label: "Set date",
+                checks: [
+                  {
+                    name: "Go-live date",
+                    status: "fail" as const,
+                    detail: "Not set — project timeline is unknown",
+                  },
+                ],
+              });
+            }
             break;
           }
 

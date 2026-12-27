@@ -16,8 +16,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProjects } from "@/contexts/ProjectContext";
 import { useLabels } from "@/contexts/LabelsContext";
+import { apiAuthHeaders } from "@/lib/api-invoke";
 import { cn } from "@/lib/utils";
-import { BuddyAvatar } from "./BuddyAvatar";
 
 interface Proposal {
   id: string;
@@ -120,13 +120,41 @@ export const ProposalDetail = ({ proposalId }: { proposalId: string }) => {
 
   const resolve = useMutation({
     mutationFn: async ({ status }: { status: "applied" | "dismissed" }) => {
+      let executionResult: Record<string, unknown> | null = reviewNote
+        ? { review_note: reviewNote }
+        : null;
+
+      // Execute the action when approving
+      if (status === "applied" && proposal) {
+        try {
+          const params = { ...(proposal.action_params || {}) };
+          // Remove UI-only fields from the action params
+          delete params.changes;
+          delete params.missing;
+
+          const res = await fetch("/api/public/ai-actions", {
+            method: "POST",
+            headers: await apiAuthHeaders(),
+            body: JSON.stringify({
+              mode: "execute",
+              action: proposal.action_name,
+              params,
+            }),
+          });
+          const result = await res.json();
+          executionResult = { ...executionResult, ...result };
+        } catch (err) {
+          executionResult = { ...executionResult, error: String(err) };
+        }
+      }
+
       await supabase
         .from("buddy_proposals" as any)
         .update({
           status,
           resolved_by: currentUser!.id,
           resolved_at: new Date().toISOString(),
-          execution_result: reviewNote ? { review_note: reviewNote } : null,
+          execution_result: executionResult,
         } as any)
         .eq("id", proposalId);
     },
