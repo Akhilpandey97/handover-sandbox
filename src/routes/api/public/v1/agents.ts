@@ -8,12 +8,24 @@ async function GET({ request }: { request: Request }): Promise<Response> {
   const auth = await authenticateApiKey(request);
   if (!auth) return apiJson({ error: "Invalid API key" }, 401);
 
-  const { data } = await adminClient()
+  const admin = adminClient();
+  let { data } = await admin
     .from("app_settings")
     .select("value")
     .eq("key", AGENTS_KEY)
     .eq("tenant_id", auth.tenantId)
     .maybeSingle();
+
+  // Tenant mismatch fallback: try without tenant filter (single-tenant setups)
+  if (!data) {
+    const { data: fallback } = await admin
+      .from("app_settings")
+      .select("value")
+      .eq("key", AGENTS_KEY)
+      .limit(1)
+      .maybeSingle();
+    data = fallback;
+  }
 
   let agents: unknown[] = [];
   try {

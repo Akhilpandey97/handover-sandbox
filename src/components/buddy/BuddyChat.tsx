@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { History, Plus, Volume2, VolumeX, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Bot, History, Plus, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabels } from "@/contexts/LabelsContext";
@@ -30,6 +31,87 @@ interface Starter {
   /** Put in the composer to finish, rather than sending. */
   draft?: boolean;
 }
+
+const AGENT_COLORS: Record<string, string> = {
+  green: "bg-emerald-500",
+  blue: "bg-blue-500",
+  amber: "bg-amber-500",
+  purple: "bg-purple-500",
+  red: "bg-red-500",
+};
+
+const AgentStatus = () => {
+  const { currentUser } = useAuth();
+  const tenantId = currentUser?.tenantId;
+
+  const { data: agents = [] } = useQuery({
+    queryKey: ["buddy-agents", tenantId],
+    enabled: !!tenantId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("app_settings")
+        .select("value")
+        .eq("tenant_id", tenantScope(tenantId))
+        .eq("key", "buddy_agents")
+        .maybeSingle();
+      try {
+        const parsed = data?.value ? JSON.parse((data as { value: string }).value) : [];
+        return Array.isArray(parsed) ? parsed as { id: string; name: string; slug: string; enabled: boolean; color?: string; auto_propose?: boolean }[] : [];
+      } catch { return []; }
+    },
+  });
+
+  const { data: proposalCounts = new Map<string, number>() } = useQuery({
+    queryKey: ["buddy-proposals-by-agent", tenantId],
+    enabled: !!tenantId,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("buddy_proposals" as any)
+        .select("agent_name, status")
+        .eq("tenant_id", tenantId!)
+        .eq("status", "open");
+      const counts = new Map<string, number>();
+      for (const r of (data || []) as unknown as { agent_name: string }[]) {
+        counts.set(r.agent_name, (counts.get(r.agent_name) || 0) + 1);
+      }
+      return counts;
+    },
+  });
+
+  if (agents.length === 0) return null;
+
+  return (
+    <section className="space-y-2">
+      <p className="eyebrow flex items-center gap-1.5">
+        <Bot className="h-3.5 w-3.5" /> Agents
+      </p>
+      <div className="space-y-1.5">
+        {agents.map((a) => {
+          const count = proposalCounts.get(a.slug) || 0;
+          const colorClass = AGENT_COLORS[a.color || "blue"] || "bg-blue-500";
+          return (
+            <div key={a.id} className="flex items-center gap-2 rounded-md px-2 py-1 text-xs">
+              <span className={cn("h-2 w-2 rounded-full", a.enabled ? colorClass : "bg-muted-foreground/30")} />
+              <span className={cn("flex-1 truncate", a.enabled ? "text-foreground" : "text-muted-foreground line-through")}>
+                {a.name}
+              </span>
+              {a.enabled && count > 0 && (
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
+                  {count}
+                </span>
+              )}
+              {a.enabled && count === 0 && (
+                <span className="text-2xs text-muted-foreground">idle</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
 
 export const BuddyChat = ({ variant, page, onClose }: Props) => {
   const { currentUser } = useAuth();
@@ -434,6 +516,7 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
             <p className="text-xs text-muted-foreground">Nothing yet.</p>
           )}
         </section>
+        <AgentStatus />
         <ProposalsList />
       </aside>
     </div>

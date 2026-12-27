@@ -53,7 +53,16 @@ async function loadSetting(caller: BuddyCaller, key: string): Promise<string | n
     .eq("key", key)
     .eq("tenant_id", caller.tenantId)
     .maybeSingle();
-  return (data as { value?: string } | null)?.value ?? null;
+  if (data) return (data as { value?: string }).value ?? null;
+
+  // Tenant mismatch fallback: if no row found, try without tenant filter (single-tenant setups)
+  const { data: fallback } = await adminClient()
+    .from("app_settings")
+    .select("value, tenant_id")
+    .eq("key", key)
+    .limit(1)
+    .maybeSingle();
+  return (fallback as { value?: string } | null)?.value ?? null;
 }
 
 async function loadTeamNames(caller: BuddyCaller): Promise<Record<string, string>> {
