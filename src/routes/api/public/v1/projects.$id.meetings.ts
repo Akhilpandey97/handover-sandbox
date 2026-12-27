@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { adminClient, getTenantIntegrations } from "@/lib/tenant-integrations.server";
+import { adminClient } from "@/lib/tenant-integrations.server";
 import { apiCors, apiJson, authenticateApiKey } from "@/lib/api-keys.server";
 
 // SERVICE-ROLE: bypass-rls — CRM API (API-key auth); no JWT
@@ -24,8 +24,8 @@ async function GET({ request, params }: { request: Request; params: { id: string
 
   const admin = adminClient();
   const { data } = await admin
-    .from("project_meetings")
-    .select("id, title, meeting_link, scheduled_at, duration_minutes, provider, status, created_at")
+    .from("checklist_meetings")
+    .select("id, title, agenda, provider, join_url, scheduled_at, duration_minutes, attendees, status, created_at")
     .eq("project_id", project.id)
     .order("scheduled_at", { ascending: false })
     .limit(50);
@@ -44,24 +44,45 @@ async function POST({ request, params }: { request: Request; params: { id: strin
   const title = String(body.title || `Meeting - ${project.merchant_name}`).trim();
   const scheduledAt = String(body.scheduled_at || "").trim();
   const durationMinutes = Number(body.duration_minutes) || 30;
-  const meetingLink = String(body.meeting_link || "").trim();
+  const joinUrl = String(body.meeting_link || body.join_url || "").trim();
+  const provider = String(body.provider || "google_meet").trim();
+  const checklistItemId = String(body.checklist_item_id || "").trim();
 
   if (!scheduledAt) return apiJson({ error: "scheduled_at (ISO datetime) is required" }, 400);
 
   const admin = adminClient();
+
+  let itemId = checklistItemId;
+  if (!itemId) {
+    const { data: firstItem } = await admin
+      .from("checklist_items")
+      .select("id")
+      .eq("project_id", project.id)
+      .order("phase_order", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    itemId = firstItem?.id || "";
+  }
+  if (!itemId) return apiJson({ error: "No checklist items found — provide checklist_item_id" }, 400);
+
+  const validProviders = ["google_meet", "zoom", "teams"];
+  const safeProvider = validProviders.includes(provider) ? provider : "google_meet";
+
   const { data, error } = await admin
-    .from("project_meetings")
+    .from("checklist_meetings")
     .insert({
       project_id: project.id,
+      checklist_item_id: itemId,
       tenant_id: auth.tenantId,
       title,
       scheduled_at: scheduledAt,
       duration_minutes: durationMinutes,
-      meeting_link: meetingLink || null,
-      provider: "manual",
+      join_url: joinUrl || "https://meet.google.com/placeholder",
+      provider: safeProvider,
       status: "scheduled",
+      attendees: Array.isArray(body.attendees) ? body.attendees : [],
     })
-    .select("id, title, meeting_link, scheduled_at, duration_minutes")
+    .select("id, title, join_url, scheduled_at, duration_minutes, provider, status")
     .single();
 
   if (error) return apiJson({ error: error.message }, 500);

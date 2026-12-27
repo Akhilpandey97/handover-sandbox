@@ -42,14 +42,15 @@ async function POST({ request }: { request: Request }): Promise<Response> {
 
   if (!recipientId) return apiJson({ error: "Could not resolve recipient" }, 400);
 
-  const { error } = await admin.from("in_app_notifications").insert({
+  const { error } = await admin.from("notifications").insert({
     tenant_id: auth.tenantId,
     user_id: recipientId,
+    type: "mcp_notification",
     title,
-    message: message || title,
-    entity_type: "project",
-    entity_id: projectId,
-    read: false,
+    body: message || null,
+    project_id: projectId,
+    project_name: project.merchant_name,
+    actor_name: "MCP Agent",
   });
   if (error) return apiJson({ error: error.message }, 500);
 

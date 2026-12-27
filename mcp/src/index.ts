@@ -737,7 +737,7 @@ server.tool(
 
 server.tool(
   "create_meeting",
-  "Schedule a meeting for a project. Supply your own meeting_link, or leave blank for manual entry.",
+  "Schedule a meeting for a project. Supply your own join_url, or leave blank for manual entry.",
   {
     project_id: z.string().uuid().describe("Project UUID"),
     title: z.string().optional().describe("Meeting title"),
@@ -749,11 +749,24 @@ server.tool(
       .int()
       .optional()
       .describe("Duration in minutes (default 30)"),
-    meeting_link: z
+    join_url: z
       .string()
       .url()
       .optional()
       .describe("Video call link (Zoom, Google Meet, etc.)"),
+    provider: z
+      .enum(["google_meet", "zoom", "teams"])
+      .optional()
+      .describe("Meeting provider (default google_meet)"),
+    checklist_item_id: z
+      .string()
+      .uuid()
+      .optional()
+      .describe("Checklist item to attach meeting to (auto-picks first if omitted)"),
+    attendees: z
+      .array(z.string())
+      .optional()
+      .describe("List of attendee emails"),
   },
   async ({ project_id, ...body }) => {
     const data = await api(`/projects/${project_id}/meetings`, {
