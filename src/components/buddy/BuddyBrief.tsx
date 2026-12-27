@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Download, MessageSquare, Sparkles, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Download, MessageSquare, RefreshCw, Sparkles, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabels } from "@/contexts/LabelsContext";
@@ -487,7 +487,9 @@ const relativeTime = (iso: string) => {
 export const ProposalsList = () => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<"open" | "applied">("open");
+  const [refreshing, setRefreshing] = useState(false);
 
   const { data: proposals = [] } = useQuery({
     queryKey: ["buddy-proposals", currentUser?.tenantId],
@@ -504,6 +506,19 @@ export const ProposalsList = () => {
     },
   });
 
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await fetch("/api/public/buddy-propose?refresh=true", {
+        method: "POST",
+        headers: await apiAuthHeaders(),
+      });
+      await queryClient.invalidateQueries({ queryKey: ["buddy-proposals"] });
+      await queryClient.invalidateQueries({ queryKey: ["buddy-proposals-by-agent"] });
+    } catch { /* best-effort */ }
+    setRefreshing(false);
+  };
+
   const openP = proposals.filter((p) => p.status === "open");
   const appliedP = proposals.filter((p) => p.status === "approved" || p.status === "executed");
   const display = tab === "open" ? openP : appliedP;
@@ -515,11 +530,22 @@ export const ProposalsList = () => {
 
   return (
     <section className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
-      <div className="px-4 py-3 border-b border-border">
-        <p className="text-sm font-semibold text-foreground">Changes for your review</p>
-        <p className="text-2xs text-muted-foreground">
-          Buddy&apos;s agents propose. Nothing is applied until you approve it.
-        </p>
+      <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
+        <div className="flex-1">
+          <p className="text-sm font-semibold text-foreground">Changes for your review</p>
+          <p className="text-2xs text-muted-foreground">
+            Buddy&apos;s agents propose. Nothing is applied until you approve it.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={refreshing}
+          title="Re-run agents and refresh proposals"
+          className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+        >
+          <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+        </button>
       </div>
       <div className="flex items-center gap-4 border-b border-border px-4 py-2">
         <button
