@@ -53,6 +53,7 @@ import { JiraTicketsSection } from "@/components/JiraTicketsSection";
 import { WorkspaceTasksPanel } from "@/components/project-workspace/WorkspaceTasksPanel";
 import { WorkspaceMeetingsPanel } from "@/components/project-workspace/WorkspaceMeetingsPanel";
 import { WorkspacePortalChatPanel } from "@/components/project-workspace/WorkspacePortalChatPanel";
+import { ProjectDetailsPanel } from "@/components/project-workspace/ProjectDetailsPanel";
 import { NotificationCenter } from "@/components/NotificationCenter";
 import {
   ArrowLeft,
@@ -601,37 +602,41 @@ export const ProjectWorkspaceView = ({
         </div>
 
         {/* ── BODY ──────────────────────────────────────────────────────── */}
-        <div className="flex-1 min-h-0 overflow-hidden bg-background">
-          <TabsContent value="checklists" className="m-0 h-full">
-            <WorkspaceChecklistTab
-              project={project}
-              onEditProject={() => setEditOpen(true)}
-              onAssignOwner={canAssignOwner ? () => setAssignOpen(true) : undefined}
-              onTransferProject={isTransferReady ? () => setTransferOpen(true) : undefined}
-            />
-          </TabsContent>
+        <div className="flex-1 min-h-0 overflow-hidden bg-background flex">
+          <div className="flex-1 min-w-0 overflow-hidden">
+            <TabsContent value="checklists" className="m-0 h-full">
+              <WorkspaceChecklistTab
+                project={project}
+                onEditProject={() => setEditOpen(true)}
+                onAssignOwner={canAssignOwner ? () => setAssignOpen(true) : undefined}
+                onTransferProject={isTransferReady ? () => setTransferOpen(true) : undefined}
+              />
+            </TabsContent>
 
-          <TabsContent value="activity" className="m-0 h-full">
-            <ProjectActivityHistoryPanel projectId={project.id} />
-          </TabsContent>
+            <TabsContent value="activity" className="m-0 h-full">
+              <ProjectActivityHistoryPanel projectId={project.id} />
+            </TabsContent>
 
-          <TabsContent value="jira" className="m-0 h-full overflow-y-auto p-4">
-            <div className="h-full rounded-xl border border-border/60 bg-card/80 p-4">
-              <JiraTicketsSection projectId={project.id} merchantName={project.merchantName} />
-            </div>
-          </TabsContent>
+            <TabsContent value="jira" className="m-0 h-full overflow-y-auto p-4">
+              <div className="h-full rounded-xl border border-border/60 bg-card/80 p-4">
+                <JiraTicketsSection projectId={project.id} merchantName={project.merchantName} />
+              </div>
+            </TabsContent>
 
-          <TabsContent value="tasks" className="m-0 h-full">
-            <WorkspaceTasksPanel project={project} />
-          </TabsContent>
+            <TabsContent value="tasks" className="m-0 h-full">
+              <WorkspaceTasksPanel project={project} />
+            </TabsContent>
 
-          <TabsContent value="meetings" className="m-0 h-full">
-            <WorkspaceMeetingsPanel project={project} />
-          </TabsContent>
+            <TabsContent value="meetings" className="m-0 h-full">
+              <WorkspaceMeetingsPanel project={project} />
+            </TabsContent>
 
-          <TabsContent value="portal_chat" className="m-0 h-full">
-            <WorkspacePortalChatPanel project={project} />
-          </TabsContent>
+            <TabsContent value="portal_chat" className="m-0 h-full">
+              <WorkspacePortalChatPanel project={project} />
+            </TabsContent>
+          </div>
+
+          <ProjectDetailsPanel project={project} />
         </div>
       </Tabs>
 
