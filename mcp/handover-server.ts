@@ -29,6 +29,19 @@ const api = async (path: string, options: RequestInit = {}): Promise<unknown> =>
   return res.json();
 };
 
+const buddyApi = async (path: string, options: RequestInit = {}): Promise<unknown> => {
+  const url = `${BASE_URL}/api/public${path}`;
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${API_KEY}`,
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+  return res.json();
+};
+
 const server = new McpServer({
   name: "handover",
   version: "1.0.0",
@@ -249,6 +262,156 @@ server.tool(
   { id: z.string().uuid().describe("Webhook UUID") },
   async ({ id }) => {
     const data = await api(`/webhooks?id=${id}`, { method: "DELETE" });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Buddy — Proposals ─────────────────────────────────────────────────────
+
+server.tool(
+  "list_proposals",
+  "List Buddy agent proposals (PR-like review queue). Filter by status: open, applied, dismissed.",
+  {
+    status: z.enum(["open", "applied", "dismissed"]).optional().describe("Filter by status (default: open)"),
+    project_id: z.string().uuid().optional().describe("Filter by project"),
+    limit: z.number().int().min(1).max(100).optional().describe("Max results (default 50)"),
+  },
+  async ({ status, project_id, limit }) => {
+    const qs = new URLSearchParams();
+    qs.set("status", status || "open");
+    if (project_id) qs.set("project_id", project_id);
+    if (limit) qs.set("limit", String(limit));
+    const data = await api(`/proposals?${qs}`);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "approve_proposal",
+  "Approve a Buddy proposal — the proposed action will be executed.",
+  { proposal_id: z.string().uuid().describe("Proposal UUID") },
+  async ({ proposal_id }) => {
+    const data = await api(`/proposals/${proposal_id}/approve`, { method: "POST" });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "dismiss_proposal",
+  "Dismiss a Buddy proposal without executing it.",
+  {
+    proposal_id: z.string().uuid().describe("Proposal UUID"),
+    reason: z.string().optional().describe("Why the proposal was dismissed"),
+  },
+  async ({ proposal_id, reason }) => {
+    const data = await api(`/proposals/${proposal_id}/dismiss`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "run_agents",
+  "Trigger Buddy's proposal engine — scans all active projects and creates proposals based on agent rules.",
+  {},
+  async () => {
+    const data = await buddyApi("/buddy-propose", { method: "POST" });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Buddy — Agents ────────────────────────────────────────────────────────
+
+server.tool(
+  "list_agents",
+  "List configured Buddy agents with their triggers, allowed actions, and enabled state.",
+  {},
+  async () => {
+    const data = await api("/agents");
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "update_agent",
+  "Update a Buddy agent — enable/disable, change triggers, allowed actions, or instructions.",
+  {
+    agent_id: z.string().describe("Agent ID (slug)"),
+    enabled: z.boolean().optional().describe("Enable or disable the agent"),
+    auto_propose: z.boolean().optional().describe("Allow agent to auto-create proposals"),
+    triggers: z
+      .array(
+        z.object({
+          type: z.enum([
+            "checklist_complete",
+            "risk_detected",
+            "go_live_approaching",
+            "no_activity",
+            "state_change",
+            "field_missing",
+          ]),
+          config: z.record(z.unknown()).optional(),
+        }),
+      )
+      .optional()
+      .describe("Agent trigger rules"),
+    allowed_actions: z
+      .array(z.string())
+      .optional()
+      .describe("Actions the agent can propose (transfer_project, flag_risk, assign_owner, etc.)"),
+    instructions: z.string().optional().describe("Custom instructions for the agent"),
+  },
+  async ({ agent_id, ...patch }) => {
+    const data = await api(`/agents/${encodeURIComponent(agent_id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+// ── Buddy — Chat & Brief ─────────────────────────────────────────────────
+
+server.tool(
+  "buddy_chat",
+  "Send a message to Buddy and get an AI response about your projects, risks, and checklists.",
+  {
+    message: z.string().describe("Your message to Buddy"),
+    project_id: z.string().uuid().optional().describe("Scope the conversation to a specific project"),
+  },
+  async ({ message, project_id }) => {
+    const body: Record<string, unknown> = { message };
+    if (project_id) body.project_id = project_id;
+    const data = await buddyApi("/ai-chat", { method: "POST", body: JSON.stringify(body) });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "buddy_brief",
+  "Get Buddy's daily brief — a summary of what needs attention across all projects.",
+  {},
+  async () => {
+    const data = await buddyApi("/buddy-brief", { method: "POST" });
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  "buddy_actions",
+  "Execute a Buddy action (transfer, flag risk, update field, etc.) on a project.",
+  {
+    action: z.string().describe("Action name: transfer_project, flag_risk, assign_owner, update_project_field, add_checklist_comment"),
+    project_id: z.string().uuid().describe("Target project UUID"),
+    params: z.record(z.unknown()).optional().describe("Action-specific parameters"),
+  },
+  async ({ action, project_id, params }) => {
+    const data = await buddyApi("/ai-actions", {
+      method: "POST",
+      body: JSON.stringify({ action, project_id, ...params }),
+    });
     return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
   },
 );

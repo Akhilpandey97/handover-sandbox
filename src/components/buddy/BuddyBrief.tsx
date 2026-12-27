@@ -115,6 +115,22 @@ export const DailyBrief = ({ onPick }: { onPick: (prompt: string, draft?: boolea
     });
   }, [data, currentUser, today]);
 
+  // Auto-trigger the proposal engine once per day so agents create proposals
+  useEffect(() => {
+    if (!currentUser) return;
+    const runKey = `buddy:agents-ran:${currentUser.tenantId}:${today}`;
+    if (storage.get(runKey) === "1") return;
+    storage.set(runKey, "1");
+    void (async () => {
+      try {
+        await fetch("/api/public/buddy-propose", {
+          method: "POST",
+          headers: await apiAuthHeaders(),
+        });
+      } catch { /* best-effort */ }
+    })();
+  }, [currentUser, today]);
+
   if (isLoading)
     return (
       <div

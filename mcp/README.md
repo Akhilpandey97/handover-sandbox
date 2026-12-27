@@ -1,6 +1,6 @@
 # Handover MCP Server
 
-Lets AI agents (Claude, Cursor, etc.) manage Handover projects, checklists, risks, and webhooks via the [Model Context Protocol](https://modelcontextprotocol.io).
+Lets AI agents (Claude, Cursor, etc.) manage Handover projects, checklists, risks, webhooks, and Buddy AI agents via the [Model Context Protocol](https://modelcontextprotocol.io).
 
 ## Quick start
 
@@ -153,6 +153,30 @@ Add to `.cursor/mcp.json`:
 | Tool | Description |
 |------|-------------|
 | `send_notification` | Send an in-app notification to a team member |
+
+### Buddy — Proposals
+
+| Tool | Description |
+|------|-------------|
+| `list_proposals` | List agent proposals (open/applied/dismissed), filter by status or project |
+| `approve_proposal` | Approve a proposal — executes the proposed action |
+| `dismiss_proposal` | Dismiss a proposal without executing, with optional reason |
+| `run_agents` | Trigger the proposal engine — scans all active projects and creates proposals |
+
+### Buddy — Agents
+
+| Tool | Description |
+|------|-------------|
+| `list_agents` | List configured Buddy agents with triggers, actions, and enabled state |
+| `update_agent` | Enable/disable an agent, change triggers, allowed actions, or instructions |
+
+### Buddy — Chat & Actions
+
+| Tool | Description |
+|------|-------------|
+| `buddy_chat` | Send a message to Buddy and get an AI response about projects, risks, checklists |
+| `buddy_brief` | Get Buddy's daily brief — summary of what needs attention across all projects |
+| `buddy_actions` | Execute a Buddy action (transfer, flag risk, update field, etc.) on a project |
 
 ### Activity & Teams
 

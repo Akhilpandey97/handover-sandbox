@@ -88,11 +88,13 @@ import { Route as ApiPublicZoomWebhookRouteImport } from './routes/api/public/zo
 import { Route as DashReportsPredefinedReportTypeRouteImport } from './routes/_dash.reports.predefined.$reportType'
 import { Route as ApiPublicMerchantPortalDataSplatRouteImport } from './routes/api/public/merchant-portal-data.$'
 import { Route as ApiPublicV1ActivityRouteImport } from './routes/api/public/v1/activity'
+import { Route as ApiPublicV1AgentsRouteImport } from './routes/api/public/v1/agents'
 import { Route as ApiPublicV1ChecklistsRouteImport } from './routes/api/public/v1/checklists'
 import { Route as ApiPublicV1HealthRouteImport } from './routes/api/public/v1/health'
 import { Route as ApiPublicV1NotificationsRouteImport } from './routes/api/public/v1/notifications'
 import { Route as ApiPublicV1OpenapiRouteImport } from './routes/api/public/v1/openapi'
 import { Route as ApiPublicV1ProjectsRouteImport } from './routes/api/public/v1/projects'
+import { Route as ApiPublicV1ProposalsRouteImport } from './routes/api/public/v1/proposals'
 import { Route as ApiPublicV1RisksRouteImport } from './routes/api/public/v1/risks'
 import { Route as ApiPublicV1TasksRouteImport } from './routes/api/public/v1/tasks'
 import { Route as ApiPublicV1TeamsRouteImport } from './routes/api/public/v1/teams'
@@ -109,6 +111,8 @@ import { Route as ApiPublicV1ProjectsIdJiraRouteImport } from './routes/api/publ
 import { Route as ApiPublicV1ProjectsIdMeetingsRouteImport } from './routes/api/public/v1/projects.$id.meetings'
 import { Route as ApiPublicV1ProjectsIdPortalRouteImport } from './routes/api/public/v1/projects.$id.portal'
 import { Route as ApiPublicV1ProjectsIdTransferRouteImport } from './routes/api/public/v1/projects.$id.transfer'
+import { Route as ApiPublicV1ProposalsIdApproveRouteImport } from './routes/api/public/v1/proposals.$id.approve'
+import { Route as ApiPublicV1ProposalsIdDismissRouteImport } from './routes/api/public/v1/proposals.$id.dismiss'
 
 const DashRoute = DashRouteImport.update({
   id: '/_dash',
@@ -536,6 +540,11 @@ const ApiPublicV1ActivityRoute = ApiPublicV1ActivityRouteImport.update({
   path: '/api/public/v1/activity',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1AgentsRoute = ApiPublicV1AgentsRouteImport.update({
+  id: '/api/public/v1/agents',
+  path: '/api/public/v1/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1ChecklistsRoute = ApiPublicV1ChecklistsRouteImport.update({
   id: '/api/public/v1/checklists',
   path: '/api/public/v1/checklists',
@@ -560,6 +569,11 @@ const ApiPublicV1OpenapiRoute = ApiPublicV1OpenapiRouteImport.update({
 const ApiPublicV1ProjectsRoute = ApiPublicV1ProjectsRouteImport.update({
   id: '/api/public/v1/projects',
   path: '/api/public/v1/projects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1ProposalsRoute = ApiPublicV1ProposalsRouteImport.update({
+  id: '/api/public/v1/proposals',
+  path: '/api/public/v1/proposals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicV1RisksRoute = ApiPublicV1RisksRouteImport.update({
@@ -651,6 +665,18 @@ const ApiPublicV1ProjectsIdTransferRoute =
     path: '/transfer',
     getParentRoute: () => ApiPublicV1ProjectsIdRoute,
   } as any)
+const ApiPublicV1ProposalsIdApproveRoute =
+  ApiPublicV1ProposalsIdApproveRouteImport.update({
+    id: '/$id/approve',
+    path: '/$id/approve',
+    getParentRoute: () => ApiPublicV1ProposalsRoute,
+  } as any)
+const ApiPublicV1ProposalsIdDismissRoute =
+  ApiPublicV1ProposalsIdDismissRouteImport.update({
+    id: '/$id/dismiss',
+    path: '/$id/dismiss',
+    getParentRoute: () => ApiPublicV1ProposalsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof DashIndexRoute
@@ -731,11 +757,13 @@ export interface FileRoutesByFullPath {
   '/reports/predefined/$reportType': typeof DashReportsPredefinedReportTypeRoute
   '/api/public/merchant-portal-data/$': typeof ApiPublicMerchantPortalDataSplatRoute
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRoute
+  '/api/public/v1/agents': typeof ApiPublicV1AgentsRoute
   '/api/public/v1/checklists': typeof ApiPublicV1ChecklistsRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notifications': typeof ApiPublicV1NotificationsRoute
   '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
+  '/api/public/v1/proposals': typeof ApiPublicV1ProposalsRouteWithChildren
   '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
@@ -752,6 +780,8 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/projects/$id/meetings': typeof ApiPublicV1ProjectsIdMeetingsRoute
   '/api/public/v1/projects/$id/portal': typeof ApiPublicV1ProjectsIdPortalRoute
   '/api/public/v1/projects/$id/transfer': typeof ApiPublicV1ProjectsIdTransferRoute
+  '/api/public/v1/proposals/$id/approve': typeof ApiPublicV1ProposalsIdApproveRoute
+  '/api/public/v1/proposals/$id/dismiss': typeof ApiPublicV1ProposalsIdDismissRoute
 }
 export interface FileRoutesByTo {
   '/brd': typeof BrdRoute
@@ -832,11 +862,13 @@ export interface FileRoutesByTo {
   '/reports/predefined/$reportType': typeof DashReportsPredefinedReportTypeRoute
   '/api/public/merchant-portal-data/$': typeof ApiPublicMerchantPortalDataSplatRoute
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRoute
+  '/api/public/v1/agents': typeof ApiPublicV1AgentsRoute
   '/api/public/v1/checklists': typeof ApiPublicV1ChecklistsRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notifications': typeof ApiPublicV1NotificationsRoute
   '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
+  '/api/public/v1/proposals': typeof ApiPublicV1ProposalsRouteWithChildren
   '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
@@ -853,6 +885,8 @@ export interface FileRoutesByTo {
   '/api/public/v1/projects/$id/meetings': typeof ApiPublicV1ProjectsIdMeetingsRoute
   '/api/public/v1/projects/$id/portal': typeof ApiPublicV1ProjectsIdPortalRoute
   '/api/public/v1/projects/$id/transfer': typeof ApiPublicV1ProjectsIdTransferRoute
+  '/api/public/v1/proposals/$id/approve': typeof ApiPublicV1ProposalsIdApproveRoute
+  '/api/public/v1/proposals/$id/dismiss': typeof ApiPublicV1ProposalsIdDismissRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -935,11 +969,13 @@ export interface FileRoutesById {
   '/_dash/reports/predefined/$reportType': typeof DashReportsPredefinedReportTypeRoute
   '/api/public/merchant-portal-data/$': typeof ApiPublicMerchantPortalDataSplatRoute
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRoute
+  '/api/public/v1/agents': typeof ApiPublicV1AgentsRoute
   '/api/public/v1/checklists': typeof ApiPublicV1ChecklistsRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notifications': typeof ApiPublicV1NotificationsRoute
   '/api/public/v1/openapi': typeof ApiPublicV1OpenapiRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRouteWithChildren
+  '/api/public/v1/proposals': typeof ApiPublicV1ProposalsRouteWithChildren
   '/api/public/v1/risks': typeof ApiPublicV1RisksRoute
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/v1/teams': typeof ApiPublicV1TeamsRoute
@@ -956,6 +992,8 @@ export interface FileRoutesById {
   '/api/public/v1/projects/$id/meetings': typeof ApiPublicV1ProjectsIdMeetingsRoute
   '/api/public/v1/projects/$id/portal': typeof ApiPublicV1ProjectsIdPortalRoute
   '/api/public/v1/projects/$id/transfer': typeof ApiPublicV1ProjectsIdTransferRoute
+  '/api/public/v1/proposals/$id/approve': typeof ApiPublicV1ProposalsIdApproveRoute
+  '/api/public/v1/proposals/$id/dismiss': typeof ApiPublicV1ProposalsIdDismissRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1038,11 +1076,13 @@ export interface FileRouteTypes {
     | '/reports/predefined/$reportType'
     | '/api/public/merchant-portal-data/$'
     | '/api/public/v1/activity'
+    | '/api/public/v1/agents'
     | '/api/public/v1/checklists'
     | '/api/public/v1/health'
     | '/api/public/v1/notifications'
     | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
+    | '/api/public/v1/proposals'
     | '/api/public/v1/risks'
     | '/api/public/v1/tasks'
     | '/api/public/v1/teams'
@@ -1059,6 +1099,8 @@ export interface FileRouteTypes {
     | '/api/public/v1/projects/$id/meetings'
     | '/api/public/v1/projects/$id/portal'
     | '/api/public/v1/projects/$id/transfer'
+    | '/api/public/v1/proposals/$id/approve'
+    | '/api/public/v1/proposals/$id/dismiss'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/brd'
@@ -1139,11 +1181,13 @@ export interface FileRouteTypes {
     | '/reports/predefined/$reportType'
     | '/api/public/merchant-portal-data/$'
     | '/api/public/v1/activity'
+    | '/api/public/v1/agents'
     | '/api/public/v1/checklists'
     | '/api/public/v1/health'
     | '/api/public/v1/notifications'
     | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
+    | '/api/public/v1/proposals'
     | '/api/public/v1/risks'
     | '/api/public/v1/tasks'
     | '/api/public/v1/teams'
@@ -1160,6 +1204,8 @@ export interface FileRouteTypes {
     | '/api/public/v1/projects/$id/meetings'
     | '/api/public/v1/projects/$id/portal'
     | '/api/public/v1/projects/$id/transfer'
+    | '/api/public/v1/proposals/$id/approve'
+    | '/api/public/v1/proposals/$id/dismiss'
   id:
     | '__root__'
     | '/_dash'
@@ -1241,11 +1287,13 @@ export interface FileRouteTypes {
     | '/_dash/reports/predefined/$reportType'
     | '/api/public/merchant-portal-data/$'
     | '/api/public/v1/activity'
+    | '/api/public/v1/agents'
     | '/api/public/v1/checklists'
     | '/api/public/v1/health'
     | '/api/public/v1/notifications'
     | '/api/public/v1/openapi'
     | '/api/public/v1/projects'
+    | '/api/public/v1/proposals'
     | '/api/public/v1/risks'
     | '/api/public/v1/tasks'
     | '/api/public/v1/teams'
@@ -1262,6 +1310,8 @@ export interface FileRouteTypes {
     | '/api/public/v1/projects/$id/meetings'
     | '/api/public/v1/projects/$id/portal'
     | '/api/public/v1/projects/$id/transfer'
+    | '/api/public/v1/proposals/$id/approve'
+    | '/api/public/v1/proposals/$id/dismiss'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1323,11 +1373,13 @@ export interface RootRouteChildren {
   ApiPublicUploadProjectPdfRoute: typeof ApiPublicUploadProjectPdfRoute
   ApiPublicZoomWebhookRoute: typeof ApiPublicZoomWebhookRoute
   ApiPublicV1ActivityRoute: typeof ApiPublicV1ActivityRoute
+  ApiPublicV1AgentsRoute: typeof ApiPublicV1AgentsRoute
   ApiPublicV1ChecklistsRoute: typeof ApiPublicV1ChecklistsRouteWithChildren
   ApiPublicV1HealthRoute: typeof ApiPublicV1HealthRoute
   ApiPublicV1NotificationsRoute: typeof ApiPublicV1NotificationsRoute
   ApiPublicV1OpenapiRoute: typeof ApiPublicV1OpenapiRoute
   ApiPublicV1ProjectsRoute: typeof ApiPublicV1ProjectsRouteWithChildren
+  ApiPublicV1ProposalsRoute: typeof ApiPublicV1ProposalsRouteWithChildren
   ApiPublicV1RisksRoute: typeof ApiPublicV1RisksRoute
   ApiPublicV1TasksRoute: typeof ApiPublicV1TasksRouteWithChildren
   ApiPublicV1TeamsRoute: typeof ApiPublicV1TeamsRoute
@@ -1890,6 +1942,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/agents': {
+      id: '/api/public/v1/agents'
+      path: '/api/public/v1/agents'
+      fullPath: '/api/public/v1/agents'
+      preLoaderRoute: typeof ApiPublicV1AgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/checklists': {
       id: '/api/public/v1/checklists'
       path: '/api/public/v1/checklists'
@@ -1923,6 +1982,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/projects'
       fullPath: '/api/public/v1/projects'
       preLoaderRoute: typeof ApiPublicV1ProjectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/proposals': {
+      id: '/api/public/v1/proposals'
+      path: '/api/public/v1/proposals'
+      fullPath: '/api/public/v1/proposals'
+      preLoaderRoute: typeof ApiPublicV1ProposalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/risks': {
@@ -2036,6 +2102,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/v1/projects/$id/transfer'
       preLoaderRoute: typeof ApiPublicV1ProjectsIdTransferRouteImport
       parentRoute: typeof ApiPublicV1ProjectsIdRoute
+    }
+    '/api/public/v1/proposals/$id/approve': {
+      id: '/api/public/v1/proposals/$id/approve'
+      path: '/$id/approve'
+      fullPath: '/api/public/v1/proposals/$id/approve'
+      preLoaderRoute: typeof ApiPublicV1ProposalsIdApproveRouteImport
+      parentRoute: typeof ApiPublicV1ProposalsRoute
+    }
+    '/api/public/v1/proposals/$id/dismiss': {
+      id: '/api/public/v1/proposals/$id/dismiss'
+      path: '/$id/dismiss'
+      fullPath: '/api/public/v1/proposals/$id/dismiss'
+      preLoaderRoute: typeof ApiPublicV1ProposalsIdDismissRouteImport
+      parentRoute: typeof ApiPublicV1ProposalsRoute
     }
   }
 }
@@ -2177,6 +2257,19 @@ const ApiPublicV1ProjectsRouteChildren: ApiPublicV1ProjectsRouteChildren = {
 const ApiPublicV1ProjectsRouteWithChildren =
   ApiPublicV1ProjectsRoute._addFileChildren(ApiPublicV1ProjectsRouteChildren)
 
+interface ApiPublicV1ProposalsRouteChildren {
+  ApiPublicV1ProposalsIdApproveRoute: typeof ApiPublicV1ProposalsIdApproveRoute
+  ApiPublicV1ProposalsIdDismissRoute: typeof ApiPublicV1ProposalsIdDismissRoute
+}
+
+const ApiPublicV1ProposalsRouteChildren: ApiPublicV1ProposalsRouteChildren = {
+  ApiPublicV1ProposalsIdApproveRoute: ApiPublicV1ProposalsIdApproveRoute,
+  ApiPublicV1ProposalsIdDismissRoute: ApiPublicV1ProposalsIdDismissRoute,
+}
+
+const ApiPublicV1ProposalsRouteWithChildren =
+  ApiPublicV1ProposalsRoute._addFileChildren(ApiPublicV1ProposalsRouteChildren)
+
 interface ApiPublicV1TasksRouteChildren {
   ApiPublicV1TasksTaskIdRoute: typeof ApiPublicV1TasksTaskIdRoute
 }
@@ -2252,11 +2345,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicUploadProjectPdfRoute: ApiPublicUploadProjectPdfRoute,
   ApiPublicZoomWebhookRoute: ApiPublicZoomWebhookRoute,
   ApiPublicV1ActivityRoute: ApiPublicV1ActivityRoute,
+  ApiPublicV1AgentsRoute: ApiPublicV1AgentsRoute,
   ApiPublicV1ChecklistsRoute: ApiPublicV1ChecklistsRouteWithChildren,
   ApiPublicV1HealthRoute: ApiPublicV1HealthRoute,
   ApiPublicV1NotificationsRoute: ApiPublicV1NotificationsRoute,
   ApiPublicV1OpenapiRoute: ApiPublicV1OpenapiRoute,
   ApiPublicV1ProjectsRoute: ApiPublicV1ProjectsRouteWithChildren,
+  ApiPublicV1ProposalsRoute: ApiPublicV1ProposalsRouteWithChildren,
   ApiPublicV1RisksRoute: ApiPublicV1RisksRoute,
   ApiPublicV1TasksRoute: ApiPublicV1TasksRouteWithChildren,
   ApiPublicV1TeamsRoute: ApiPublicV1TeamsRoute,

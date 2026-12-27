@@ -9,7 +9,7 @@ import { tenantScope } from "@/lib/tenant-scope";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BuddyAvatar } from "./BuddyAvatar";
-import { DailyBrief, ProjectSuggestions } from "./BuddyBrief";
+import { DailyBrief, ProjectSuggestions, ProposalsList } from "./BuddyBrief";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MessageView } from "./MessageView";
 import { ThreadList } from "./ThreadList";
@@ -353,6 +353,12 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
         </div>
       </div>
 
+      {!empty && !drawer && (
+        <div className="mx-auto w-full max-w-3xl px-5 xl:hidden">
+          <ProposalsList />
+        </div>
+      )}
+
       <Composer
         ref={composerRef}
         compact={drawer}
@@ -428,6 +434,7 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
             <p className="text-xs text-muted-foreground">Nothing yet.</p>
           )}
         </section>
+        <ProposalsList />
       </aside>
     </div>
   );
