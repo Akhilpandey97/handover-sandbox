@@ -22,49 +22,7 @@ export const FUNNEL_MATCH_LABELS: Record<FunnelMatchType, string> = {
 
 export const FUNNEL_SETTINGS_KEY = "funnel_stages_config";
 
-export const DEFAULT_FUNNEL_STAGES: FunnelStageRule[] = [
-  {
-    id: "live",
-    label: "Live",
-    matchType: "project_state",
-    projectStates: ["live"],
-  },
-  {
-    id: "under_integration",
-    label: "Under Integration",
-    matchType: "all_completed",
-    titles: [
-      "requirement gathering",
-      "api walkthrough",
-      "api build & sdk integration",
-      "api validation",
-    ],
-  },
-  {
-    id: "pre_integration",
-    label: "Pre Integration",
-    matchType: "all_completed",
-    titles: ["feasibility analysis"],
-  },
-  {
-    id: "sales",
-    label: "Sales",
-    matchType: "none_completed",
-    titles: [
-      "feasibility analysis",
-      "pg onboarding",
-      "requirement gathering",
-      "api walkthrough",
-      "api build & sdk integration",
-      "api validation",
-      "under integration",
-      "sandbox testing",
-      "production testing",
-      "dashboard walkthrough",
-      "go-live",
-    ],
-  },
-];
+export const DEFAULT_FUNNEL_STAGES: FunnelStageRule[] = [];
 
 const titleCompleted = (project: Project, needle: string) => {
   const items = project.checklist.filter((c) => !c.isTask);

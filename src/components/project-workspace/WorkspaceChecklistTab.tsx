@@ -379,69 +379,65 @@ export function WorkspaceChecklistTab({ project, onEditProject, onAssignOwner, o
     <div className="flex flex-col h-full">
       {/* KPI bar */}
       <div className="flex items-center gap-4 px-4 py-2 border-b bg-background/95 backdrop-blur-sm flex-shrink-0">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
+        {/* View toggle — left */}
+        <div className="flex rounded-md border overflow-hidden shrink-0">
+          <Button
+            variant={view === "list" ? "default" : "ghost"}
+            size="sm"
+            className="h-7 rounded-none px-2 text-xs border-0"
+            onClick={() => changeView("list")}
+          >
+            <List className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant={view === "kanban" ? "default" : "ghost"}
+            size="sm"
+            className="h-7 rounded-none px-2 text-xs border-0 border-l"
+            onClick={() => changeView("kanban")}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant={view === "gantt" ? "default" : "ghost"}
+            size="sm"
+            className="h-7 rounded-none px-2 text-xs border-0 border-l"
+            onClick={() => changeView("gantt")}
+          >
+            <GanttChartSquare className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+
+        {/* Progress — centre */}
+        <div className="flex items-center justify-center gap-2 flex-1 min-w-0">
           <Progress value={stats.pct} className="h-2 w-32" />
           <span className="text-xs font-semibold text-foreground">{stats.pct}%</span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
             {stats.done}/{stats.total} done
           </span>
+          {stats.inProgress > 0 && (
+            <span className="text-xs text-blue-600 dark:text-blue-400 font-medium hidden sm:inline">
+              {stats.inProgress} in&nbsp;progress
+            </span>
+          )}
+          {stats.blocked > 0 && (
+            <span className="text-xs text-red-600 dark:text-red-400 font-medium hidden sm:inline">
+              {stats.blocked} blocked
+            </span>
+          )}
+          {stats.overdue > 0 && (
+            <span className="text-xs text-orange-600 dark:text-orange-400 font-medium hidden sm:inline">
+              {stats.overdue} overdue
+            </span>
+          )}
         </div>
-        {stats.inProgress > 0 && (
-          <span className="text-xs text-blue-600 dark:text-blue-400 font-medium hidden sm:block">
-            {stats.inProgress} in&nbsp;progress
-          </span>
-        )}
-        {stats.blocked > 0 && (
-          <span className="text-xs text-red-600 dark:text-red-400 font-medium hidden sm:block">
-            {stats.blocked} blocked
-          </span>
-        )}
-        {stats.overdue > 0 && (
-          <span className="text-xs text-orange-600 dark:text-orange-400 font-medium hidden sm:block">
-            {stats.overdue} overdue
-          </span>
-        )}
 
-        {/* Spacer */}
-        <div className="flex-1" />
-
-        {/* Toolbar */}
-        <div className="flex items-center gap-1.5">
-          {/* View toggle */}
-          <div className="flex rounded-md border overflow-hidden">
-            <Button
-              variant={view === "list" ? "default" : "ghost"}
-              size="sm"
-              className="h-7 rounded-none px-2 text-xs border-0"
-              onClick={() => changeView("list")}
-            >
-              <List className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant={view === "kanban" ? "default" : "ghost"}
-              size="sm"
-              className="h-7 rounded-none px-2 text-xs border-0 border-l"
-              onClick={() => changeView("kanban")}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant={view === "gantt" ? "default" : "ghost"}
-              size="sm"
-              className="h-7 rounded-none px-2 text-xs border-0 border-l"
-              onClick={() => changeView("gantt")}
-            >
-              <GanttChartSquare className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-
-          {/* Import */}
+        {/* Import / Export — right */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button variant="outline" size="sm" className="h-7 px-2 text-xs gap-1" onClick={() => setCsvOpen(true)}>
             <Upload className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Import</span>
           </Button>
 
-          {/* Export */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-7 px-2 text-xs gap-1">
@@ -460,13 +456,11 @@ export function WorkspaceChecklistTab({ project, onEditProject, onAssignOwner, o
               <DropdownMenuItem onClick={() => printChecklist(project)}>
                 Print / PDF
               </DropdownMenuItem>
-              {/* §5.4 Go-Live Report */}
               <DropdownMenuItem onClick={() => generateGoLiveReport(project)}>
                 <FileBarChart2 className="mr-2 h-3.5 w-3.5" />
                 Go-Live Report
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {/* §8.2 Save as Template */}
               <DropdownMenuItem onClick={() => setSaveTemplateOpen(true)}>
                 <BookTemplate className="mr-2 h-3.5 w-3.5" />
                 Save as Template
