@@ -10,7 +10,7 @@ import { tenantScope } from "@/lib/tenant-scope";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BuddyAvatar } from "./BuddyAvatar";
-import { DailyBrief, ProjectSuggestions, ProposalsList } from "./BuddyBrief";
+import { DailyBrief, ProjectSuggestions } from "./BuddyBrief";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MessageView } from "./MessageView";
 import { ThreadList } from "./ThreadList";
@@ -80,31 +80,25 @@ const AgentStatus = () => {
     },
   });
 
-  if (agents.length === 0) return null;
+  const active = agents.filter((a) => a.enabled && (proposalCounts.get(a.slug) || 0) > 0);
+  if (active.length === 0) return null;
 
   return (
     <section className="space-y-2">
       <p className="eyebrow flex items-center gap-1.5">
-        <Bot className="h-3.5 w-3.5" /> Agents
+        <Bot className="h-3.5 w-3.5" /> Active Agents
       </p>
       <div className="space-y-1.5">
-        {agents.map((a) => {
+        {active.map((a) => {
           const count = proposalCounts.get(a.slug) || 0;
           const colorClass = AGENT_COLORS[a.color || "blue"] || "bg-blue-500";
           return (
             <div key={a.id} className="flex items-center gap-2 rounded-md px-2 py-1 text-xs">
-              <span className={cn("h-2 w-2 rounded-full", a.enabled ? colorClass : "bg-muted-foreground/30")} />
-              <span className={cn("flex-1 truncate", a.enabled ? "text-foreground" : "text-muted-foreground line-through")}>
-                {a.name}
+              <span className={cn("h-2 w-2 rounded-full animate-pulse", colorClass)} />
+              <span className="flex-1 truncate text-foreground">{a.name}</span>
+              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
+                {count}
               </span>
-              {a.enabled && count > 0 && (
-                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
-                  {count}
-                </span>
-              )}
-              {a.enabled && count === 0 && (
-                <span className="text-2xs text-muted-foreground">idle</span>
-              )}
             </div>
           );
         })}
@@ -435,12 +429,6 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
         </div>
       </div>
 
-      {!empty && !drawer && (
-        <div className="mx-auto w-full max-w-3xl px-5 xl:hidden">
-          <ProposalsList />
-        </div>
-      )}
-
       <Composer
         ref={composerRef}
         compact={drawer}
@@ -517,7 +505,6 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
           )}
         </section>
         <AgentStatus />
-        <ProposalsList />
       </aside>
     </div>
   );
