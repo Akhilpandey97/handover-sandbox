@@ -2359,16 +2359,6 @@ function IntegrationPage({
         </table>
       </Card>
 
-      <Card
-        className="px-5 py-3 flex items-center gap-3"
-        style={{ borderLeft: `3px solid ${BRAND.accent}` }}
-      >
-        <Zap className="w-4 h-4 flex-shrink-0" style={{ color: BRAND.accent }} />
-        <p className="text-sm text-muted-foreground">
-          Your {orgName} SE will advance your stage once milestones are complete. Use{" "}
-          <span className="font-bold text-foreground">Handover Assist</span> for help.
-        </p>
-      </Card>
     </div>
   );
 }
