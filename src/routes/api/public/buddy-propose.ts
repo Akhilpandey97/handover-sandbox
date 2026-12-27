@@ -6,6 +6,8 @@ import {
   todayIso,
   type BuddyCaller,
 } from "@/lib/buddy/scope.server";
+import { adminClient } from "@/lib/tenant-integrations.server";
+import { authenticateApiKey } from "@/lib/api-keys.server";
 import { loadBuddySettings } from "@/lib/buddy/settings.server";
 import {
   RISK_SETTINGS_KEY,
@@ -126,13 +128,37 @@ async function loadLastActivity(caller: BuddyCaller): Promise<Map<string, string
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
-  const caller = await buddyCaller(req);
-  if (!caller) return json({ error: "Unauthorized" }, 401, corsHeaders(req));
+  let caller = await buddyCaller(req);
+  if (!caller) {
+    // Fall back to API-key auth so the engine can be triggered externally
+    const apiAuth = await authenticateApiKey(req);
+    if (!apiAuth) return json({ error: "Unauthorized" }, 401, corsHeaders(req));
+    caller = {
+      client: adminClient(),
+      userId: "system",
+      name: "System",
+      email: "",
+      tenantId: apiAuth.tenantId,
+      roles: ["admin"],
+      canAct: true,
+      portfolio: true,
+      ownScopeOnly: false,
+    };
+  }
   if (!caller.canAct) return json({ error: "Not authorized to manage agents" }, 403, corsHeaders(req));
 
   const c = caller.client;
   const today = todayIso();
   const now = Date.now();
+
+  // ?refresh=true clears existing open proposals before creating new ones
+  const url = new URL(req.url);
+  if (url.searchParams.get("refresh") === "true") {
+    await c.from("buddy_proposals" as any)
+      .delete()
+      .eq("tenant_id", caller.tenantId)
+      .eq("status", "open");
+  }
 
   const agentsRaw = await loadSetting(caller, AGENTS_KEY);
   let agents: AgentConfig[] = [];
