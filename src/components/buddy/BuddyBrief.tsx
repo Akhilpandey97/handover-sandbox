@@ -340,7 +340,36 @@ export const DailyBrief = ({ onPick }: { onPick: (prompt: string, draft?: boolea
           </button>
         )}
       </section>
-      <ProposalsList />
+      <ProposalsSummary />
+    </div>
+  );
+};
+
+const ProposalsSummary = () => {
+  const { currentUser } = useAuth();
+  const { data: count = 0 } = useQuery({
+    queryKey: ["buddy-proposals-count", currentUser?.tenantId],
+    enabled: !!currentUser,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("buddy_proposals" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("tenant_id", currentUser!.tenantId)
+        .eq("status", "open");
+      return count || 0;
+    },
+  });
+
+  if (count === 0) return null;
+
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm">
+      <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+      <span className="text-foreground">
+        <strong>{count}</strong> agent proposal{count === 1 ? "" : "s"} waiting for your review.
+        {" "}Ask Buddy to show them, or click one from the list above.
+      </span>
     </div>
   );
 };
