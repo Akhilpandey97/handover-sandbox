@@ -770,6 +770,29 @@ export default function MerchantPortal() {
     }
   };
 
+  const setTaskStatus = async (taskId: string, newStatus: string) => {
+    if (!token) return;
+    const current = taskStatuses[taskId] ?? "todo";
+    setTaskStatuses((prev) => ({ ...prev, [taskId]: newStatus }));
+    const customerName =
+      (typeof window !== "undefined" && localStorage.getItem(`portal_email_${token}`)) ||
+      "Customer";
+    try {
+      const res = await fetch(API_URL, {
+        method: "PATCH",
+        headers: { apikey: API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ token, task_id: taskId, action: "set_status", status: newStatus, customer_name: customerName }),
+      });
+      const json = await res.json();
+      if (json.error) {
+        setTaskStatuses((prev) => ({ ...prev, [taskId]: current }));
+        toast.error(json.error);
+      }
+    } catch {
+      setTaskStatuses((prev) => ({ ...prev, [taskId]: current }));
+    }
+  };
+
   const submitTaskComment = async (taskId: string, comment: string) => {
     if (!token || !comment.trim()) return;
     const customerName =
@@ -1422,6 +1445,7 @@ export default function MerchantPortal() {
               taskStatuses={taskStatuses}
               taskComments={taskComments}
               onToggleTask={toggleTask}
+              onSetTaskStatus={setTaskStatus}
               onSubmitTaskComment={submitTaskComment}
               focusedTaskId={focusedTaskId}
               onFocusCleared={() => setFocusedTaskId(null)}
@@ -1844,17 +1868,85 @@ function BrdPage({ token, onProgress }: { token: string; onProgress?: () => void
   );
 }
 
+const PORTAL_STATUS_LABEL: Record<string, string> = {
+  open: "Open",
+  todo: "Open",
+  in_progress: "In Progress",
+  done: "Done",
+  blocked: "Blocked",
+  on_hold: "On Hold",
+  phase_2: "Phase 2",
+};
+
+const PORTAL_STATUS_TONE: Record<string, string> = {
+  open: "bg-gray-100 text-gray-600",
+  todo: "bg-gray-100 text-gray-600",
+  in_progress: "bg-blue-50 text-blue-700",
+  done: "bg-green-50 text-green-700",
+  blocked: "bg-red-50 text-red-700",
+  on_hold: "bg-amber-50 text-amber-700",
+  phase_2: "bg-purple-50 text-purple-700",
+};
+
+const PORTAL_STATUS_OPTIONS = ["open", "in_progress", "done", "blocked", "on_hold", "phase_2"] as const;
+
+function PortalStatusDropdown({ status, onChangeStatus }: { status: string; onChangeStatus: (s: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  const displayStatus = status === "todo" ? "open" : status;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+        className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium cursor-pointer hover:opacity-80 transition-all", PORTAL_STATUS_TONE[displayStatus] || PORTAL_STATUS_TONE.open)}
+      >
+        {PORTAL_STATUS_LABEL[displayStatus] || displayStatus}
+        <ChevronDown className="h-3 w-3 opacity-60" />
+      </button>
+      {open && (
+        <div className="absolute z-50 mt-1 left-0 min-w-[130px] rounded-lg border border-border bg-white dark:bg-popover shadow-lg py-1">
+          {PORTAL_STATUS_OPTIONS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onChangeStatus(s === "open" ? "todo" : s); setOpen(false); }}
+              className={cn("w-full flex items-center gap-2 px-3 py-1.5 text-xs hover:bg-gray-50 dark:hover:bg-muted transition-colors text-left", (s === displayStatus || (s === "open" && status === "todo")) && "font-semibold")}
+            >
+              <span className={cn("inline-block w-2 h-2 rounded-full", PORTAL_STATUS_TONE[s])} />
+              {PORTAL_STATUS_LABEL[s]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TaskActionItem({
   task,
   status,
   comments,
   onToggle,
+  onStatusChange,
   onComment,
 }: {
   task: PortalData["tasks"][0];
   status: string;
   comments: PortalData["task_comments"];
   onToggle: () => void;
+  onStatusChange?: (status: string) => void;
   onComment: (text: string) => Promise<any>;
 }) {
   const [commentText, setCommentText] = useState("");
@@ -1920,6 +2012,16 @@ function TaskActionItem({
         <td className="py-2.5 pl-4 pr-4 align-top text-xs text-foreground font-medium whitespace-nowrap">
           {task.assigned_to_ext || <span className="text-muted-foreground">—</span>}
         </td>
+        {/* Status */}
+        <td className="py-2.5 pl-4 pr-4 align-top">
+          {onStatusChange ? (
+            <PortalStatusDropdown status={status} onChangeStatus={onStatusChange} />
+          ) : (
+            <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", PORTAL_STATUS_TONE[status] || PORTAL_STATUS_TONE.open)}>
+              {PORTAL_STATUS_LABEL[status] || status}
+            </span>
+          )}
+        </td>
         {/* Due date */}
         <td className="py-2.5 align-top text-right text-xs whitespace-nowrap font-semibold">
           {task.due_date ? (
@@ -1936,7 +2038,7 @@ function TaskActionItem({
       {/* Comments + input — full-width row, collapsible */}
       {hasActivity && expanded && (
         <tr>
-          <td colSpan={4} className="pb-3 pt-2 pl-7">
+          <td colSpan={5} className="pb-3 pt-2 pl-7">
             <div className="space-y-1.5">
               {visibleComments.map((c) => {
                 const isCustomer = !c.user_id;
@@ -2515,6 +2617,7 @@ function MyActionsPage({
   taskStatuses,
   taskComments,
   onToggleTask,
+  onSetTaskStatus,
   onSubmitTaskComment,
   focusedTaskId,
   onFocusCleared,
@@ -2531,6 +2634,7 @@ function MyActionsPage({
   taskStatuses: Record<string, string>;
   taskComments: PortalData["task_comments"];
   onToggleTask: (taskId: string) => void;
+  onSetTaskStatus: (taskId: string, status: string) => void;
   onSubmitTaskComment: (taskId: string, comment: string) => Promise<any>;
   focusedTaskId?: string | null;
   onFocusCleared?: () => void;
@@ -2621,9 +2725,10 @@ function MyActionsPage({
               <div className="max-h-[400px] overflow-y-auto">
                 <table className="w-full text-sm table-fixed">
                   <colgroup>
-                    <col style={{ width: "30%" }} />
+                    <col style={{ width: "28%" }} />
                     <col className="w-auto" />
                     <col style={{ width: "8rem" }} />
+                    <col style={{ width: "7rem" }} />
                     <col style={{ width: "7.5rem" }} />
                   </colgroup>
                   <thead>
@@ -2631,6 +2736,7 @@ function MyActionsPage({
                       <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5">Task</th>
                       <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Description</th>
                       <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Owner</th>
+                      <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Status</th>
                       <th className="text-right text-xs font-semibold text-muted-foreground pb-2.5 whitespace-nowrap">Due Date</th>
                     </tr>
                   </thead>
@@ -2647,6 +2753,7 @@ function MyActionsPage({
                         status={taskStatuses[task.id] ?? task.status}
                         comments={taskComments.filter((c) => c.checklist_task_id === task.id)}
                         onToggle={() => onToggleTask(task.id)}
+                        onStatusChange={(s) => onSetTaskStatus(task.id, s)}
                         onComment={(text) => onSubmitTaskComment(task.id, text)}
                       />
                     </tbody>
@@ -2796,6 +2903,7 @@ function TasksPage({
   taskStatuses,
   taskComments,
   onToggleTask,
+  onSetTaskStatus,
   onSubmitTaskComment,
   focusedTaskId,
   onFocusCleared,
@@ -2807,6 +2915,7 @@ function TasksPage({
   taskStatuses: Record<string, string>;
   taskComments: PortalData["task_comments"];
   onToggleTask: (taskId: string) => void;
+  onSetTaskStatus: (taskId: string, status: string) => void;
   onSubmitTaskComment: (taskId: string, comment: string) => Promise<any>;
   focusedTaskId?: string | null;
   onFocusCleared?: () => void;
@@ -2920,9 +3029,10 @@ function TasksPage({
           <div className="max-h-[600px] overflow-y-auto">
             <table className="w-full text-sm table-fixed">
               <colgroup>
-                <col style={{ width: "30%" }} />
+                <col style={{ width: "28%" }} />
                 <col className="w-auto" />
                 <col style={{ width: "8rem" }} />
+                <col style={{ width: "7rem" }} />
                 <col style={{ width: "7.5rem" }} />
               </colgroup>
               <thead>
@@ -2930,6 +3040,7 @@ function TasksPage({
                   <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5">Task</th>
                   <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Description</th>
                   <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Owner</th>
+                  <th className="text-left text-xs font-semibold text-muted-foreground pb-2.5 pl-4">Status</th>
                   <th className="text-right text-xs font-semibold text-muted-foreground pb-2.5 whitespace-nowrap">Due Date</th>
                 </tr>
               </thead>
@@ -2946,6 +3057,7 @@ function TasksPage({
                     status={taskStatuses[task.id] ?? task.status}
                     comments={taskComments.filter((c) => c.checklist_task_id === task.id)}
                     onToggle={() => onToggleTask(task.id)}
+                    onStatusChange={(s) => onSetTaskStatus(task.id, s)}
                     onComment={(text) => onSubmitTaskComment(task.id, text)}
                   />
                 </tbody>

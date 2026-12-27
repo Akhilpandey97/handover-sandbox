@@ -11,7 +11,7 @@ export interface ChecklistTask {
   project_id: string;
   title: string;
   description: string | null;
-  status: "open" | "in_progress" | "done";
+  status: "open" | "in_progress" | "done" | "blocked" | "on_hold" | "phase_2";
   assigned_to: string | null;
   assigned_to_ext: string | null;
   due_date: string | null;

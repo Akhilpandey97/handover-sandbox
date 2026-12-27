@@ -320,6 +320,9 @@ const TASK_STATUS_LABEL: Record<string, string> = {
   open: "Open",
   in_progress: "In Progress",
   done: "Done",
+  blocked: "Blocked",
+  on_hold: "On Hold",
+  phase_2: "Phase 2",
 };
 
 const PROVIDER_ICONS: Record<string, string> = {

@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Project } from "@/data/projectsData";
 import { useChecklistTasks, useUpdateChecklistTask, useDeleteChecklistTask, ChecklistTask } from "@/hooks/useChecklistTasks";
 import { useAddChecklistComment } from "@/hooks/useChecklistComments";
@@ -18,15 +18,65 @@ const shortDate = (value: string | Date) =>
 
 const STATUS_LABEL: Record<string, string> = {
   open: "Open",
-  in_progress: "In progress",
+  in_progress: "In Progress",
   done: "Done",
+  blocked: "Blocked",
+  on_hold: "On Hold",
+  phase_2: "Phase 2",
 };
 
 const STATUS_TONE: Record<string, string> = {
   open: "bg-muted text-muted-foreground",
   in_progress: "bg-info/10 text-info-strong",
   done: "bg-success/15 text-success-strong",
+  blocked: "bg-destructive/10 text-destructive",
+  on_hold: "bg-warning/15 text-warning-strong",
+  phase_2: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400",
 };
+
+const STATUS_OPTIONS = ["open", "in_progress", "done", "blocked", "on_hold", "phase_2"] as const;
+
+function TaskStatusDropdown({ status, onChangeStatus }: { status: string; onChangeStatus: (s: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+        className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium cursor-pointer hover:ring-1 hover:ring-border transition-all", STATUS_TONE[status] || STATUS_TONE.open)}
+      >
+        {STATUS_LABEL[status] || status}
+        <ChevronDown className="h-3 w-3 opacity-60" />
+      </button>
+      {open && (
+        <div className="absolute z-50 mt-1 left-0 min-w-[130px] rounded-lg border border-border bg-popover shadow-lg py-1">
+          {STATUS_OPTIONS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onChangeStatus(s); setOpen(false); }}
+              className={cn("w-full flex items-center gap-2 px-3 py-1.5 text-xs hover:bg-muted transition-colors text-left", s === status && "font-semibold")}
+            >
+              <span className={cn("inline-block w-2 h-2 rounded-full", STATUS_TONE[s]?.replace(/text-\S+/g, ""))} />
+              {STATUS_LABEL[s]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export const WorkspaceTasksPanel = ({ project }: { project: Project }) => {
   const { data: tasks = [], isLoading } = useChecklistTasks(project.id);
@@ -260,9 +310,10 @@ export const WorkspaceTasksPanel = ({ project }: { project: Project }) => {
                             </td>
                             {/* Status */}
                             <td className="px-3 py-2.5 align-middle">
-                              <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", STATUS_TONE[task.status] || STATUS_TONE.open)}>
-                                {STATUS_LABEL[task.status] || task.status}
-                              </span>
+                              <TaskStatusDropdown
+                                status={task.status}
+                                onChangeStatus={(s) => updateTask.mutate({ id: task.id, status: s as any })}
+                              />
                             </td>
                             {/* Customer visible */}
                             <td className="px-3 py-2.5 align-middle text-center">

@@ -918,6 +918,39 @@ async function handler(req: Request): Promise<Response> {
         return json({ success: true, status: newStatus });
       }
 
+      if (action === "set_status") {
+        const validStatuses = ["open", "in_progress", "done", "blocked", "on_hold", "phase_2"];
+        const newStatus = body.status;
+        if (!newStatus || !validStatuses.includes(newStatus)) return json({ error: `Invalid status. Must be one of: ${validStatuses.join(", ")}` }, 400);
+
+        await supabase.from("checklist_tasks").update({ status: newStatus }).eq("id", task_id);
+
+        if (newStatus === "done") {
+          await supabase.from("checklist_items")
+            .update({ completed: true, completed_at: new Date().toISOString() })
+            .eq("id", task!.checklist_item_id);
+        } else if (task!.status === "done") {
+          await supabase.from("checklist_items")
+            .update({ completed: false, completed_at: null })
+            .eq("id", task!.checklist_item_id);
+        }
+
+        const statusLabels: Record<string, string> = { open: "Open", in_progress: "In Progress", done: "Done", blocked: "Blocked", on_hold: "On Hold", phase_2: "Phase 2" };
+        await supabase.from("activity_logs").insert({
+          tenant_id: tenantId,
+          user_name: actorName,
+          action_type: "task_status_changed",
+          category: "portal",
+          description: `${actorName} set task "${(task as any).title}" to ${statusLabels[newStatus] || newStatus}`,
+          entity_type: "project",
+          entity_id: projectId,
+          metadata: { task_id, title: (task as any).title, old_status: task!.status, new_status: newStatus },
+          status: "success",
+        });
+
+        return json({ success: true, status: newStatus });
+      }
+
       if (action === "comment") {
         if (!comment?.trim()) return json({ error: "comment required" }, 400);
         const { data: inserted, error: insertErr } = await supabase
