@@ -211,14 +211,16 @@ const SubTabCardGrid = ({
       key={key}
       type="button"
       onClick={() => onSelect(key)}
-      className="group flex h-full flex-col rounded-lg border border-border bg-card p-3 text-left shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex h-full flex-col rounded-lg border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-background text-primary">
-          <Icon className="h-4 w-4" />
-        </span>
-        <span className="portal-heading truncate text-sm">{label}</span>
-        <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span className="portal-heading text-sm font-semibold text-foreground">{label}</span>
+          {description && (
+            <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{description}</p>
+          )}
+        </div>
+        <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
       </div>
     </button>
   );
@@ -326,6 +328,7 @@ export const ManagerDashboard = () => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [archivedSearch, setArchivedSearch] = useState("");
+  const [settingsSearch, setSettingsSearch] = useState("");
   // Search is an icon in the sidebar that reveals its input, rather than a
   // permanent field in a global bar.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -1043,6 +1046,18 @@ export const ManagerDashboard = () => {
     setFunnelStageFilter([]);
   };
 
+  const navigateToProjectsList = (opts?: { states?: string[]; needsAttention?: boolean; noGoLive?: boolean; upcomingGoLive?: boolean }) => {
+    clearFilters();
+    if (opts?.states) setStateFilter(opts.states);
+    if (opts?.needsAttention) setLvNeedsAttentionOnly(true);
+    if (opts?.noGoLive) { setExpectedGoLiveNone(true); }
+    if (opts?.upcomingGoLive) {
+      const today = new Date();
+      setExpectedGoLiveFrom(today.toISOString().slice(0, 10));
+    }
+    openProjectView("list");
+  };
+
   const activeCustomFieldCountTop = Object.values(customFieldFilters).filter(
     (v) => v && v.length > 0,
   ).length;
@@ -1191,7 +1206,7 @@ export const ManagerDashboard = () => {
     kanban: { icon: <FolderKanban className="h-4 w-4" />, label: "Kanban" },
     tenants: { icon: <Building2 className="h-4 w-4" />, label: "Tenants" },
     archived: { icon: <Archive className="h-4 w-4" />, label: "Archived" },
-    golive: { icon: <CalendarDays className="h-4 w-4" />, label: "Go-Live Tracker" },
+    golive: { icon: <CalendarDays className="h-4 w-4" />, label: "Go-Live" },
     "hi-there": { icon: <BuddyAvatar size={16} />, label: "Buddy" },
   };
 
@@ -1202,92 +1217,92 @@ export const ManagerDashboard = () => {
     general: {
       label: "General",
       icon: Settings,
-      description: "Workspace name, logo and the basics everything else inherits.",
-    },
-    fields: {
-      label: "System Fields",
-      icon: Tag,
-      description: "Rename the fields so the app speaks your team's words.",
-    },
-    "custom-fields": {
-      label: "Custom Fields",
-      icon: ListPlus,
-      description: "Fields of your own, on every project.",
-    },
-    "checklist-forms": {
-      label: "Checklist Forms",
-      icon: ClipboardList,
-      description: "Forms a checklist step can ask people to fill in.",
-    },
-    "checklist-sets": {
-      label: "Checklist Sets",
-      icon: ListChecks,
-      description: "Define checklist templates for each project type. The Default set is the global checklist applied to every new project.",
-    },
-    teams: {
-      label: "Teams",
-      icon: Users,
-      description: "Manage team categories used to assign checklist ownership.",
-    },
-    users: {
-      label: "Users",
-      icon: Users,
-      description: "Who gets in, and what they are allowed to do.",
-    },
-    email: {
-      label: "Add New Projects",
-      icon: Mail,
-      description: "Create projects from an inbox or an upload.",
-    },
-    workflows: {
-      label: "AI Workflows",
-      icon: Sparkles,
-      description: "What the AI drafts, summarises and watches for.",
-    },
-    "pivot-table": {
-      label: "Pivot Table",
-      icon: Table2,
-      description: "The dimensions and measures the pivot offers.",
-    },
-    funnel: {
-      label: "Project Stages",
-      icon: Filter,
-      description: "The stages a project moves through on its way live.",
-    },
-    "risk-rules": {
-      label: "Risk Rules",
-      icon: ShieldAlert,
-      description: "What counts as a project needing attention.",
-    },
-    "activity-log": {
-      label: "Activity Log",
-      icon: History,
-      description: "Everything that happened, and who did it.",
-    },
-    buddy: {
-      label: "Buddy",
-      icon: Bot,
-      description: "How the assistant behaves and what it may change.",
-    },
-    "slack-alerts": {
-      label: "Slack Alerts",
-      icon: Bell,
-      description: "Which events reach Slack, and in which channel.",
-    },
-    integrations: {
-      label: "Integrations",
-      icon: Plug,
-      description: "Jira, meetings, email and the keys that connect them.",
+      description: "Name, time zone and currency",
     },
     navigation: {
       label: "Navigation",
       icon: LayoutDashboard,
-      description: "Which items the sidebar shows.",
+      description: "Reorder or hide menu items",
     },
     "customer-portal": {
-      label: "Customer Portal",
+      label: "Client portal",
       icon: Globe,
-      description: "Which tabs are visible in the merchant-facing portal.",
+      description: "What clients can see",
+    },
+    users: {
+      label: "Users",
+      icon: Users,
+      description: "Invite people and set roles",
+    },
+    fields: {
+      label: "Standard fields",
+      icon: Tag,
+      description: "Rename or hide built-in fields",
+    },
+    "custom-fields": {
+      label: "Custom fields",
+      icon: ListPlus,
+      description: "Add your own fields",
+    },
+    funnel: {
+      label: "Project stages",
+      icon: Filter,
+      description: "The steps a project moves through",
+    },
+    "checklist-forms": {
+      label: "Checklist forms",
+      icon: ClipboardList,
+      description: "Questions to answer at each step",
+    },
+    "checklist-sets": {
+      label: "Checklist sets",
+      icon: ListChecks,
+      description: "Reusable checklists by project type",
+    },
+    teams: {
+      label: "Teams",
+      icon: Users,
+      description: "Who works on each stage",
+    },
+    workflows: {
+      label: "AI workflows",
+      icon: Sparkles,
+      description: "Let Buddy handle repeat work",
+    },
+    "risk-rules": {
+      label: "Risk rules",
+      icon: ShieldAlert,
+      description: "When a project is flagged",
+    },
+    buddy: {
+      label: "Buddy",
+      icon: Bot,
+      description: "What Buddy can read and change",
+    },
+    "slack-alerts": {
+      label: "Slack alerts",
+      icon: Bell,
+      description: "Which updates go to Slack",
+    },
+    email: {
+      label: "Add new projects",
+      icon: Mail,
+      description: "Create projects from email or files",
+    },
+    integrations: {
+      label: "Integrations",
+      icon: Plug,
+      description: "CRM, Jira, calendar and more",
+    },
+    "pivot-table": {
+      label: "Pivot table",
+      icon: Table2,
+      description: "Explore your data",
+    },
+    "activity-log": {
+      label: "Activity log",
+      icon: History,
+      description: "Who changed what, and when",
     },
   };
 
@@ -1296,19 +1311,19 @@ export const ManagerDashboard = () => {
     { label: string; icon: LucideIcon; description: string }
   > = {
     predefined: {
-      label: "Pre Defined",
+      label: "Ready-made reports",
       icon: FileStack,
-      description: "The standing reports: executive, operational, merchant and more.",
+      description: "Revenue, delivery time and team load",
     },
     builder: {
-      label: "Report Builder",
+      label: "Report builder",
       icon: Wrench,
-      description: "Build a report from the fields you care about.",
+      description: "Choose fields, filters and grouping",
     },
     scheduler: {
-      label: "Scheduler",
+      label: "Scheduled reports",
       icon: Clock,
-      description: "Send a report on a schedule, to whoever needs it.",
+      description: "Email a report daily or weekly",
     },
     "pivot-table": {
       label: "Pivot Table",
@@ -1316,19 +1331,19 @@ export const ManagerDashboard = () => {
       description: "Slice projects by any two dimensions.",
     },
     "portal-visits": {
-      label: "Portal Visits",
+      label: "Portal visits",
       icon: Eye,
-      description: "Who opened the merchant portal, and what they looked at.",
+      description: "Which clients opened their portal",
     },
     "daily-report": {
-      label: "Daily Report",
+      label: "Daily report",
       icon: CalendarDays,
-      description: "What moved yesterday, in one page.",
+      description: "What changed since yesterday",
     },
     "weekly-report": {
-      label: "Weekly Report",
+      label: "Weekly report",
       icon: CalendarRange,
-      description: "The week's movement, wins and slippage.",
+      description: "Progress, slippage and go-lives",
     },
   };
 
@@ -1797,11 +1812,8 @@ export const ManagerDashboard = () => {
             )}
           >
             {activeTab === "projects" && (
-              // One centred row: the view tabs and that view's own controls sit
-              // together on a single centre line, with no divider under them. The
-              // active tab is a filled pill rather than an underline, which needs
-              // a baseline to read against.
-              <div className="mb-3 flex shrink-0 flex-wrap items-center justify-center gap-2">
+              <>
+              <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1" role="tablist" aria-label="Project views">
                   {[
                     {
@@ -1812,7 +1824,7 @@ export const ManagerDashboard = () => {
                     { value: "list", label: "List", icon: <List className="h-3.5 w-3.5" /> },
                     {
                       value: "golive",
-                      label: "Go-Live Tracker",
+                      label: "Go-Live",
                       icon: <CalendarDays className="h-3.5 w-3.5" />,
                     },
                   ].map(({ value, label, icon }) => (
@@ -1834,12 +1846,10 @@ export const ManagerDashboard = () => {
                     </button>
                   ))}
                 </div>
-                <div ref={setProjectToolbarHost} className="flex flex-wrap items-center gap-2" />
-                {/* Project-wide actions, icon-only to keep the row on one line.
-                  They used to sit in the global bar and so were reachable from
-                  every tab; they belong with the projects they act on. */}
-                {!isGokwikGeneral && (
-                  <div className="flex items-center gap-1 border-l border-border/60 pl-2">
+                <div className="flex items-center gap-2">
+                  <div ref={setProjectToolbarHost} className="flex flex-wrap items-center gap-2" />
+                  {!isGokwikGeneral && (
+                    <div className="flex items-center gap-1 border-l border-border/60 pl-2">
                     <Button
                       onClick={() =>
                         exportProjectsToCSV(
@@ -1881,9 +1891,208 @@ export const ManagerDashboard = () => {
                     >
                       <Plus className="h-4 w-4" />
                     </Button>
-                  </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Shared filter bar across all project views */}
+              <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b bg-muted/30 rounded-md mb-2">
+                {/* Needs Attention toggle */}
+                <button
+                  type="button"
+                  onClick={() => setLvNeedsAttentionOnly((v) => !v)}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
+                    lvNeedsAttentionOnly
+                      ? "bg-destructive/10 text-destructive border-destructive/30"
+                      : "bg-background text-muted-foreground border-border hover:bg-muted",
+                  )}
+                >
+                  <Eye className="h-3 w-3" />
+                  At Risk
+                  {lvNeedsAttentionOnly && (
+                    <X
+                      className="h-2.5 w-2.5 ml-0.5 opacity-70"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLvNeedsAttentionOnly(false);
+                      }}
+                    />
+                  )}
+                </button>
+
+                {/* Multi-value filter pills */}
+                {[
+                  {
+                    label: "Team",
+                    values: lvTeamFilter,
+                    setter: setLvTeamFilter,
+                    options: checklistTeamSlugs.map((slug) => ({
+                      value: slug,
+                      label: teamLabels[slug] || slug,
+                    })),
+                  },
+                  {
+                    label: "State",
+                    values: lvStateFilter,
+                    setter: setLvStateFilter,
+                    options: (Object.keys(projectStateLabels) as ProjectState[]).map((s) => ({
+                      value: s,
+                      label: stateLabelsFromCtx[s] || projectStateLabels[s],
+                    })),
+                  },
+                  {
+                    label: "Owner",
+                    values: lvOwnerFilter,
+                    setter: setLvOwnerFilter,
+                    options: [
+                      { value: "unassigned", label: "Unassigned" },
+                      ...lvFilteredOwners.map((o) => ({ value: o.id, label: o.name })),
+                    ],
+                  },
+                  {
+                    label: "Platform",
+                    values: lvPlatformFilter,
+                    setter: setLvPlatformFilter,
+                    options: uniquePlatforms.map((p) => ({ value: p, label: p })),
+                  },
+                  {
+                    label: "Category",
+                    values: lvCategoryFilter,
+                    setter: setLvCategoryFilter,
+                    options: uniqueCategories.map((c) => ({ value: c, label: c })),
+                  },
+                  {
+                    label: "Responsibility",
+                    values: lvResponsibilityFilter,
+                    setter: setLvResponsibilityFilter,
+                    options: [
+                      { value: "gokwik", label: responsibilityLabels.gokwik },
+                      { value: "merchant", label: responsibilityLabels.merchant },
+                      { value: "neutral", label: "Neutral" },
+                    ],
+                  },
+                  {
+                    label: "Stage",
+                    values: lvFunnelStageFilter,
+                    setter: setLvFunnelStageFilter,
+                    options: (
+                      [
+                        "sales",
+                        "pre_integration",
+                        "under_integration",
+                        "live",
+                        "none",
+                      ] as FunnelStage[]
+                    ).map((s) => ({ value: s, label: funnelStageLabels[s] })),
+                  },
+                ].map(({ label, values, setter, options }) => (
+                  <Popover key={label}>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
+                          values.length > 0
+                            ? "bg-primary/10 text-primary border-primary/30"
+                            : "bg-background text-muted-foreground border-border hover:bg-muted",
+                        )}
+                      >
+                        {values.length > 0 ? `${label}: ${values.length}` : label}
+                        <ChevronDown className="h-2.5 w-2.5 opacity-50" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-52 p-2">
+                      <div className="max-h-48 overflow-y-auto space-y-0.5">
+                        {options.map((opt) => (
+                          <label
+                            key={opt.value}
+                            className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-xs"
+                          >
+                            <Checkbox
+                              checked={values.includes(opt.value)}
+                              onCheckedChange={() => toggleFilterValue(setter, opt.value)}
+                            />
+                            <span className="truncate">{opt.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                      {values.length > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="w-full mt-1 h-7 text-xs"
+                          onClick={() => setter([])}
+                        >
+                          Clear
+                        </Button>
+                      )}
+                    </PopoverContent>
+                  </Popover>
+                ))}
+
+                {/* Active filter pills */}
+                {[
+                  ...lvTeamFilter.map((v) => ({
+                    label: teamLabels[v as keyof typeof teamLabels] || v,
+                    clear: () => setLvTeamFilter((p) => p.filter((x) => x !== v)),
+                  })),
+                  ...lvStateFilter.map((v) => ({
+                    label:
+                      stateLabelsFromCtx[v as ProjectState] ||
+                      projectStateLabels[v as ProjectState] ||
+                      v,
+                    clear: () => setLvStateFilter((p) => p.filter((x) => x !== v)),
+                  })),
+                  ...lvOwnerFilter.map((v) => ({
+                    label: allProfiles.find((o) => o.id === v)?.name || v,
+                    clear: () => setLvOwnerFilter((p) => p.filter((x) => x !== v)),
+                  })),
+                  ...lvPlatformFilter.map((v) => ({
+                    label: v,
+                    clear: () => setLvPlatformFilter((p) => p.filter((x) => x !== v)),
+                  })),
+                  ...lvCategoryFilter.map((v) => ({
+                    label: v,
+                    clear: () => setLvCategoryFilter((p) => p.filter((x) => x !== v)),
+                  })),
+                  ...lvResponsibilityFilter.map((v) => ({
+                    label: responsibilityLabels[v as keyof typeof responsibilityLabels] || v,
+                    clear: () => setLvResponsibilityFilter((p) => p.filter((x) => x !== v)),
+                  })),
+                  ...lvFunnelStageFilter.map((v) => ({
+                    label: funnelStageLabels[v as FunnelStage] || v,
+                    clear: () => setLvFunnelStageFilter((p) => p.filter((x) => x !== v)),
+                  })),
+                ].map(({ label, clear }) => (
+                  <span
+                    key={label}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium bg-primary/10 text-primary border border-primary/30"
+                  >
+                    {label}
+                    <button
+                      type="button"
+                      onClick={clear}
+                      className="opacity-60 hover:opacity-100"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </span>
+                ))}
+
+                {lvHasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearLvFilters}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <X className="h-2.5 w-2.5" />
+                    Clear all
+                  </button>
                 )}
               </div>
+              </>
             )}
 
             {/* ========= OVERVIEW TAB ========= */}
@@ -1940,8 +2149,7 @@ export const ManagerDashboard = () => {
                           sub: `Pipeline ${arrLabel}: ${formatCrRupee(totalArr)}`,
                           icon: FolderKanban,
                           tone: "bg-muted text-foreground/70",
-                          onClick: () =>
-                            setDrillDown({ title: "All projects", projects: displayProjects }),
+                          onClick: () => navigateToProjectsList(),
                         },
                         ...stateBoxes.map(({ key, state, icon, tone }) => {
                           const list = displayProjects.filter((p) => p.projectState === state);
@@ -1954,19 +2162,11 @@ export const ManagerDashboard = () => {
                             sub: `${arrLabel}: ${formatCrRupee(list.reduce((s, p) => s + arrToCrore(p.arr), 0))}`,
                             icon,
                             tone,
-                            onClick: () =>
-                              setDrillDown({
-                                title: label,
-                                description: "Project state",
-                                projects: list,
-                              }),
+                            onClick: () => navigateToProjectsList({ states: [state] }),
                             attentionCount: atRisk.length,
                             attentionArr: sumArrCrore(atRisk.map((p) => p.arr)),
                             onAttentionClick: () =>
-                              setDrillDown({
-                                title: `${label} — needs attention`,
-                                projects: atRisk,
-                              }),
+                              navigateToProjectsList({ states: [state], needsAttention: true }),
                           } satisfies KpiBoxItem;
                         }),
                       ];
@@ -2119,7 +2319,13 @@ export const ManagerDashboard = () => {
                       <RevenueArrDashlet
                         projects={displayProjects}
                         riskVerdicts={riskVerdicts}
-                        onDrillDown={(title, projects) => setDrillDown({ title, projects })}
+                        onDrillDown={(title) => {
+                          if (title === "Live ARR") navigateToProjectsList({ states: ["live"] });
+                          else if (title === "Pipeline ARR") navigateToProjectsList({ states: ["not_started", "in_progress", "on_hold"] });
+                          else if (title === "Blocked ARR") navigateToProjectsList({ states: ["blocked"] });
+                          else if (title === "At-Risk ARR") navigateToProjectsList({ needsAttention: true });
+                          else navigateToProjectsList();
+                        }}
                       />
                     ),
                     "revenue-slippage": <RevenueSlippageDashlet projects={displayProjects} onDrillDown={(title, projects) => setDrillDown({ title, projects })} />,
@@ -2253,6 +2459,100 @@ export const ManagerDashboard = () => {
                         </div>
                       </section>
                     ),
+                    "upcoming-golives": (() => {
+                      const today = new Date();
+                      const upcoming = displayProjects
+                        .filter((p) => {
+                          const d = p.dates.expectedGoLiveDate;
+                          return d && new Date(d) >= today;
+                        })
+                        .sort((a, b) => new Date(a.dates.expectedGoLiveDate!).getTime() - new Date(b.dates.expectedGoLiveDate!).getTime())
+                        .slice(0, 10);
+                      const friendlyDateShort = (v: string) =>
+                        new Date(v).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+                      const daysUntil = (v: string) => {
+                        const diff = Math.round(
+                          (Date.UTC(new Date(v).getUTCFullYear(), new Date(v).getUTCMonth(), new Date(v).getUTCDate()) -
+                            Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) / 86_400_000,
+                        );
+                        return diff === 0 ? "today" : diff === 1 ? "tomorrow" : `in ${diff}d`;
+                      };
+                      return (
+                        <section className="flex h-full max-h-[24rem] flex-col rounded-lg border border-border bg-card shadow-sm">
+                          <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">Upcoming go-lives</p>
+                              <p className="text-2xs text-muted-foreground">{upcoming.length} project{upcoming.length !== 1 ? "s" : ""} with upcoming go-live dates</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => navigateToProjectsList({ upcomingGoLive: true })}
+                              className="text-2xs text-primary hover:underline"
+                            >
+                              View all
+                            </button>
+                          </div>
+                          <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border">
+                            {upcoming.length === 0 ? (
+                              <p className="p-4 text-xs text-muted-foreground">No upcoming go-lives.</p>
+                            ) : (
+                              upcoming.map((p) => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => navigateToProjectsList({ states: [p.projectState] })}
+                                  className="flex w-full items-center justify-between px-4 py-2 text-left hover:bg-muted/40 transition-colors"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-medium text-foreground truncate">{p.merchantName}</p>
+                                    <p className="text-2xs text-muted-foreground">{p.assignedOwnerName || "Unassigned"}</p>
+                                  </div>
+                                  <div className="text-right shrink-0 ml-3">
+                                    <p className="text-xs font-medium text-foreground tabular-nums">{friendlyDateShort(p.dates.expectedGoLiveDate!)}</p>
+                                    <p className="text-2xs text-muted-foreground">{daysUntil(p.dates.expectedGoLiveDate!)}</p>
+                                  </div>
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        </section>
+                      );
+                    })(),
+                    "no-golive-dates": (() => {
+                      const noDate = displayProjects.filter((p) => !p.dates.expectedGoLiveDate && p.projectState !== "live");
+                      return (
+                        <section className="flex h-full max-h-[24rem] flex-col rounded-lg border border-border bg-card shadow-sm">
+                          <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">No go-live date</p>
+                              <p className="text-2xs text-muted-foreground">{noDate.length} project{noDate.length !== 1 ? "s" : ""} without expected go-live</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => navigateToProjectsList({ noGoLive: true })}
+                              className="text-2xs text-primary hover:underline"
+                            >
+                              View all
+                            </button>
+                          </div>
+                          <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border">
+                            {noDate.length === 0 ? (
+                              <p className="p-4 text-xs text-muted-foreground">All projects have go-live dates set.</p>
+                            ) : (
+                              noDate.slice(0, 10).map((p) => (
+                                <div key={p.id} className="flex items-center justify-between px-4 py-2">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-medium text-foreground truncate">{p.merchantName}</p>
+                                    <p className="text-2xs text-muted-foreground">{p.assignedOwnerName || "Unassigned"}</p>
+                                  </div>
+                                  <span className="text-2xs text-warning-strong font-medium shrink-0 ml-3">No date set</span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </section>
+                      );
+                    })(),
                   };
                   customDashlets.forEach((config) => {
                     dashlets[config.id] = (
@@ -2274,6 +2574,8 @@ export const ManagerDashboard = () => {
                     attention: "Attention required",
                     egl: "Projects at risk of missing Go-Live",
                     stages: "Delivery stages",
+                    "upcoming-golives": "Upcoming go-lives",
+                    "no-golive-dates": "No go-live date",
                     health: "Delivery health",
                     ...Object.fromEntries(customDashlets.map((c) => [c.id, c.title])),
                   };
@@ -2504,203 +2806,6 @@ export const ManagerDashboard = () => {
                       )
                     : null}
                   <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-                    {/* Inline filter command bar */}
-                    <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b bg-muted/30">
-                      {/* Needs Attention toggle */}
-                      <button
-                        type="button"
-                        onClick={() => setLvNeedsAttentionOnly((v) => !v)}
-                        className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
-                          lvNeedsAttentionOnly
-                            ? "bg-destructive/10 text-destructive border-destructive/30"
-                            : "bg-background text-muted-foreground border-border hover:bg-muted",
-                        )}
-                      >
-                        <Eye className="h-3 w-3" />
-                        At Risk
-                        {lvNeedsAttentionOnly && (
-                          <X
-                            className="h-2.5 w-2.5 ml-0.5 opacity-70"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setLvNeedsAttentionOnly(false);
-                            }}
-                          />
-                        )}
-                      </button>
-
-                      {/* Multi-value filter pills */}
-                      {[
-                        {
-                          label: "Team",
-                          values: lvTeamFilter,
-                          setter: setLvTeamFilter,
-                          options: checklistTeamSlugs.map((slug) => ({
-                            value: slug,
-                            label: teamLabels[slug] || slug,
-                          })),
-                        },
-                        {
-                          label: "State",
-                          values: lvStateFilter,
-                          setter: setLvStateFilter,
-                          options: (Object.keys(projectStateLabels) as ProjectState[]).map((s) => ({
-                            value: s,
-                            label: stateLabelsFromCtx[s] || projectStateLabels[s],
-                          })),
-                        },
-                        {
-                          label: "Owner",
-                          values: lvOwnerFilter,
-                          setter: setLvOwnerFilter,
-                          options: [
-                            { value: "unassigned", label: "Unassigned" },
-                            ...lvFilteredOwners.map((o) => ({ value: o.id, label: o.name })),
-                          ],
-                        },
-                        {
-                          label: "Platform",
-                          values: lvPlatformFilter,
-                          setter: setLvPlatformFilter,
-                          options: uniquePlatforms.map((p) => ({ value: p, label: p })),
-                        },
-                        {
-                          label: "Category",
-                          values: lvCategoryFilter,
-                          setter: setLvCategoryFilter,
-                          options: uniqueCategories.map((c) => ({ value: c, label: c })),
-                        },
-                        {
-                          label: "Responsibility",
-                          values: lvResponsibilityFilter,
-                          setter: setLvResponsibilityFilter,
-                          options: [
-                            { value: "gokwik", label: responsibilityLabels.gokwik },
-                            { value: "merchant", label: responsibilityLabels.merchant },
-                            { value: "neutral", label: "Neutral" },
-                          ],
-                        },
-                        {
-                          label: "Stage",
-                          values: lvFunnelStageFilter,
-                          setter: setLvFunnelStageFilter,
-                          options: (
-                            [
-                              "sales",
-                              "pre_integration",
-                              "under_integration",
-                              "live",
-                              "none",
-                            ] as FunnelStage[]
-                          ).map((s) => ({ value: s, label: funnelStageLabels[s] })),
-                        },
-                      ].map(({ label, values, setter, options }) => (
-                        <Popover key={label}>
-                          <PopoverTrigger asChild>
-                            <button
-                              type="button"
-                              className={cn(
-                                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
-                                values.length > 0
-                                  ? "bg-primary/10 text-primary border-primary/30"
-                                  : "bg-background text-muted-foreground border-border hover:bg-muted",
-                              )}
-                            >
-                              {values.length > 0 ? `${label}: ${values.length}` : label}
-                              <ChevronDown className="h-2.5 w-2.5 opacity-50" />
-                            </button>
-                          </PopoverTrigger>
-                          <PopoverContent align="start" className="w-52 p-2">
-                            <div className="max-h-48 overflow-y-auto space-y-0.5">
-                              {options.map((opt) => (
-                                <label
-                                  key={opt.value}
-                                  className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-xs"
-                                >
-                                  <Checkbox
-                                    checked={values.includes(opt.value)}
-                                    onCheckedChange={() => toggleFilterValue(setter, opt.value)}
-                                  />
-                                  <span className="truncate">{opt.label}</span>
-                                </label>
-                              ))}
-                            </div>
-                            {values.length > 0 && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="w-full mt-1 h-7 text-xs"
-                                onClick={() => setter([])}
-                              >
-                                Clear
-                              </Button>
-                            )}
-                          </PopoverContent>
-                        </Popover>
-                      ))}
-
-                      {/* Active filter pills for currently-set values */}
-                      {lvNeedsAttentionOnly && null /* handled above */}
-                      {[
-                        ...lvTeamFilter.map((v) => ({
-                          label: teamLabels[v as keyof typeof teamLabels] || v,
-                          clear: () => setLvTeamFilter((p) => p.filter((x) => x !== v)),
-                        })),
-                        ...lvStateFilter.map((v) => ({
-                          label:
-                            stateLabelsFromCtx[v as ProjectState] ||
-                            projectStateLabels[v as ProjectState] ||
-                            v,
-                          clear: () => setLvStateFilter((p) => p.filter((x) => x !== v)),
-                        })),
-                        ...lvOwnerFilter.map((v) => ({
-                          label: allProfiles.find((o) => o.id === v)?.name || v,
-                          clear: () => setLvOwnerFilter((p) => p.filter((x) => x !== v)),
-                        })),
-                        ...lvPlatformFilter.map((v) => ({
-                          label: v,
-                          clear: () => setLvPlatformFilter((p) => p.filter((x) => x !== v)),
-                        })),
-                        ...lvCategoryFilter.map((v) => ({
-                          label: v,
-                          clear: () => setLvCategoryFilter((p) => p.filter((x) => x !== v)),
-                        })),
-                        ...lvResponsibilityFilter.map((v) => ({
-                          label: responsibilityLabels[v as keyof typeof responsibilityLabels] || v,
-                          clear: () => setLvResponsibilityFilter((p) => p.filter((x) => x !== v)),
-                        })),
-                        ...lvFunnelStageFilter.map((v) => ({
-                          label: funnelStageLabels[v as FunnelStage] || v,
-                          clear: () => setLvFunnelStageFilter((p) => p.filter((x) => x !== v)),
-                        })),
-                      ].map(({ label, clear }) => (
-                        <span
-                          key={label}
-                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium bg-primary/10 text-primary border border-primary/30"
-                        >
-                          {label}
-                          <button
-                            type="button"
-                            onClick={clear}
-                            className="opacity-60 hover:opacity-100"
-                          >
-                            <X className="h-2.5 w-2.5" />
-                          </button>
-                        </span>
-                      ))}
-
-                      {lvHasActiveFilters && (
-                        <button
-                          type="button"
-                          onClick={clearLvFilters}
-                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <X className="h-2.5 w-2.5" />
-                          Clear all
-                        </button>
-                      )}
-                    </div>
                     {/* rounded + clipping so the accent bar and header follow the card's corners */}
                     <div className="h-px w-full shrink-0 bg-border" />
                     <div className="min-h-0 flex-1 overflow-auto">
@@ -3159,20 +3264,35 @@ export const ManagerDashboard = () => {
                 <MonthlyGoLiveTracker
                   toolbarContainer={projectToolbarHost}
                   searchQuery={searchQuery}
+                  projectsOverride={lvFilteredProjects}
                 />
               </div>
             )}
 
             {activeTab === "projects" && projectView === "kanban" && (
               <div className="flex min-h-0 flex-1 flex-col">
-                <KanbanBoard toolbarContainer={projectToolbarHost} searchQuery={searchQuery} />
+                <KanbanBoard toolbarContainer={projectToolbarHost} searchQuery={searchQuery} projectsOverride={lvFilteredProjects} />
               </div>
             )}
 
             {/* ========= REPORTS TAB ========= */}
             {activeTab === "reports" && (
               <div className="space-y-6">
-                {/* No sub-tab chosen: the reports themselves, as cards. */}
+                {!reportSubTab && (
+                  <div className="flex items-start justify-between gap-4 mb-2">
+                    <div>
+                      <h2 className="text-2xl font-bold text-foreground">Reports</h2>
+                      <p className="text-sm text-muted-foreground mt-0.5">Start from a ready-made report or build your own.</p>
+                    </div>
+                    <Button
+                      onClick={() => navigate({ to: pathForTab("reports", { reportSubTab: "builder", reportType }) })}
+                      className="gap-1.5 bg-navy text-primary-foreground hover:bg-navy/90"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Build a report
+                    </Button>
+                  </div>
+                )}
                 {!reportSubTab && (
                   <SubTabCardGrid
                     items={Object.entries(REPORTS_SUB_CONFIG)
@@ -3181,6 +3301,10 @@ export const ManagerDashboard = () => {
                     onSelect={(key) =>
                       navigate({ to: pathForTab("reports", { reportSubTab: key, reportType }) })
                     }
+                    groups={[
+                      { label: "Ready to read", keys: ["daily-report", "weekly-report", "predefined", "portal-visits"] },
+                      { label: "Automate", keys: ["builder", "scheduler"] },
+                    ]}
                   />
                 )}
 
@@ -3620,13 +3744,29 @@ export const ManagerDashboard = () => {
                 {!perms.canManageSettings ? (
                   <NoAccessCard />
                 ) : !settingsSubTab ? (
-                  <SubTabCardGrid
-                    items={Object.entries(SETTINGS_SUB_CONFIG)
-                      .filter(
-                        ([key]) =>
-                          (key === "navigation" || navVisibility[`settings:${key}`] !== false) &&
-                          (!ADMIN_ONLY_SETTINGS.includes(key) || perms.canManageUsers),
-                      )
+                  <>
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <div>
+                        <h2 className="text-2xl font-bold text-foreground">Settings</h2>
+                      </div>
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Input
+                          value={settingsSearch}
+                          onChange={(e) => setSettingsSearch(e.target.value)}
+                          placeholder="Find a setting"
+                          className="h-8 w-52 pl-8 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <SubTabCardGrid
+                      items={Object.entries(SETTINGS_SUB_CONFIG)
+                        .filter(
+                          ([key, cfg]) =>
+                            ((key === "navigation" || navVisibility[`settings:${key}`] !== false) &&
+                            (!ADMIN_ONLY_SETTINGS.includes(key) || perms.canManageUsers)) &&
+                            (!settingsSearch || cfg.label.toLowerCase().includes(settingsSearch.toLowerCase()) || cfg.description.toLowerCase().includes(settingsSearch.toLowerCase())),
+                        )
                       .map(([key, cfg]) => ({ key, ...cfg }))}
                     onSelect={(key) =>
                       navigate({ to: pathForTab("settings", { settingsSubTab: key }) })
@@ -3634,7 +3774,7 @@ export const ManagerDashboard = () => {
                     groups={[
                       { label: "Workspace", keys: ["general", "navigation", "customer-portal", "users"] },
                       {
-                        label: "Data model",
+                        label: "Projects",
                         keys: [
                           "fields",
                           "custom-fields",
@@ -3645,15 +3785,16 @@ export const ManagerDashboard = () => {
                         ],
                       },
                       {
-                        label: "Process & automation",
+                        label: "Automation",
                         keys: ["workflows", "risk-rules", "buddy", "slack-alerts"],
                       },
                       {
-                        label: "Integrations & data",
+                        label: "Data",
                         keys: ["email", "integrations", "pivot-table", "activity-log"],
                       },
                     ]}
-                  />
+                    />
+                  </>
                 ) : ADMIN_ONLY_SETTINGS.includes(settingsSubTab) && !perms.canManageUsers ? (
                   <NoAccessCard />
                 ) : settingsSubTab === "checklist-sets" ? (
