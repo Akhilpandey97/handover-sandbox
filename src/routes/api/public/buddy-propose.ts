@@ -142,12 +142,31 @@ async function handler(req: Request): Promise<Response> {
     // Fall back to API-key auth so the engine can be triggered externally
     const apiAuth = await authenticateApiKey(req);
     if (!apiAuth) return json({ error: "Unauthorized" }, 401, corsHeaders(req));
+    const admin = adminClient();
+    // Resolve the actual tenant that has agent configs — the API key's tenant_id
+    // may not match the tenant where agents were saved via the UI
+    let resolvedTenant = apiAuth.tenantId;
+    const { data: agentRow } = await admin
+      .from("app_settings")
+      .select("tenant_id")
+      .eq("key", AGENTS_KEY)
+      .eq("tenant_id", apiAuth.tenantId)
+      .maybeSingle();
+    if (!agentRow) {
+      const { data: fallbackRow } = await admin
+        .from("app_settings")
+        .select("tenant_id")
+        .eq("key", AGENTS_KEY)
+        .limit(1)
+        .maybeSingle();
+      if (fallbackRow) resolvedTenant = (fallbackRow as { tenant_id: string }).tenant_id;
+    }
     caller = {
-      client: adminClient(),
+      client: admin,
       userId: "system",
       name: "System",
       email: "",
-      tenantId: apiAuth.tenantId,
+      tenantId: resolvedTenant,
       roles: ["admin"],
       canAct: true,
       portfolio: true,
