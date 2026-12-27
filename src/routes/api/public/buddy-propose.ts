@@ -216,6 +216,22 @@ async function handler(req: Request): Promise<Response> {
   const ids = projects.map((p: any) => p.id);
   const riskRules = parseRiskRules(riskRaw);
 
+  if (url.searchParams.get("debug") === "true") {
+    const noOwner = projects.filter((p: any) => !p.assigned_owner);
+    return json({
+      tenant: caller.tenantId,
+      agents: enabledAgents.map((a) => a.slug),
+      projects: projects.length,
+      noOwner: noOwner.length,
+      teamMembers: (teamMembers || []).map((m: any) => ({ id: m.id, name: m.name, team: m.team })),
+      sampleProjects: noOwner.slice(0, 3).map((p: any) => ({
+        name: p.merchant_name,
+        team: p.current_owner_team,
+        owner: p.assigned_owner,
+      })),
+    }, 200, corsHeaders(req));
+  }
+
   // Count projects per owner to find least-loaded members
   const ownerProjectCounts = new Map<string, number>();
   for (const p of projects) {
