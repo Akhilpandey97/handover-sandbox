@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Download, Sparkles, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Download, MessageSquare, Sparkles, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabels } from "@/contexts/LabelsContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -323,6 +324,7 @@ export const DailyBrief = ({ onPick }: { onPick: (prompt: string, draft?: boolea
           </button>
         )}
       </section>
+      <ProposalsList />
     </div>
   );
 };
@@ -393,4 +395,194 @@ const greeting = () => {
     }),
   );
   return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
+};
+
+interface Proposal {
+  id: string;
+  project_id: string | null;
+  agent_name: string;
+  title: string;
+  detail: string | null;
+  action_name: string;
+  before_label: string | null;
+  after_label: string | null;
+  checks: { name: string; status: "pass" | "fail" | "pending"; detail?: string }[];
+  status: string;
+  created_at: string;
+}
+
+const AGENT_COLORS: Record<string, string> = {
+  buddy_delivery: "bg-blue-700",
+  buddy_intake: "bg-amber-700",
+  buddy_quality: "bg-purple-700",
+  buddy: "bg-primary",
+};
+
+const agentLabel = (name: string) => {
+  const map: Record<string, string> = {
+    buddy_delivery: "Buddy Delivery",
+    buddy_intake: "Buddy Intake",
+    buddy_quality: "Buddy Quality",
+    buddy: "Buddy",
+  };
+  return map[name] || name;
+};
+
+const relativeTime = (iso: string) => {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hrs / 24);
+  if (days === 1) return "yesterday";
+  return `${days}d ago`;
+};
+
+export const ProposalsList = () => {
+  const { currentUser } = useAuth();
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<"open" | "applied">("open");
+
+  const { data: proposals = [] } = useQuery({
+    queryKey: ["buddy-proposals", currentUser?.tenantId],
+    enabled: !!currentUser,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("buddy_proposals" as any)
+        .select("*")
+        .eq("tenant_id", currentUser!.tenantId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      return (data || []) as unknown as Proposal[];
+    },
+  });
+
+  const resolve = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: "approved" | "dismissed" }) => {
+      await supabase
+        .from("buddy_proposals" as any)
+        .update({
+          status,
+          resolved_by: currentUser!.id,
+          resolved_at: new Date().toISOString(),
+        } as any)
+        .eq("id", id);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["buddy-proposals"] }),
+  });
+
+  const openP = proposals.filter((p) => p.status === "open");
+  const appliedP = proposals.filter((p) => p.status === "approved" || p.status === "executed");
+  const display = tab === "open" ? openP : appliedP;
+
+  if (proposals.length === 0) return null;
+
+  return (
+    <section className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+      <div className="px-4 py-3 border-b border-border">
+        <p className="text-sm font-semibold text-foreground">Changes for your review</p>
+        <p className="text-2xs text-muted-foreground">
+          Buddy&apos;s agents propose. Nothing is applied until you approve it.
+        </p>
+      </div>
+      <div className="flex items-center gap-4 border-b border-border px-4 py-2">
+        <button
+          type="button"
+          onClick={() => setTab("open")}
+          className={cn(
+            "text-xs font-semibold transition-colors",
+            tab === "open" ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {openP.length} open
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("applied")}
+          className={cn(
+            "text-xs font-medium transition-colors",
+            tab === "applied" ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {appliedP.length} applied
+        </button>
+      </div>
+      {display.length === 0 ? (
+        <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+          {tab === "open" ? "No pending proposals." : "No applied proposals yet."}
+        </div>
+      ) : (
+        <ul className="divide-y divide-border">
+          {display.map((p) => {
+            const checksAll = p.checks.length > 0 && p.checks.every((c) => c.status === "pass");
+            const checksFailing = p.checks.some((c) => c.status === "fail");
+            return (
+              <li key={p.id} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/30 transition-colors">
+                <div
+                  className={cn(
+                    "h-8 w-8 shrink-0 rounded-lg flex items-center justify-center",
+                    AGENT_COLORS[p.agent_name] || "bg-muted",
+                  )}
+                >
+                  <MessageSquare className="h-3.5 w-3.5 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-foreground truncate">{p.title}</p>
+                  <p className="text-2xs text-muted-foreground truncate">
+                    #{p.id.slice(0, 4)} by {agentLabel(p.agent_name)}, {relativeTime(p.created_at)}
+                  </p>
+                </div>
+                {p.checks.length > 0 && (
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium border",
+                      checksAll
+                        ? "bg-success-soft text-success-strong border-success/30"
+                        : checksFailing
+                          ? "bg-warning-soft text-warning-strong border-warning/30"
+                          : "bg-muted text-muted-foreground border-border",
+                    )}
+                  >
+                    {checksAll
+                      ? "All checks passed"
+                      : `${p.checks.filter((c) => c.status === "fail").length} check needs you`}
+                  </span>
+                )}
+                {p.before_label && p.after_label && (
+                  <div className="shrink-0 hidden sm:flex items-center gap-1 text-2xs">
+                    <span className="text-muted-foreground line-through">{p.before_label}</span>
+                    <ArrowRight className="h-2.5 w-2.5 text-muted-foreground/60" />
+                    <span className="font-medium text-foreground">{p.after_label}</span>
+                  </div>
+                )}
+                {p.status === "open" && (
+                  <div className="shrink-0 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => resolve.mutate({ id: p.id, status: "approved" })}
+                      className="rounded-md bg-primary px-2 py-0.5 text-2xs font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resolve.mutate({ id: p.id, status: "dismissed" })}
+                      className="rounded-md border border-border px-2 py-0.5 text-2xs font-medium text-muted-foreground hover:bg-muted"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+                {(p.status === "approved" || p.status === "executed") && (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
 };

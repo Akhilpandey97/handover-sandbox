@@ -46,6 +46,7 @@ import { Route as ApiPublicAssignShopifySmeOwnerRouteImport } from './routes/api
 import { Route as ApiPublicBackfillShopifySmeAssignmentsRouteImport } from './routes/api/public/backfill-shopify-sme-assignments'
 import { Route as ApiPublicBrdFormApiRouteImport } from './routes/api/public/brd-form-api'
 import { Route as ApiPublicBuddyBriefRouteImport } from './routes/api/public/buddy-brief'
+import { Route as ApiPublicBuddyProposeRouteImport } from './routes/api/public/buddy-propose'
 import { Route as ApiPublicCheckOverdueTasksRouteImport } from './routes/api/public/check-overdue-tasks'
 import { Route as ApiPublicCreateJiraTicketRouteImport } from './routes/api/public/create-jira-ticket'
 import { Route as ApiPublicCreateMeetingLinkRouteImport } from './routes/api/public/create-meeting-link'
@@ -296,6 +297,11 @@ const ApiPublicBrdFormApiRoute = ApiPublicBrdFormApiRouteImport.update({
 const ApiPublicBuddyBriefRoute = ApiPublicBuddyBriefRouteImport.update({
   id: '/api/public/buddy-brief',
   path: '/api/public/buddy-brief',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicBuddyProposeRoute = ApiPublicBuddyProposeRouteImport.update({
+  id: '/api/public/buddy-propose',
+  path: '/api/public/buddy-propose',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicCheckOverdueTasksRoute =
@@ -681,6 +687,7 @@ export interface FileRoutesByFullPath {
   '/api/public/backfill-shopify-sme-assignments': typeof ApiPublicBackfillShopifySmeAssignmentsRoute
   '/api/public/brd-form-api': typeof ApiPublicBrdFormApiRoute
   '/api/public/buddy-brief': typeof ApiPublicBuddyBriefRoute
+  '/api/public/buddy-propose': typeof ApiPublicBuddyProposeRoute
   '/api/public/check-overdue-tasks': typeof ApiPublicCheckOverdueTasksRoute
   '/api/public/create-jira-ticket': typeof ApiPublicCreateJiraTicketRoute
   '/api/public/create-meeting-link': typeof ApiPublicCreateMeetingLinkRoute
@@ -781,6 +788,7 @@ export interface FileRoutesByTo {
   '/api/public/backfill-shopify-sme-assignments': typeof ApiPublicBackfillShopifySmeAssignmentsRoute
   '/api/public/brd-form-api': typeof ApiPublicBrdFormApiRoute
   '/api/public/buddy-brief': typeof ApiPublicBuddyBriefRoute
+  '/api/public/buddy-propose': typeof ApiPublicBuddyProposeRoute
   '/api/public/check-overdue-tasks': typeof ApiPublicCheckOverdueTasksRoute
   '/api/public/create-jira-ticket': typeof ApiPublicCreateJiraTicketRoute
   '/api/public/create-meeting-link': typeof ApiPublicCreateMeetingLinkRoute
@@ -883,6 +891,7 @@ export interface FileRoutesById {
   '/api/public/backfill-shopify-sme-assignments': typeof ApiPublicBackfillShopifySmeAssignmentsRoute
   '/api/public/brd-form-api': typeof ApiPublicBrdFormApiRoute
   '/api/public/buddy-brief': typeof ApiPublicBuddyBriefRoute
+  '/api/public/buddy-propose': typeof ApiPublicBuddyProposeRoute
   '/api/public/check-overdue-tasks': typeof ApiPublicCheckOverdueTasksRoute
   '/api/public/create-jira-ticket': typeof ApiPublicCreateJiraTicketRoute
   '/api/public/create-meeting-link': typeof ApiPublicCreateMeetingLinkRoute
@@ -985,6 +994,7 @@ export interface FileRouteTypes {
     | '/api/public/backfill-shopify-sme-assignments'
     | '/api/public/brd-form-api'
     | '/api/public/buddy-brief'
+    | '/api/public/buddy-propose'
     | '/api/public/check-overdue-tasks'
     | '/api/public/create-jira-ticket'
     | '/api/public/create-meeting-link'
@@ -1085,6 +1095,7 @@ export interface FileRouteTypes {
     | '/api/public/backfill-shopify-sme-assignments'
     | '/api/public/brd-form-api'
     | '/api/public/buddy-brief'
+    | '/api/public/buddy-propose'
     | '/api/public/check-overdue-tasks'
     | '/api/public/create-jira-ticket'
     | '/api/public/create-meeting-link'
@@ -1186,6 +1197,7 @@ export interface FileRouteTypes {
     | '/api/public/backfill-shopify-sme-assignments'
     | '/api/public/brd-form-api'
     | '/api/public/buddy-brief'
+    | '/api/public/buddy-propose'
     | '/api/public/check-overdue-tasks'
     | '/api/public/create-jira-ticket'
     | '/api/public/create-meeting-link'
@@ -1271,6 +1283,7 @@ export interface RootRouteChildren {
   ApiPublicBackfillShopifySmeAssignmentsRoute: typeof ApiPublicBackfillShopifySmeAssignmentsRoute
   ApiPublicBrdFormApiRoute: typeof ApiPublicBrdFormApiRoute
   ApiPublicBuddyBriefRoute: typeof ApiPublicBuddyBriefRoute
+  ApiPublicBuddyProposeRoute: typeof ApiPublicBuddyProposeRoute
   ApiPublicCheckOverdueTasksRoute: typeof ApiPublicCheckOverdueTasksRoute
   ApiPublicCreateJiraTicketRoute: typeof ApiPublicCreateJiraTicketRoute
   ApiPublicCreateMeetingLinkRoute: typeof ApiPublicCreateMeetingLinkRoute
@@ -1581,6 +1594,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/buddy-brief'
       fullPath: '/api/public/buddy-brief'
       preLoaderRoute: typeof ApiPublicBuddyBriefRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/buddy-propose': {
+      id: '/api/public/buddy-propose'
+      path: '/api/public/buddy-propose'
+      fullPath: '/api/public/buddy-propose'
+      preLoaderRoute: typeof ApiPublicBuddyProposeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/check-overdue-tasks': {
@@ -2188,6 +2208,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicBackfillShopifySmeAssignmentsRoute,
   ApiPublicBrdFormApiRoute: ApiPublicBrdFormApiRoute,
   ApiPublicBuddyBriefRoute: ApiPublicBuddyBriefRoute,
+  ApiPublicBuddyProposeRoute: ApiPublicBuddyProposeRoute,
   ApiPublicCheckOverdueTasksRoute: ApiPublicCheckOverdueTasksRoute,
   ApiPublicCreateJiraTicketRoute: ApiPublicCreateJiraTicketRoute,
   ApiPublicCreateMeetingLinkRoute: ApiPublicCreateMeetingLinkRoute,

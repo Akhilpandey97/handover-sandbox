@@ -38,6 +38,7 @@ import { IntegrationsSettings } from "./settings/IntegrationsSettings";
 import { usePermissions } from "@/hooks/usePermissions";
 import { NoAccessCard } from "@/components/NoAccessCard";
 import { BuddySettings } from "@/components/buddy/BuddySettings";
+import { BuddyAgents } from "@/components/buddy/BuddyAgents";
 import { BrandColorSettings } from "@/components/settings/BrandColorSettings";
 import { TeamManagementSettings } from "@/components/ChecklistManagement";
 
@@ -550,7 +551,10 @@ export const SettingsPanel = ({ activeSubTab }: SettingsPanelProps) => {
 
         {/* Buddy Tab */}
         <TabsContent value="buddy">
-          <BuddySettings />
+          <div className="space-y-8">
+            <BuddySettings />
+            <BuddyAgents />
+          </div>
         </TabsContent>
       </Tabs>
     </div>
