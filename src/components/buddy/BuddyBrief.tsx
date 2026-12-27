@@ -340,7 +340,6 @@ export const DailyBrief = ({ onPick }: { onPick: (prompt: string, draft?: boolea
           </button>
         )}
       </section>
-      <ProposalsList />
     </div>
   );
 };
