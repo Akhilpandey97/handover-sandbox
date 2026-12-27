@@ -64,7 +64,6 @@ import {
 } from "@/hooks/useChecklistTasks";
 import { useAddChecklistComment } from "@/hooks/useChecklistComments";
 import { useChecklistMeetings } from "@/hooks/useChecklistMeetings";
-import { useChecklistActivity } from "@/hooks/useChecklistActivity";
 import { formatArrCr } from "@/lib/arr";
 import { cn } from "@/lib/utils";
 import {
@@ -92,7 +91,6 @@ import {
   CheckSquare,
   Square,
   X,
-  Activity,
   GitBranch,
   CalendarPlus,
   Tag,
@@ -443,7 +441,6 @@ export const ChecklistDialog = ({
   const { allTeams, teamLabelMap, teamColorMap, checklistTeamSlugs, getNextTeam } = useTeams();
   const { data: allTasks = [] } = useChecklistTasks(project?.id);
   const { data: allMeetings = [] } = useChecklistMeetings(project?.id);
-  const { data: activityEvents = [] } = useChecklistActivity(project?.id);
   const addTaskMutation = useAddChecklistTask();
   const updateTaskMutation = useUpdateChecklistTask();
   const deleteTaskMutation = useDeleteChecklistTask();
@@ -509,7 +506,9 @@ export const ChecklistDialog = ({
   const [groupBy, setGroupBy] = useState<"teams" | "stages">("teams");
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [groupOrder, setGroupOrder] = useState<string[]>([]);
-  const [detailsTab, setDetailsTab] = useState<"details" | "people" | "activity">("details");
+  const [detailsTab, setDetailsTab] = useState<"details" | "people">("details");
+  const [editingField, setEditingField] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState("");
   const [expandedItemId, setExpandedItemId] = useState<string | null>(initialExpandedItemId ?? null);
 
   // Right-panel field visibility (persisted in localStorage)
@@ -833,6 +832,94 @@ export const ChecklistDialog = ({
       hint: overdue ? "Overdue" : pick.dueDate ? `due ${shortDate(pick.dueDate)}` : undefined,
     };
   }, [project]);
+
+  const startEdit = (field: string, currentValue: string) => {
+    setEditingField(field);
+    setEditValue(currentValue);
+  };
+
+  const saveEdit = (field: string, value: string) => {
+    if (!project) return;
+    setEditingField(null);
+    const v = value.trim();
+    const p: Project = structuredClone(project);
+    switch (field) {
+      case "expected_golive": p.dates.expectedGoLiveDate = v || undefined; break;
+      case "revenue": p.arr = Number(v) || 0; break;
+      case "client": p.merchantName = v; break;
+      case "description": p.notes.projectNotes = v; break;
+      case "mid": p.mid = v; break;
+      case "platform": p.platform = v; break;
+      case "integration_type": p.integrationType = v; break;
+      case "pg_onboarding": p.pgOnboarding = v; break;
+      case "txns_per_day": p.txnsPerDay = Number(v) || 0; break;
+      case "aov": p.aov = Number(v) || 0; break;
+      case "category": p.category = v; break;
+      case "sales_spoc": p.salesSpoc = v; break;
+      case "brand_url": p.links.brandUrl = v; break;
+      case "kick_off_date": p.dates.kickOffDate = v; break;
+      case "go_live_date": p.dates.goLiveDate = v || undefined; break;
+      case "contact_email": p.contactEmail = v; break;
+      default: return;
+    }
+    updateProject(p, { onSuccess: () => toast.success("Updated") });
+  };
+
+  const cancelEdit = () => setEditingField(null);
+
+  const renderEditable = (field: string, displayValue: string, opts?: { type?: string; placeholder?: string }) => {
+    if (editingField === field) {
+      return (
+        <Input
+          autoFocus
+          type={opts?.type || "text"}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={() => saveEdit(field, editValue)}
+          onKeyDown={(e) => { if (e.key === "Enter") saveEdit(field, editValue); if (e.key === "Escape") cancelEdit(); }}
+          className="h-6 text-xs px-1.5 py-0"
+          placeholder={opts?.placeholder}
+        />
+      );
+    }
+    return (
+      <button
+        className="text-xs font-semibold text-foreground text-left hover:bg-muted/60 rounded px-1 -mx-1 py-0.5 transition-colors cursor-pointer w-full truncate"
+        onClick={() => startEdit(field, displayValue === "—" ? "" : displayValue)}
+        title="Click to edit"
+      >
+        {displayValue || "—"}
+      </button>
+    );
+  };
+
+  const renderEditableDate = (field: string, currentValue?: string | null) => {
+    if (editingField === field) {
+      return (
+        <Input
+          autoFocus
+          type="date"
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={() => saveEdit(field, editValue)}
+          onKeyDown={(e) => { if (e.key === "Enter") saveEdit(field, editValue); if (e.key === "Escape") cancelEdit(); }}
+          className="h-6 text-xs px-1.5 py-0"
+        />
+      );
+    }
+    return (
+      <button
+        className="text-xs font-semibold text-foreground text-left hover:bg-muted/60 rounded px-1 -mx-1 py-0.5 transition-colors cursor-pointer"
+        onClick={() => startEdit(field, currentValue || "")}
+        title="Click to edit"
+      >
+        {currentValue ? friendlyDate(currentValue) : "—"}
+        {field === "expected_golive" && currentValue && (
+          <span className="text-muted-foreground font-normal ml-1">({daysRelative(currentValue)})</span>
+        )}
+      </button>
+    );
+  };
 
   if (!project || !currentUser) return null;
 
@@ -2264,13 +2351,6 @@ export const ChecklistDialog = ({
             >
               People
             </TabsTrigger>
-            <TabsTrigger
-              value="activity"
-              className="rounded-none border-b-2 border-transparent px-3 py-2 text-xs font-medium data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Activity className="h-3 w-3 mr-1" />
-              Activity
-            </TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 min-h-0">
@@ -2323,16 +2403,9 @@ export const ChecklistDialog = ({
                   </div>
                 )}
                 {visibleDetailsFields.includes("expected_golive") && (
-                  <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-start">
-                    <dt className="text-xs text-muted-foreground pt-0.5">Expected go-live</dt>
-                    <dd className="text-xs font-semibold text-foreground">
-                      {friendlyDate(project.dates.expectedGoLiveDate)}
-                      {project.dates.expectedGoLiveDate && (
-                        <span className="text-muted-foreground font-normal ml-1">
-                          ({daysRelative(project.dates.expectedGoLiveDate)})
-                        </span>
-                      )}
-                    </dd>
+                  <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
+                    <dt className="text-xs text-muted-foreground">Expected go-live</dt>
+                    <dd>{renderEditableDate("expected_golive", project.dates.expectedGoLiveDate)}</dd>
                   </div>
                 )}
                 {visibleDetailsFields.includes("next_action") && (
@@ -2351,100 +2424,122 @@ export const ChecklistDialog = ({
                 {visibleDetailsFields.includes("revenue") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Revenue</dt>
-                    <dd className="text-xs font-semibold text-foreground">₹{formatArrCr(project.arr)}</dd>
+                    <dd>{renderEditable("revenue", String(project.arr || 0), { type: "number", placeholder: "0" })}</dd>
                   </div>
                 )}
                 {visibleDetailsFields.includes("project_owner") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Project owner</dt>
-                    <dd className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground shrink-0">
-                        {(project.assignedOwnerName || "U").charAt(0).toUpperCase()}
-                      </span>
-                      {project.assignedOwnerName || "Unassigned"}
+                    <dd>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button className="flex items-center gap-1.5 text-xs font-semibold text-foreground hover:bg-muted/60 rounded px-1 -mx-1 py-0.5 transition-colors cursor-pointer">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground shrink-0">
+                              {(project.assignedOwnerName || "U").charAt(0).toUpperCase()}
+                            </span>
+                            {project.assignedOwnerName || "Unassigned"}
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-48 max-h-56 overflow-y-auto">
+                          <DropdownMenuItem
+                            onSelect={() => updateProject({ ...project, assignedOwner: undefined, assignedOwnerName: undefined }, { onSuccess: () => toast.success("Owner cleared") })}
+                            className="text-xs text-muted-foreground"
+                          >
+                            Unassigned
+                          </DropdownMenuItem>
+                          {profiles.map((p) => (
+                            <DropdownMenuItem
+                              key={p.id}
+                              onSelect={() => updateProject({ ...project, assignedOwner: p.id, assignedOwnerName: p.name }, { onSuccess: () => toast.success(`Owner set to ${p.name}`) })}
+                              className={cn("text-xs gap-2", project.assignedOwner === p.id && "font-semibold")}
+                            >
+                              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-2xs font-semibold shrink-0">
+                                {(p.name || "?").charAt(0).toUpperCase()}
+                              </span>
+                              {p.name}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </dd>
                   </div>
                 )}
                 {visibleDetailsFields.includes("client") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Client</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.merchantName}</dd>
+                    <dd>{renderEditable("client", project.merchantName)}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("description") && project.notes.projectNotes && (
+                {visibleDetailsFields.includes("description") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-start">
                     <dt className="text-xs text-muted-foreground pt-0.5">Description</dt>
-                    <dd className="text-xs text-foreground whitespace-pre-line">{project.notes.projectNotes}</dd>
+                    <dd>{renderEditable("description", project.notes.projectNotes || "", { placeholder: "Add description…" })}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("mid") && project.mid && (
+                {visibleDetailsFields.includes("mid") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">MID</dt>
-                    <dd className="text-xs font-semibold text-foreground font-mono">{project.mid}</dd>
+                    <dd>{renderEditable("mid", project.mid || "", { placeholder: "Add MID…" })}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("platform") && project.platform && (
+                {visibleDetailsFields.includes("platform") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Platform</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.platform}</dd>
+                    <dd>{renderEditable("platform", project.platform || "", { placeholder: "Add platform…" })}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("integration_type") && project.integrationType && (
+                {visibleDetailsFields.includes("integration_type") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Integration type</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.integrationType}</dd>
+                    <dd>{renderEditable("integration_type", project.integrationType || "", { placeholder: "Add type…" })}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("pg_onboarding") && project.pgOnboarding && (
+                {visibleDetailsFields.includes("pg_onboarding") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">PG Onboarding</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.pgOnboarding}</dd>
+                    <dd>{renderEditable("pg_onboarding", project.pgOnboarding || "", { placeholder: "Add PG…" })}</dd>
                   </div>
                 )}
                 {visibleDetailsFields.includes("txns_per_day") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Txns/Day</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.txnsPerDay ?? "—"}</dd>
+                    <dd>{renderEditable("txns_per_day", String(project.txnsPerDay ?? ""), { type: "number", placeholder: "0" })}</dd>
                   </div>
                 )}
                 {visibleDetailsFields.includes("aov") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">AOV</dt>
-                    <dd className="text-xs font-semibold text-foreground">₹{project.aov ?? "—"}</dd>
+                    <dd>{renderEditable("aov", String(project.aov ?? ""), { type: "number", placeholder: "0" })}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("category") && project.category && (
+                {visibleDetailsFields.includes("category") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Category</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.category}</dd>
+                    <dd>{renderEditable("category", project.category || "", { placeholder: "Add category…" })}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("sales_spoc") && project.salesSpoc && (
+                {visibleDetailsFields.includes("sales_spoc") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Sales SPOC</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.salesSpoc}</dd>
+                    <dd>{renderEditable("sales_spoc", project.salesSpoc || "", { placeholder: "Add SPOC…" })}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("brand_url") && project.links.brandUrl && (
+                {visibleDetailsFields.includes("brand_url") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Brand URL</dt>
-                    <dd className="text-xs font-semibold text-foreground truncate">
-                      <a href={project.links.brandUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline truncate block">
-                        {project.links.brandUrl}
-                      </a>
-                    </dd>
+                    <dd>{renderEditable("brand_url", project.links.brandUrl || "", { placeholder: "https://…" })}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("kick_off_date") && project.dates.kickOffDate && (
+                {visibleDetailsFields.includes("kick_off_date") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Kick-off date</dt>
-                    <dd className="text-xs font-semibold text-foreground">{friendlyDate(project.dates.kickOffDate)}</dd>
+                    <dd>{renderEditableDate("kick_off_date", project.dates.kickOffDate)}</dd>
                   </div>
                 )}
-                {visibleDetailsFields.includes("go_live_date") && project.dates.goLiveDate && (
+                {visibleDetailsFields.includes("go_live_date") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Go-live date</dt>
-                    <dd className="text-xs font-semibold text-foreground">{friendlyDate(project.dates.goLiveDate)}</dd>
+                    <dd>{renderEditableDate("go_live_date", project.dates.goLiveDate)}</dd>
                   </div>
                 )}
               </dl>
@@ -2517,24 +2612,50 @@ export const ChecklistDialog = ({
                 {visiblePeopleFields.includes("project_owner") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Project owner</dt>
-                    <dd className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground shrink-0">
-                        {(project.assignedOwnerName || "U").charAt(0).toUpperCase()}
-                      </span>
-                      {project.assignedOwnerName || "Unassigned"}
+                    <dd>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button className="flex items-center gap-1.5 text-xs font-semibold text-foreground hover:bg-muted/60 rounded px-1 -mx-1 py-0.5 transition-colors cursor-pointer">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground shrink-0">
+                              {(project.assignedOwnerName || "U").charAt(0).toUpperCase()}
+                            </span>
+                            {project.assignedOwnerName || "Unassigned"}
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-48 max-h-56 overflow-y-auto">
+                          <DropdownMenuItem
+                            onSelect={() => updateProject({ ...project, assignedOwner: undefined, assignedOwnerName: undefined }, { onSuccess: () => toast.success("Owner cleared") })}
+                            className="text-xs text-muted-foreground"
+                          >
+                            Unassigned
+                          </DropdownMenuItem>
+                          {profiles.map((p) => (
+                            <DropdownMenuItem
+                              key={p.id}
+                              onSelect={() => updateProject({ ...project, assignedOwner: p.id, assignedOwnerName: p.name }, { onSuccess: () => toast.success(`Owner set to ${p.name}`) })}
+                              className={cn("text-xs gap-2", project.assignedOwner === p.id && "font-semibold")}
+                            >
+                              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-2xs font-semibold shrink-0">
+                                {(p.name || "?").charAt(0).toUpperCase()}
+                              </span>
+                              {p.name}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </dd>
                   </div>
                 )}
                 {visiblePeopleFields.includes("sales_spoc") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Sales SPOC</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.salesSpoc || "—"}</dd>
+                    <dd>{renderEditable("sales_spoc", project.salesSpoc || "", { placeholder: "Add SPOC…" })}</dd>
                   </div>
                 )}
                 {visiblePeopleFields.includes("contact_email") && (
                   <div className="grid grid-cols-[7rem_1fr] gap-x-3 items-center">
                     <dt className="text-xs text-muted-foreground">Contact email</dt>
-                    <dd className="text-xs font-semibold text-foreground">{project.contactEmail || "—"}</dd>
+                    <dd>{renderEditable("contact_email", project.contactEmail || "", { placeholder: "Add email…" })}</dd>
                   </div>
                 )}
                 {visiblePeopleFields.includes("current_team") && (
@@ -2552,53 +2673,6 @@ export const ChecklistDialog = ({
               </dl>
             </TabsContent>
 
-            {/* §8.4 Activity tab */}
-            <TabsContent value="activity" className="m-0 p-3">
-              <div className="mb-3 flex items-center gap-2">
-                <Activity className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-semibold text-foreground">Activity</span>
-                <span className="text-xs text-muted-foreground">({activityEvents.length})</span>
-              </div>
-              {activityEvents.length === 0 ? (
-                <p className="text-xs text-muted-foreground italic">No activity yet.</p>
-              ) : (
-                <div className="space-y-3">
-                  {activityEvents.map((ev) => (
-                    <div key={ev.id} className="flex gap-2">
-                      <div
-                        className={cn(
-                          "mt-0.5 h-5 w-5 shrink-0 rounded-full flex items-center justify-center",
-                          ev.type === "completion"
-                            ? "bg-success/15 text-success-strong"
-                            : "bg-info/10 text-info-strong",
-                        )}
-                      >
-                        {ev.type === "completion" ? (
-                          <CheckCircle2 className="h-3 w-3" />
-                        ) : (
-                          <MessageSquare className="h-3 w-3" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-foreground truncate">
-                          {ev.type === "completion" ? "Completed" : "Comment"}{" "}
-                          <span className="text-muted-foreground font-normal">on</span>{" "}
-                          <span className="font-medium">{ev.itemTitle}</span>
-                        </p>
-                        {ev.text && (
-                          <p className="text-2xs text-muted-foreground mt-0.5 line-clamp-2">
-                            {ev.text}
-                          </p>
-                        )}
-                        <p className="text-2xs text-muted-foreground mt-0.5">
-                          {ev.who} · {shortDate(ev.when)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </TabsContent>
           </ScrollArea>
         </Tabs>
       </div>
