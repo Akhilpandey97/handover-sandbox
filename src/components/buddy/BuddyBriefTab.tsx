@@ -288,6 +288,17 @@ export const BuddyBriefTab = ({
 
 // ── Proposal card with inline approve/dismiss ────────────────────────────
 
+const ACTION_VERB: Record<string, string> = {
+  send_notification: "Send notification & email",
+  assign_owner: "Assign owner",
+  update_project_field: "Update project",
+  transfer_project: "Transfer to next team",
+  flag_risk: "Flag risk",
+  add_checklist_comment: "Add note",
+  complete_checklist_item: "Update checklist",
+  archive_project: "Archive project",
+};
+
 const ProposalCard = ({
   proposal,
   onApprove,
@@ -301,35 +312,49 @@ const ProposalCard = ({
   approving: boolean;
   navigate: ReturnType<typeof useNavigate>;
 }) => {
-  // Extract the merchant name from the title if present
-  const merchantMatch = proposal.title.match(/^(.+?)(?::|–|—|\s(?:is|has|still|needs))/);
-  const merchantName = merchantMatch?.[1]?.trim();
+  // Find merchant name: look for known patterns in the detail text
+  const params = proposal.action_params as Record<string, any> | null;
+  const projectName = params?.project_name || null;
+
+  // Strip "Agent guidance:" suffix from detail for display
+  const rawDetail = proposal.detail || "";
+  const cleanDetail = rawDetail.replace(/\n\nAgent guidance:.*$/s, "").trim();
+
+  // Extract merchant name from title for the highlighted badge
+  const titleParts = proposal.title.match(
+    /^(?:Notify|Escalate|Ask|Nudge|Give|Assign|Hand|Move|Resume|Flag|Log)\s+(.+?)(?:\s+(?:to|about|for|—|:))/i,
+  );
+  const merchantInTitle = proposal.title.match(
+    /(?:on|from)\s+(.+?)(?:\s*(?:—|:|\.|$))/i,
+  );
+  const merchantName = projectName || titleParts?.[1]?.trim() || merchantInTitle?.[1]?.trim();
+
+  const actionLabel = ACTION_VERB[proposal.action_name] || proposal.action_name.replace(/_/g, " ");
 
   return (
     <div className="space-y-3">
       <p className="text-base leading-relaxed text-foreground">
-        {merchantName && (
+        {merchantName && proposal.project_id && (
           <button
             type="button"
             onClick={() =>
-              proposal.project_id &&
-              navigate({ to: "/projects/$projectId", params: { projectId: proposal.project_id } })
+              navigate({ to: "/projects/$projectId", params: { projectId: proposal.project_id! } })
             }
-            className="mr-1 inline rounded bg-muted px-1.5 py-0.5 font-semibold text-foreground hover:bg-muted/80"
+            className="mr-1.5 inline rounded bg-muted px-1.5 py-0.5 font-semibold text-foreground hover:bg-muted/80"
           >
             {merchantName}
           </button>
         )}
-        {proposal.detail || proposal.title.replace(merchantName || "", "").replace(/^[:\s–—]+/, "")}
+        {cleanDetail || proposal.title}
       </p>
       <div className="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">{proposal.title}</p>
-          {proposal.before_label && proposal.after_label && (
-            <p className="text-xs text-muted-foreground">
-              {proposal.before_label} to {proposal.after_label}
-            </p>
-          )}
+          <p className="text-xs text-muted-foreground">
+            {proposal.before_label && proposal.after_label
+              ? `${proposal.before_label} → ${proposal.after_label}`
+              : actionLabel}
+          </p>
         </div>
         <button
           type="button"

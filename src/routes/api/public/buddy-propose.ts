@@ -358,38 +358,97 @@ async function handler(req: Request): Promise<Response> {
 
           case "risk_detected": {
             if (riskVerdict.level !== "high") break;
-            if (existingKeys.has(`${agent.slug}:${p.id}:flag_risk`)) break;
-            if (!agent.allowed_actions.includes("flag_risk")) break;
-            const detail = riskVerdict.findings[0]?.detail || "Risk detected";
-            candidates.push({
-              agent_name: agent.slug,
-              project_id: p.id,
-              title: `${p.merchant_name}: ${detail.toLowerCase()}`,
-              detail: `Risk level: ${riskVerdict.level}. ${riskVerdict.findings.length} issue${riskVerdict.findings.length === 1 ? "" : "s"} found.`,
-              action_name: "flag_risk",
-              action_params: {
+            const ownerProfile = teamMembers.find((m) => m.id === p.assigned_owner);
+            const ownerName = ownerProfile?.name || null;
+            const teamName = teamNames[p.current_owner_team] || p.current_owner_team || "Unknown";
+            const findings = riskVerdict.findings;
+            const findingNarrative = findings.map((f) => f.detail).join(". ");
+
+            // If owner exists → notify them. Otherwise → suggest assigning one.
+            if (ownerProfile && agent.allowed_actions.includes("send_notification")) {
+              if (existingKeys.has(`${agent.slug}:${p.id}:send_notification`)) break;
+              const goLiveNote = p.expected_go_live_date
+                ? ` Go-live is ${new Date(p.expected_go_live_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.`
+                : "";
+              const notifTitle = `${p.merchant_name} needs your attention — ${findings[0]?.label?.toLowerCase() || "risk detected"}`;
+              const notifBody = `${findingNarrative}.${goLiveNote} Please review and take action.`;
+              candidates.push({
+                agent_name: agent.slug,
                 project_id: p.id,
-                reason: detail,
-                changes: [
-                  { field: "Risk level", before: "None", after: `${riskVerdict.level} risk` },
+                title: `Notify ${ownerName} about ${p.merchant_name}`,
+                detail: `${p.merchant_name} has ${findings.length} issue${findings.length === 1 ? "" : "s"}: ${findingNarrative}.${goLiveNote} This will send ${ownerName} a notification${ownerProfile ? " and email" : ""} asking them to review.`,
+                action_name: "send_notification",
+                action_params: {
+                  project_id: p.id,
+                  user_ids: [ownerProfile.id],
+                  title: notifTitle,
+                  body: notifBody,
+                  also_email: true,
+                  changes: findings.map((f) => ({
+                    field: f.label,
+                    before: "Open",
+                    after: f.detail,
+                  })),
+                },
+                before_label: `${findings.length} open issue${findings.length === 1 ? "" : "s"}`,
+                after_label: `Notify ${ownerName}`,
+                checks: findings.map((f) => ({
+                  name: f.label,
+                  status: "fail" as const,
+                  detail: f.detail,
+                })),
+              });
+            } else if (!p.assigned_owner && agent.allowed_actions.includes("assign_owner")) {
+              if (existingKeys.has(`${agent.slug}:${p.id}:assign_owner`)) break;
+              const suggested = pickLeastLoadedMember(teamMembers, p.current_owner_team || "", ownerProjectCounts);
+              const suggestedName = suggested?.name || "a team member";
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Assign ${p.merchant_name} to ${suggestedName} — high risk, no owner`,
+                detail: `${p.merchant_name} has ${findings.length} issue${findings.length === 1 ? "" : "s"} (${findingNarrative}) but no owner to handle ${findings.length === 1 ? "it" : "them"}. Assigning to ${suggestedName} on the ${teamName} team.`,
+                action_name: "assign_owner",
+                action_params: {
+                  project_id: p.id,
+                  owner_id: suggested?.id || null,
+                  owner_name: suggestedName,
+                  changes: [
+                    { field: "Owner", before: "Unassigned", after: suggestedName },
+                    ...findings.map((f) => ({ field: f.label, before: "Open", after: f.detail })),
+                  ],
+                },
+                before_label: "Unassigned · high risk",
+                after_label: suggestedName,
+                checks: [
+                  { name: "Owner", status: "fail" as const, detail: "No owner assigned" },
+                  ...findings.map((f) => ({ name: f.label, status: "fail" as const, detail: f.detail })),
                 ],
-              },
-              before_label: "",
-              after_label: `${riskVerdict.level} risk`,
-              checks: riskVerdict.findings.map((f) => ({
-                name: f.label,
-                status: "fail" as const,
-                detail: f.detail,
-              })),
-            });
+              });
+            } else {
+              if (existingKeys.has(`${agent.slug}:${p.id}:flag_risk`)) break;
+              if (!agent.allowed_actions.includes("flag_risk")) break;
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Flag ${p.merchant_name} as high risk`,
+                detail: `${p.merchant_name} has ${findings.length} issue${findings.length === 1 ? "" : "s"}: ${findingNarrative}. This will flag the project so it appears in the risk dashboard.`,
+                action_name: "flag_risk",
+                action_params: {
+                  project_id: p.id,
+                  reason: findings[0]?.detail || "High risk detected",
+                  changes: findings.map((f) => ({ field: f.label, before: "Open", after: f.detail })),
+                },
+                before_label: "Not flagged",
+                after_label: "Flagged as high risk",
+                checks: findings.map((f) => ({ name: f.label, status: "fail" as const, detail: f.detail })),
+              });
+            }
             break;
           }
 
           case "go_live_approaching": {
             const withinDays = Number(trigger.config.days) || 7;
-            if (daysToGoLive === null || daysToGoLive > withinDays || daysToGoLive < 0) break;
-            if (existingKeys.has(`${agent.slug}:${p.id}:add_checklist_comment`)) break;
-            if (!agent.allowed_actions.includes("add_checklist_comment")) break;
+            if (daysToGoLive === null || daysToGoLive > withinDays) break;
             const incomplete = checklist.filter((i) => !i.completed && !i.isTask);
             const completed = checklist.filter((i) => i.completed);
             const ownerProfile = teamMembers.find((m) => m.id === p.assigned_owner);
@@ -397,52 +456,80 @@ async function handler(req: Request): Promise<Response> {
             const teamName = teamNames[p.current_owner_team] || p.current_owner_team || "Unknown";
             const goLiveDate = new Date(p.expected_go_live_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
             const readiness = checklist.length > 0 ? Math.round((completed.length / checklist.length) * 100) : 0;
-            const suggestion = incomplete.length > 0
-              ? `Go-live is ${goLiveDate} (${daysToGoLive}d away) but ${incomplete.length} checklist item${incomplete.length === 1 ? " is" : "s are"} still open. ${ownerName} on the ${teamName} team should prioritise closing them.`
-              : `Go-live is ${goLiveDate} (${daysToGoLive}d away) and the checklist is complete. Ready to go live.`;
-            candidates.push({
-              agent_name: agent.slug,
-              project_id: p.id,
-              title: `${p.merchant_name} goes live in ${daysToGoLive} day${daysToGoLive === 1 ? "" : "s"} — ${readiness}% ready`,
-              detail: suggestion,
-              action_name: "add_checklist_comment",
-              action_params: {
+            const isLate = daysToGoLive < 0;
+            const daysLabel = isLate ? `${Math.abs(daysToGoLive)} day${Math.abs(daysToGoLive) === 1 ? "" : "s"} late` : `${daysToGoLive} day${daysToGoLive === 1 ? "" : "s"} away`;
+
+            if (isLate && incomplete.length > 0) {
+              // Go-live is MISSED — propose rescheduling
+              if (existingKeys.has(`${agent.slug}:${p.id}:update_project_field`)) break;
+              if (!agent.allowed_actions.includes("update_project_field")) break;
+              const newDate = new Date(now + 14 * 86_400_000).toISOString().slice(0, 10);
+              const newDateLabel = new Date(newDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+              candidates.push({
+                agent_name: agent.slug,
                 project_id: p.id,
-                comment: `Go-live reminder: ${goLiveDate} is ${daysToGoLive} day${daysToGoLive === 1 ? "" : "s"} away. ${incomplete.length} item${incomplete.length === 1 ? "" : "s"} open.`,
-                changes: [
-                  { field: "Go-live", before: goLiveDate, after: `${daysToGoLive} day${daysToGoLive === 1 ? "" : "s"} away` },
-                  { field: "Readiness", before: `${readiness}%`, after: `${completed.length}/${checklist.length} items done` },
-                  { field: "Owner", before: ownerName, after: `${ownerName} (${teamName})` },
+                title: `Move ${p.merchant_name}'s go-live date`,
+                detail: `${p.merchant_name}'s go-live was ${goLiveDate} but it's ${Math.abs(daysToGoLive)} days overdue with ${incomplete.length} item${incomplete.length === 1 ? "" : "s"} still open (${readiness}% complete). ${ownerName !== "Unassigned" ? `${ownerName} owns this.` : "No owner assigned."} Suggesting ${newDateLabel} to give the team time to close the remaining items.`,
+                action_name: "update_project_field",
+                action_params: {
+                  project_id: p.id,
+                  field: "expected_go_live_date",
+                  value: newDate,
+                  changes: [
+                    { field: "Go-live date", before: `${goLiveDate} (${daysLabel})`, after: newDateLabel },
+                    { field: "Readiness", before: `${readiness}%`, after: `${incomplete.length} items remaining` },
+                  ],
+                },
+                before_label: `${goLiveDate} (${daysLabel})`,
+                after_label: newDateLabel,
+                checks: [
+                  { name: "Go-live date", status: "fail" as const, detail: `Expected ${goLiveDate}, now ${daysLabel}` },
+                  { name: "Readiness", status: readiness >= 70 ? "pending" as const : "fail" as const, detail: `${completed.length}/${checklist.length} items complete (${readiness}%)` },
+                  ...(overdue.length > 0 ? [{ name: "Overdue items", status: "fail" as "fail", detail: `${overdue.length} item${overdue.length === 1 ? "" : "s"} past due` }] : []),
                 ],
-              },
-              before_label: `${daysToGoLive}d to go-live`,
-              after_label: `${readiness}% ready · ${ownerName}`,
-              checks: [
-                {
-                  name: "Readiness",
-                  status: readiness === 100 ? "pass" as const : readiness >= 70 ? "pending" as const : "fail" as const,
-                  detail: `${completed.length}/${checklist.length} items complete (${readiness}%)`,
+              });
+            } else if (ownerProfile && agent.allowed_actions.includes("send_notification")) {
+              // Go-live is coming up — notify the owner with readiness status
+              if (existingKeys.has(`${agent.slug}:${p.id}:send_notification`)) break;
+              const urgency = isLate ? "overdue" : daysToGoLive <= 2 ? "urgent" : "approaching";
+              const notifTitle = isLate
+                ? `${p.merchant_name}: go-live was ${goLiveDate}, now ${Math.abs(daysToGoLive)} days overdue`
+                : `${p.merchant_name} goes live ${goLiveDate} — ${readiness}% ready`;
+              const notifBody = incomplete.length > 0
+                ? `${incomplete.length} checklist item${incomplete.length === 1 ? " is" : "s are"} still open. Please prioritise closing them before go-live.`
+                : `All checklist items are complete. Ready to go live.`;
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Notify ${ownerName}: ${p.merchant_name} go-live ${isLate ? "overdue" : `in ${daysToGoLive}d`}`,
+                detail: `${p.merchant_name}'s go-live is ${goLiveDate} (${daysLabel}). ${incomplete.length > 0 ? `${incomplete.length} checklist item${incomplete.length === 1 ? " is" : "s are"} still open and the project is ${readiness}% ready.` : `All items are done — ${readiness}% ready.`} This will notify ${ownerName} by notification and email to ${incomplete.length > 0 ? "close the remaining items" : "confirm go-live"}.`,
+                action_name: "send_notification",
+                action_params: {
+                  project_id: p.id,
+                  user_ids: [ownerProfile.id],
+                  title: notifTitle,
+                  body: notifBody,
+                  also_email: true,
+                  changes: [
+                    { field: "Go-live", before: goLiveDate, after: daysLabel },
+                    { field: "Readiness", before: `${readiness}%`, after: `${completed.length}/${checklist.length} done` },
+                  ],
                 },
-                {
-                  name: "Owner",
-                  status: p.assigned_owner ? "pass" as const : "fail" as const,
-                  detail: p.assigned_owner ? `${ownerName} (${teamName})` : "No owner assigned",
-                },
-                ...(overdue.length > 0 ? [{
-                  name: "Overdue items",
-                  status: "fail" as "fail",
-                  detail: `${overdue.length} item${overdue.length === 1 ? "" : "s"} past due`,
-                }] : []),
-              ],
-            });
+                before_label: `${daysLabel}`,
+                after_label: `Notify ${ownerName}`,
+                checks: [
+                  { name: "Readiness", status: readiness === 100 ? "pass" as const : readiness >= 70 ? "pending" as const : "fail" as const, detail: `${completed.length}/${checklist.length} items complete (${readiness}%)` },
+                  { name: "Owner", status: p.assigned_owner ? "pass" as const : "fail" as const, detail: p.assigned_owner ? `${ownerName} (${teamName})` : "No owner assigned" },
+                  ...(overdue.length > 0 ? [{ name: "Overdue items", status: "fail" as "fail", detail: `${overdue.length} item${overdue.length === 1 ? "" : "s"} past due` }] : []),
+                ],
+              });
+            }
             break;
           }
 
           case "no_activity": {
             const threshold = Number(trigger.config.days) || 3;
             if (daysSinceActivity < threshold) break;
-            if (existingKeys.has(`${agent.slug}:${p.id}:add_checklist_comment`)) break;
-            if (!agent.allowed_actions.includes("add_checklist_comment")) break;
             const ownerProfile = teamMembers.find((m) => m.id === p.assigned_owner);
             const ownerName = ownerProfile?.name || "Unassigned";
             const ownerTeamName = teamNames[p.current_owner_team] || p.current_owner_team || "Unknown";
@@ -451,44 +538,89 @@ async function handler(req: Request): Promise<Response> {
               ? new Date(p.expected_go_live_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
               : null;
             const isStale = daysSinceActivity > 30;
-            const suggestion = isStale
-              ? `Escalate to ${ownerName} — project has been silent for over a month.`
-              : `Follow up with ${ownerName} on the ${ownerTeamName} team for a status update.`;
-            candidates.push({
-              agent_name: agent.slug,
-              project_id: p.id,
-              title: `Follow up on ${p.merchant_name} — ${daysSinceActivity}d inactive`,
-              detail: suggestion,
-              action_name: "add_checklist_comment",
-              action_params: {
+
+            if (ownerProfile && agent.allowed_actions.includes("send_notification")) {
+              // Notify the owner to follow up or escalate
+              if (existingKeys.has(`${agent.slug}:${p.id}:send_notification`)) break;
+              const notifTitle = isStale
+                ? `${p.merchant_name} has had no activity for ${daysSinceActivity} days — please update or escalate`
+                : `${p.merchant_name} needs a status update — ${daysSinceActivity} days since last activity`;
+              const notifBody = `${lastDate ? `Last activity was ${lastDate}.` : "No recorded activity."} ${goLiveLabel ? `Go-live is ${goLiveLabel}.` : ""} Please check in and update the project status.`;
+              candidates.push({
+                agent_name: agent.slug,
                 project_id: p.id,
-                comment: `No activity for ${daysSinceActivity} days. ${suggestion}`,
-                changes: [
-                  { field: "Last activity", before: lastDate || "No recorded activity", after: `${daysSinceActivity} days ago` },
-                  { field: "Owner", before: ownerName, after: ownerName },
-                  { field: "Status", before: "Inactive", after: isStale ? "Needs escalation" : "Needs follow-up" },
+                title: isStale
+                  ? `Escalate ${p.merchant_name} to ${ownerName} — silent for ${daysSinceActivity} days`
+                  : `Ask ${ownerName} for a status update on ${p.merchant_name}`,
+                detail: `${p.merchant_name} hasn't had any activity for ${daysSinceActivity} days${lastDate ? ` (last update ${lastDate})` : ""}. ${ownerName} on the ${ownerTeamName} team owns this project.${goLiveLabel ? ` Go-live is ${goLiveLabel}${daysToGoLive !== null && daysToGoLive < 0 ? " (overdue)" : ""}.` : ""} This will send ${ownerName} a notification and email asking for a status update.`,
+                action_name: "send_notification",
+                action_params: {
+                  project_id: p.id,
+                  user_ids: [ownerProfile.id],
+                  title: notifTitle,
+                  body: notifBody,
+                  also_email: true,
+                  changes: [
+                    { field: "Last activity", before: lastDate || "None", after: `${daysSinceActivity} days ago` },
+                    { field: "Action", before: "No follow-up", after: `Notify ${ownerName}` },
+                  ],
+                },
+                before_label: `${daysSinceActivity}d inactive`,
+                after_label: `Notify ${ownerName}`,
+                checks: [
+                  { name: "Last activity", status: "fail" as const, detail: lastDate ? `${lastDate} (${daysSinceActivity}d ago)` : "No recorded activity" },
+                  { name: "Owner", status: "pass" as const, detail: `${ownerName} (${ownerTeamName})` },
+                  ...(goLiveLabel ? [{ name: "Go-live", status: (daysToGoLive !== null && daysToGoLive < 0 ? "fail" : "pending") as "fail" | "pending", detail: daysToGoLive !== null && daysToGoLive < 0 ? `${goLiveLabel} (overdue)` : goLiveLabel }] : []),
                 ],
-              },
-              before_label: `${daysSinceActivity}d inactive`,
-              after_label: isStale ? `Escalate · ${ownerName}` : `Follow up · ${ownerName}`,
-              checks: [
-                {
-                  name: "Activity check",
-                  status: "fail" as const,
-                  detail: lastDate ? `No updates since ${lastDate}` : "No recorded activity",
+              });
+            } else if (!p.assigned_owner && agent.allowed_actions.includes("assign_owner")) {
+              // No owner — assign one so someone can follow up
+              if (existingKeys.has(`${agent.slug}:${p.id}:assign_owner`)) break;
+              const suggested = pickLeastLoadedMember(teamMembers, p.current_owner_team || "", ownerProjectCounts);
+              const suggestedName = suggested?.name || "a team member";
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Give ${p.merchant_name} an owner — ${daysSinceActivity}d with no activity and no owner`,
+                detail: `${p.merchant_name} has had no activity for ${daysSinceActivity} days and has no owner assigned. Nobody is accountable for following up. Suggesting ${suggestedName} from the ${ownerTeamName} team.`,
+                action_name: "assign_owner",
+                action_params: {
+                  project_id: p.id,
+                  owner_id: suggested?.id || null,
+                  owner_name: suggestedName,
+                  changes: [
+                    { field: "Owner", before: "Unassigned", after: suggestedName },
+                    { field: "Last activity", before: lastDate || "None", after: `${daysSinceActivity}d ago` },
+                  ],
                 },
-                {
-                  name: "Owner",
-                  status: p.assigned_owner ? "pass" as const : "fail" as const,
-                  detail: p.assigned_owner ? `${ownerName} (${ownerTeamName})` : "No owner assigned",
+                before_label: `No owner · ${daysSinceActivity}d inactive`,
+                after_label: suggestedName,
+                checks: [
+                  { name: "Owner", status: "fail" as const, detail: "No owner — nobody is following up" },
+                  { name: "Last activity", status: "fail" as const, detail: lastDate ? `${lastDate} (${daysSinceActivity}d ago)` : "No recorded activity" },
+                ],
+              });
+            } else {
+              // Fallback: add a comment
+              if (existingKeys.has(`${agent.slug}:${p.id}:add_checklist_comment`)) break;
+              if (!agent.allowed_actions.includes("add_checklist_comment")) break;
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Log a follow-up note on ${p.merchant_name}`,
+                detail: `${p.merchant_name} has had no activity for ${daysSinceActivity} days. This will add a note to the project's checklist flagging that follow-up is needed.`,
+                action_name: "add_checklist_comment",
+                action_params: {
+                  project_id: p.id,
+                  comment: `No activity for ${daysSinceActivity} days. Follow-up needed.`,
                 },
-                ...(goLiveLabel ? [{
-                  name: "Go-live",
-                  status: (daysToGoLive !== null && daysToGoLive < 0 ? "fail" : "pending") as "fail" | "pending",
-                  detail: daysToGoLive !== null && daysToGoLive < 0 ? `Missed: ${goLiveLabel}` : goLiveLabel,
-                }] : []),
-              ],
-            });
+                before_label: `${daysSinceActivity}d inactive`,
+                after_label: "Follow-up logged",
+                checks: [
+                  { name: "Last activity", status: "fail" as const, detail: lastDate ? `${lastDate} (${daysSinceActivity}d ago)` : "No recorded activity" },
+                ],
+              });
+            }
             break;
           }
 
@@ -572,54 +704,119 @@ async function handler(req: Request): Promise<Response> {
           case "state_change": {
             const states = (trigger.config.states as string[]) || [];
             if (states.length > 0 && !states.includes(p.project_state)) break;
-            if (existingKeys.has(`${agent.slug}:${p.id}:update_project_field`)) break;
-            if (!agent.allowed_actions.includes("update_project_field")) break;
             const stateLabel = STATE_LABELS[p.project_state] || p.project_state;
             const ownerProfile = teamMembers.find((m) => m.id === p.assigned_owner);
             const ownerName = ownerProfile?.name || "Unassigned";
             const teamName = teamNames[p.current_owner_team] || p.current_owner_team || "Unknown";
             const incomplete = checklist.filter((i) => !i.completed && !i.isTask);
-            const suggestion = p.project_state === "not_started"
-              ? `Project is still in "${stateLabel}". ${p.assigned_owner ? `Assigned to ${ownerName} (${teamName}).` : "No owner assigned yet."} ${incomplete.length > 0 ? `${incomplete.length} checklist items pending.` : "Checklist is empty."}`
-              : p.project_state === "on_hold"
-                ? `Project has been on hold. ${ownerName !== "Unassigned" ? `${ownerName} should review whether to resume or archive.` : "Consider assigning an owner to review."}`
-                : p.project_state === "blocked"
-                  ? `Project is blocked. ${ownerName !== "Unassigned" ? `${ownerName} needs to resolve the blocker.` : "Assign an owner to resolve."}`
-                  : `Project is in "${stateLabel}" — review if next steps are needed.`;
-            candidates.push({
-              agent_name: agent.slug,
-              project_id: p.id,
-              title: `${p.merchant_name} is ${stateLabel.toLowerCase()} — needs attention`,
-              detail: suggestion,
-              action_name: "update_project_field",
-              action_params: {
+
+            if (p.project_state === "blocked" && ownerProfile && agent.allowed_actions.includes("send_notification")) {
+              // Blocked → notify the owner to unblock
+              if (existingKeys.has(`${agent.slug}:${p.id}:send_notification`)) break;
+              const goLiveNote = p.expected_go_live_date
+                ? ` Go-live is ${new Date(p.expected_go_live_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}${daysToGoLive !== null && daysToGoLive < 0 ? " (overdue)" : ""}.`
+                : "";
+              candidates.push({
+                agent_name: agent.slug,
                 project_id: p.id,
-                changes: [
-                  { field: "State", before: stateLabel, after: stateLabel },
-                  { field: "Owner", before: ownerName, after: ownerName },
-                  { field: "Open items", before: `${incomplete.length}`, after: `${incomplete.length} pending` },
+                title: `Notify ${ownerName}: ${p.merchant_name} is blocked`,
+                detail: `${p.merchant_name} is blocked and needs ${ownerName}'s attention.${goLiveNote} ${incomplete.length > 0 ? `${incomplete.length} checklist item${incomplete.length === 1 ? " is" : "s are"} still open.` : ""} This will send ${ownerName} a notification and email to resolve the blocker.`,
+                action_name: "send_notification",
+                action_params: {
+                  project_id: p.id,
+                  user_ids: [ownerProfile.id],
+                  title: `${p.merchant_name} is blocked — please review and unblock`,
+                  body: `The project is currently blocked.${goLiveNote} Please check what's holding it up and update the status.`,
+                  also_email: true,
+                  changes: [
+                    { field: "State", before: stateLabel, after: `Notify ${ownerName}` },
+                  ],
+                },
+                before_label: "Blocked",
+                after_label: `Notify ${ownerName}`,
+                checks: [
+                  { name: "State", status: "fail" as const, detail: "Blocked" },
+                  { name: "Owner", status: "pass" as const, detail: `${ownerName} (${teamName})` },
+                  ...(incomplete.length > 0 ? [{ name: "Open items", status: "pending" as "pending", detail: `${incomplete.length} item${incomplete.length === 1 ? "" : "s"}` }] : []),
                 ],
-              },
-              before_label: stateLabel,
-              after_label: `Review needed · ${ownerName}`,
-              checks: [
-                {
-                  name: "State",
-                  status: (p.project_state === "not_started" || p.project_state === "on_hold" || p.project_state === "blocked") ? "fail" as const : "pending" as const,
-                  detail: stateLabel,
+              });
+            } else if (p.project_state === "on_hold" && agent.allowed_actions.includes("update_project_field")) {
+              // On hold → propose resuming or archiving
+              if (existingKeys.has(`${agent.slug}:${p.id}:update_project_field`)) break;
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Resume ${p.merchant_name} — currently on hold`,
+                detail: `${p.merchant_name} has been on hold. ${ownerName !== "Unassigned" ? `${ownerName} owns this project.` : "No owner is assigned."} ${incomplete.length > 0 ? `${incomplete.length} checklist item${incomplete.length === 1 ? " is" : "s are"} waiting.` : ""} If the hold reason is resolved, moving it back to "In progress" will put it back on the team's radar.`,
+                action_name: "update_project_field",
+                action_params: {
+                  project_id: p.id,
+                  field: "project_state",
+                  value: "in_progress",
+                  changes: [
+                    { field: "State", before: stateLabel, after: "In progress" },
+                  ],
                 },
-                {
-                  name: "Owner",
-                  status: p.assigned_owner ? "pass" as const : "fail" as const,
-                  detail: p.assigned_owner ? `${ownerName} (${teamName})` : "No owner",
+                before_label: "On hold",
+                after_label: "In progress",
+                checks: [
+                  { name: "State", status: "fail" as const, detail: "On hold" },
+                  { name: "Owner", status: p.assigned_owner ? "pass" as const : "fail" as const, detail: p.assigned_owner ? `${ownerName} (${teamName})` : "No owner" },
+                ],
+              });
+            } else if (p.project_state === "not_started" && !p.assigned_owner && agent.allowed_actions.includes("assign_owner")) {
+              // Not started + no owner → assign an owner to get it moving
+              if (existingKeys.has(`${agent.slug}:${p.id}:assign_owner`)) break;
+              const suggested = pickLeastLoadedMember(teamMembers, p.current_owner_team || "", ownerProjectCounts);
+              const suggestedName = suggested?.name || "a team member";
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Give ${p.merchant_name} an owner`,
+                detail: `${p.merchant_name} hasn't started and has no owner. Nobody is driving it forward. ${suggested ? `${suggestedName} on the ${teamName} team has the lightest load right now.` : `No members found on the ${teamName} team.`}`,
+                action_name: "assign_owner",
+                action_params: {
+                  project_id: p.id,
+                  owner_id: suggested?.id || null,
+                  owner_name: suggestedName,
+                  changes: [
+                    { field: "Owner", before: "No owner", after: suggestedName },
+                  ],
                 },
-                ...(incomplete.length > 0 ? [{
-                  name: "Checklist",
-                  status: "pending" as "pending",
-                  detail: `${incomplete.length} item${incomplete.length === 1 ? "" : "s"} open`,
-                }] : []),
-              ],
-            });
+                before_label: "No owner",
+                after_label: suggestedName,
+                checks: [
+                  { name: "Owner", status: "fail" as const, detail: "Nobody assigned" },
+                  { name: "State", status: "pending" as const, detail: "Not started" },
+                ],
+              });
+            } else if (p.project_state === "not_started" && ownerProfile && agent.allowed_actions.includes("send_notification")) {
+              // Not started + has owner → nudge them to begin
+              if (existingKeys.has(`${agent.slug}:${p.id}:send_notification`)) break;
+              candidates.push({
+                agent_name: agent.slug,
+                project_id: p.id,
+                title: `Nudge ${ownerName} to start ${p.merchant_name}`,
+                detail: `${p.merchant_name} is assigned to ${ownerName} but hasn't started yet. ${incomplete.length > 0 ? `${incomplete.length} checklist item${incomplete.length === 1 ? " is" : "s are"} waiting.` : ""} This will send them a notification to kick things off.`,
+                action_name: "send_notification",
+                action_params: {
+                  project_id: p.id,
+                  user_ids: [ownerProfile.id],
+                  title: `${p.merchant_name} is waiting to start — can you kick it off?`,
+                  body: `This project is assigned to you but hasn't started yet. ${incomplete.length > 0 ? `There are ${incomplete.length} checklist items ready.` : ""} Please review and get it moving.`,
+                  also_email: true,
+                  changes: [
+                    { field: "State", before: "Not started", after: `Notify ${ownerName}` },
+                  ],
+                },
+                before_label: "Not started",
+                after_label: `Notify ${ownerName}`,
+                checks: [
+                  { name: "State", status: "pending" as const, detail: "Not started" },
+                  { name: "Owner", status: "pass" as const, detail: `${ownerName} (${teamName})` },
+                ],
+              });
+            }
             break;
           }
         }

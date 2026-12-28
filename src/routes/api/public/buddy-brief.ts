@@ -226,12 +226,20 @@ async function handleBriefTab(
   const openProposals = (proposalRows || []) as any[];
   const dayName = new Date().toLocaleDateString("en-IN", { weekday: "long" });
 
-  // Summary sentence
-  const liveCount = projects.filter((p: any) => p.project_state === "live").length;
+  // Summary sentence — natural narrative like the screenshot
   const blockedCount = projects.filter((p: any) => p.project_state === "blocked").length;
-  const moving = projects.length - liveCount;
+  const inProgressCount = projects.filter((p: any) => p.project_state === "in_progress").length;
   const urgent = timelineProjects.filter((t: any) => t.days_until >= 0 && t.days_until <= 3);
-  let summaryParts = [`Most projects are moving.`];
+  const lateProjects = timelineProjects.filter((t: any) => t.late);
+
+  let statusNote = inProgressCount > 0 ? "Most projects are moving." : "Things are quiet today.";
+  if (blockedCount > 0) {
+    statusNote = blockedCount === 1
+      ? `Most projects are moving, but 1 is blocked.`
+      : `Most projects are moving, but ${blockedCount} are blocked.`;
+  }
+
+  let summaryParts = [statusNote];
   if (openProposals.length > 0) {
     summaryParts.push(
       `${openProposals.length} thing${openProposals.length === 1 ? " needs" : "s need"} your answer`,
@@ -241,6 +249,10 @@ async function handleBriefTab(
     const urgentName = urgent[0].name;
     summaryParts.push(
       `and ${urgentName} is the urgent one: it's due to go live on ${shortDate(urgent[0].go_live)}`,
+    );
+  } else if (lateProjects.length > 0) {
+    summaryParts.push(
+      `and ${lateProjects[0].name} is overdue — go-live was ${shortDate(lateProjects[0].go_live)}`,
     );
   }
 
