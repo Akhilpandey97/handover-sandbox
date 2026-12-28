@@ -1251,11 +1251,6 @@ export const ManagerDashboard = () => {
       icon: ListPlus,
       description: "Add your own fields",
     },
-    funnel: {
-      label: "Project stages",
-      icon: Filter,
-      description: "The steps a project moves through",
-    },
     "checklist-forms": {
       label: "Checklist forms",
       icon: ClipboardList,
@@ -1270,6 +1265,11 @@ export const ManagerDashboard = () => {
       label: "Teams",
       icon: Users,
       description: "Who works on each stage",
+    },
+    funnel: {
+      label: "Custom stages",
+      icon: Filter,
+      description: "The steps a project moves through",
     },
     workflows: {
       label: "AI workflows",
