@@ -409,8 +409,23 @@ export const ProposalDetail = ({ proposalId }: { proposalId: string }) => {
                         <button
                           type="button"
                           disabled={resolve.isPending}
-                          onClick={() => {
-                            // TODO: wire "ask for changes" to buddy chat
+                          onClick={async () => {
+                            await supabase
+                              .from("buddy_proposals" as any)
+                              .update({
+                                status: "changes_requested",
+                                execution_result: { review_note: reviewNote },
+                              } as any)
+                              .eq("id", proposalId);
+                            queryClient.invalidateQueries({ queryKey: ["proposal-detail", proposalId] });
+                            queryClient.invalidateQueries({ queryKey: ["buddy-proposals"] });
+                            const prompt = `About proposal "${proposal?.title}": ${reviewNote}`;
+                            try { sessionStorage.setItem("buddy:prefill", prompt); } catch {}
+                            navigate({ to: "/" });
+                            setTimeout(() => {
+                              try { localStorage.setItem("buddy:drawer-open", "1"); } catch {}
+                              window.dispatchEvent(new KeyboardEvent("keydown", { key: "j", metaKey: true }));
+                            }, 300);
                           }}
                           className="rounded-lg border border-border px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
                         >

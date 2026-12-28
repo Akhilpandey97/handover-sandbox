@@ -142,6 +142,18 @@ async function handler(req: Request): Promise<Response> {
       .select("id")
       .single();
 
+    // Mark matching open proposals as resolved when an action executes
+    const projectId = params?.project_id;
+    if (projectId) {
+      void caller.client
+        .from("buddy_proposals" as any)
+        .update({ status: "applied" } as any)
+        .eq("tenant_id", caller.tenantId)
+        .eq("action_name", name)
+        .eq("project_id", projectId)
+        .eq("status", "open");
+    }
+
     return json(
       {
         success: true,

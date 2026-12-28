@@ -470,6 +470,17 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                       : undefined,
                   });
                   await drainQueue(req, caller.tenantId).catch(() => {});
+                  // Mark matching open proposals as resolved
+                  const projectId = c.args?.project_id;
+                  if (projectId) {
+                    void caller.client
+                      .from("buddy_proposals" as any)
+                      .update({ status: "applied" } as any)
+                      .eq("tenant_id", caller.tenantId)
+                      .eq("action_name", c.name)
+                      .eq("project_id", projectId)
+                      .eq("status", "open");
+                  }
                 } catch (e) {
                   autoResults.push({
                     id: c.id,

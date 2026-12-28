@@ -32,13 +32,17 @@ interface Starter {
   draft?: boolean;
 }
 
-const AGENT_COLORS: Record<string, string> = {
-  green: "bg-emerald-500",
-  blue: "bg-blue-500",
-  amber: "bg-amber-500",
-  purple: "bg-purple-500",
-  red: "bg-red-500",
-};
+function agentColorClass(color?: string): string {
+  if (!color) return "bg-blue-500";
+  if (color.startsWith("bg-")) return color;
+  const map: Record<string, string> = { green: "bg-emerald-500", blue: "bg-blue-500", amber: "bg-amber-500", purple: "bg-purple-500", red: "bg-red-500" };
+  return map[color] || "bg-blue-500";
+}
+
+interface AgentRunLog {
+  created_at: string;
+  metadata: { projects_scanned?: number; proposals_created?: number; breakdown?: string };
+}
 
 const AgentStatus = () => {
   const { currentUser } = useAuth();
@@ -80,29 +84,64 @@ const AgentStatus = () => {
     },
   });
 
-  const active = agents.filter((a) => a.enabled && (proposalCounts.get(a.slug) || 0) > 0);
-  if (active.length === 0) return null;
+  const { data: lastRun } = useQuery({
+    queryKey: ["agent-last-run", tenantId],
+    enabled: !!tenantId,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("activity_logs")
+        .select("created_at, metadata")
+        .eq("tenant_id", tenantId!)
+        .eq("category", "agent_run")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return data as AgentRunLog | null;
+    },
+  });
+
+  const enabled = agents.filter((a) => a.enabled);
+  if (enabled.length === 0) return null;
+
+  const timeAgo = (iso: string) => {
+    const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.floor(hrs / 24)}d ago`;
+  };
 
   return (
     <section className="space-y-2">
       <p className="eyebrow flex items-center gap-1.5">
-        <Bot className="h-3.5 w-3.5" /> Active Agents
+        <Bot className="h-3.5 w-3.5" /> Agents
       </p>
-      <div className="space-y-1.5">
-        {active.map((a) => {
+      <div className="space-y-1">
+        {enabled.map((a) => {
           const count = proposalCounts.get(a.slug) || 0;
-          const colorClass = AGENT_COLORS[a.color || "blue"] || "bg-blue-500";
+          const colorClass = agentColorClass(a.color);
           return (
             <div key={a.id} className="flex items-center gap-2 rounded-md px-2 py-1 text-xs">
-              <span className={cn("h-2 w-2 rounded-full animate-pulse", colorClass)} />
+              <span className={cn("h-2 w-2 rounded-full", count > 0 ? "animate-pulse" : "", colorClass)} />
               <span className="flex-1 truncate text-foreground">{a.name}</span>
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
-                {count}
-              </span>
+              {count > 0 ? (
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
+                  {count}
+                </span>
+              ) : (
+                <span className="text-2xs text-muted-foreground">idle</span>
+              )}
             </div>
           );
         })}
       </div>
+      {lastRun && (
+        <div className="rounded-md bg-muted/50 px-2 py-1.5 text-2xs text-muted-foreground">
+          Last scan {timeAgo(lastRun.created_at)} · {lastRun.metadata?.projects_scanned ?? "?"} projects · {lastRun.metadata?.proposals_created ?? 0} new
+        </div>
+      )}
     </section>
   );
 };
@@ -199,6 +238,17 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [chat.messages.length, last?.content, last?.actions?.length, last?.steps?.length]);
+
+  // Pick up prefilled prompt from "Ask for changes" on ProposalDetail
+  useEffect(() => {
+    try {
+      const prefill = sessionStorage.getItem("buddy:prefill");
+      if (prefill) {
+        sessionStorage.removeItem("buddy:prefill");
+        composerRef.current?.setText(prefill, true);
+      }
+    } catch {}
+  }, []);
 
   const starters: { ask: Starter[]; act: Starter[] } = pageProject
     ? {

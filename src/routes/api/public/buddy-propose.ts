@@ -3,6 +3,7 @@ import {
   buddyCaller,
   corsHeaders,
   json,
+  STATE_LABELS,
   todayIso,
   type BuddyCaller,
 } from "@/lib/buddy/scope.server";
@@ -387,23 +388,51 @@ async function handler(req: Request): Promise<Response> {
           case "go_live_approaching": {
             const withinDays = Number(trigger.config.days) || 7;
             if (daysToGoLive === null || daysToGoLive > withinDays || daysToGoLive < 0) break;
-            if (existingKeys.has(`${agent.slug}:${p.id}:update_project_field`)) break;
+            if (existingKeys.has(`${agent.slug}:${p.id}:add_checklist_comment`)) break;
+            if (!agent.allowed_actions.includes("add_checklist_comment")) break;
             const incomplete = checklist.filter((i) => !i.completed && !i.isTask);
+            const completed = checklist.filter((i) => i.completed);
+            const ownerProfile = teamMembers.find((m) => m.id === p.assigned_owner);
+            const ownerName = ownerProfile?.name || "Unassigned";
+            const teamName = teamNames[p.current_owner_team] || p.current_owner_team || "Unknown";
+            const goLiveDate = new Date(p.expected_go_live_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+            const readiness = checklist.length > 0 ? Math.round((completed.length / checklist.length) * 100) : 0;
+            const suggestion = incomplete.length > 0
+              ? `Go-live is ${goLiveDate} (${daysToGoLive}d away) but ${incomplete.length} checklist item${incomplete.length === 1 ? " is" : "s are"} still open. ${ownerName} on the ${teamName} team should prioritise closing them.`
+              : `Go-live is ${goLiveDate} (${daysToGoLive}d away) and the checklist is complete. Ready to go live.`;
             candidates.push({
               agent_name: agent.slug,
               project_id: p.id,
-              title: `${p.merchant_name}: go-live in ${daysToGoLive} day${daysToGoLive === 1 ? "" : "s"}`,
-              detail: `${incomplete.length} checklist item${incomplete.length === 1 ? "" : "s"} still open.`,
-              action_name: "update_project_field",
-              action_params: { project_id: p.id },
+              title: `${p.merchant_name} goes live in ${daysToGoLive} day${daysToGoLive === 1 ? "" : "s"} — ${readiness}% ready`,
+              detail: suggestion,
+              action_name: "add_checklist_comment",
+              action_params: {
+                project_id: p.id,
+                comment: `Go-live reminder: ${goLiveDate} is ${daysToGoLive} day${daysToGoLive === 1 ? "" : "s"} away. ${incomplete.length} item${incomplete.length === 1 ? "" : "s"} open.`,
+                changes: [
+                  { field: "Go-live", before: goLiveDate, after: `${daysToGoLive} day${daysToGoLive === 1 ? "" : "s"} away` },
+                  { field: "Readiness", before: `${readiness}%`, after: `${completed.length}/${checklist.length} items done` },
+                  { field: "Owner", before: ownerName, after: `${ownerName} (${teamName})` },
+                ],
+              },
               before_label: `${daysToGoLive}d to go-live`,
-              after_label: `${incomplete.length} open items`,
+              after_label: `${readiness}% ready · ${ownerName}`,
               checks: [
                 {
-                  name: "Items completed",
-                  status: incomplete.length === 0 ? "pass" as const : "pending" as const,
-                  detail: `${checklist.filter((i) => i.completed).length}/${checklist.length}`,
+                  name: "Readiness",
+                  status: readiness === 100 ? "pass" as const : readiness >= 70 ? "pending" as const : "fail" as const,
+                  detail: `${completed.length}/${checklist.length} items complete (${readiness}%)`,
                 },
+                {
+                  name: "Owner",
+                  status: p.assigned_owner ? "pass" as const : "fail" as const,
+                  detail: p.assigned_owner ? `${ownerName} (${teamName})` : "No owner assigned",
+                },
+                ...(overdue.length > 0 ? [{
+                  name: "Overdue items",
+                  status: "fail" as "fail",
+                  detail: `${overdue.length} item${overdue.length === 1 ? "" : "s"} past due`,
+                }] : []),
               ],
             });
             break;
@@ -544,11 +573,65 @@ async function handler(req: Request): Promise<Response> {
             const states = (trigger.config.states as string[]) || [];
             if (states.length > 0 && !states.includes(p.project_state)) break;
             if (existingKeys.has(`${agent.slug}:${p.id}:update_project_field`)) break;
+            if (!agent.allowed_actions.includes("update_project_field")) break;
+            const stateLabel = STATE_LABELS[p.project_state] || p.project_state;
+            const ownerProfile = teamMembers.find((m) => m.id === p.assigned_owner);
+            const ownerName = ownerProfile?.name || "Unassigned";
+            const teamName = teamNames[p.current_owner_team] || p.current_owner_team || "Unknown";
+            const incomplete = checklist.filter((i) => !i.completed && !i.isTask);
+            const suggestion = p.project_state === "not_started"
+              ? `Project is still in "${stateLabel}". ${p.assigned_owner ? `Assigned to ${ownerName} (${teamName}).` : "No owner assigned yet."} ${incomplete.length > 0 ? `${incomplete.length} checklist items pending.` : "Checklist is empty."}`
+              : p.project_state === "on_hold"
+                ? `Project has been on hold. ${ownerName !== "Unassigned" ? `${ownerName} should review whether to resume or archive.` : "Consider assigning an owner to review."}`
+                : p.project_state === "blocked"
+                  ? `Project is blocked. ${ownerName !== "Unassigned" ? `${ownerName} needs to resolve the blocker.` : "Assign an owner to resolve."}`
+                  : `Project is in "${stateLabel}" — review if next steps are needed.`;
+            candidates.push({
+              agent_name: agent.slug,
+              project_id: p.id,
+              title: `${p.merchant_name} is ${stateLabel.toLowerCase()} — needs attention`,
+              detail: suggestion,
+              action_name: "update_project_field",
+              action_params: {
+                project_id: p.id,
+                changes: [
+                  { field: "State", before: stateLabel, after: stateLabel },
+                  { field: "Owner", before: ownerName, after: ownerName },
+                  { field: "Open items", before: `${incomplete.length}`, after: `${incomplete.length} pending` },
+                ],
+              },
+              before_label: stateLabel,
+              after_label: `Review needed · ${ownerName}`,
+              checks: [
+                {
+                  name: "State",
+                  status: (p.project_state === "not_started" || p.project_state === "on_hold" || p.project_state === "blocked") ? "fail" as const : "pending" as const,
+                  detail: stateLabel,
+                },
+                {
+                  name: "Owner",
+                  status: p.assigned_owner ? "pass" as const : "fail" as const,
+                  detail: p.assigned_owner ? `${ownerName} (${teamName})` : "No owner",
+                },
+                ...(incomplete.length > 0 ? [{
+                  name: "Checklist",
+                  status: "pending" as "pending",
+                  detail: `${incomplete.length} item${incomplete.length === 1 ? "" : "s"} open`,
+                }] : []),
+              ],
+            });
             break;
           }
         }
       }
     }
+  }
+
+  // Append agent instructions to proposal detail when present
+  const agentInstructions = new Map(enabledAgents.map((a) => [a.slug, a.instructions?.trim() || ""]));
+  for (const c of candidates) {
+    const instr = agentInstructions.get(c.agent_name);
+    if (instr) c.detail = `${c.detail}\n\nAgent guidance: ${instr}`;
   }
 
   // Insert proposals
@@ -568,6 +651,25 @@ async function handler(req: Request): Promise<Response> {
     }));
     await caller.client.from("buddy_proposals" as any).insert(rows as any);
   }
+
+  // Log agent run to activity_logs
+  const agentSummary = enabledAgents.map((a) => {
+    const count = candidates.filter((c) => c.agent_name === a.slug).length;
+    return `${a.name}: ${count}`;
+  }).join(", ");
+  void caller.client.from("activity_logs").insert({
+    tenant_id: caller.tenantId,
+    user_id: caller.userId === "system" ? null : caller.userId,
+    action_type: "ai",
+    category: "agent_run",
+    description: `Agents scanned ${projects.length} projects, created ${candidates.length} proposal(s)`,
+    metadata: {
+      agents: enabledAgents.map((a) => a.slug),
+      projects_scanned: projects.length,
+      proposals_created: candidates.length,
+      breakdown: agentSummary,
+    },
+  } as any);
 
   return json(
     { proposals: candidates.length, message: `Created ${candidates.length} proposal(s)` },
