@@ -214,7 +214,7 @@ async function handler(req: Request): Promise<Response> {
 
   const [{ data: projectRows }, riskRaw, teamNames, nextTeamMap, lastActivity, teamMembers] = await Promise.all([
     c.from("projects")
-      .select("id, merchant_name, project_state, current_owner_team, expected_go_live_date, expected_go_live_is_manual, updated_at, assigned_owner, arr, pending_acceptance")
+      .select("id, merchant_name, project_state, current_owner_team, expected_go_live_date, expected_go_live_is_manual, updated_at, assigned_owner, arr, pending_acceptance, project_notes")
       .eq("tenant_id", caller.tenantId)
       .eq("archived", false)
       .neq("project_state", "live")
@@ -348,15 +348,22 @@ async function handler(req: Request): Promise<Response> {
   type PortalComment = { project_id: string; author_name: string; content: string; created_at: string };
   type PortalVisitRow = { project_id: string; visited_at: string };
   type ChecklistCommentRow = { checklist_item_id: string; user_name: string; comment: string; created_at: string };
+  type TaskRow = { project_id: string; title: string; status: string; priority: string; due_date: string | null; assigned_to: string | null };
+  type FormResponseRow = { project_id: string; value: string | null; field_id: string };
+  type ActivityRow = { entity_id: string; user_name: string | null; action_type: string; category: string; description: string; created_at: string };
 
   let jiraRows: JiraSummary[] = [];
   let meetingRows: MeetingRow[] = [];
   let portalCommentRows: PortalComment[] = [];
   let portalVisitRows: PortalVisitRow[] = [];
   let checklistCommentRows: (ChecklistCommentRow & { project_id: string })[] = [];
+  let taskRows: TaskRow[] = [];
+  let formResponseRows: FormResponseRow[] = [];
+  let formFieldMap = new Map<string, string>();
+  let activityRows: ActivityRow[] = [];
 
   if (flaggedIds.length > 0) {
-    const [jiraRes, meetingRes, portalCommentRes, portalVisitRes, checklistCommentRes] = await Promise.all([
+    const [jiraRes, meetingRes, portalCommentRes, portalVisitRes, checklistCommentRes, taskRes, formRes, activityRes] = await Promise.all([
       c.from("project_jira_tickets")
         .select("project_id, jira_key, summary, status, priority, assignee_name")
         .eq("tenant_id", caller.tenantId)
@@ -385,6 +392,24 @@ async function handler(req: Request): Promise<Response> {
         .eq("tenant_id", caller.tenantId)
         .order("created_at", { ascending: false })
         .limit(500),
+      c.from("checklist_tasks")
+        .select("project_id, title, status, priority, due_date, assigned_to")
+        .eq("tenant_id", caller.tenantId)
+        .in("project_id", flaggedIds)
+        .in("status", ["open", "in_progress", "blocked"])
+        .limit(500),
+      c.from("checklist_form_responses")
+        .select("project_id, field_id, value")
+        .eq("tenant_id", caller.tenantId)
+        .in("project_id", flaggedIds)
+        .limit(1000),
+      c.from("activity_logs")
+        .select("entity_id, user_name, action_type, category, description, created_at")
+        .eq("tenant_id", caller.tenantId)
+        .eq("entity_type", "project")
+        .in("entity_id", flaggedIds)
+        .order("created_at", { ascending: false })
+        .limit(500),
     ]);
     jiraRows = (jiraRes.data || []) as JiraSummary[];
     meetingRows = (meetingRes.data || []) as MeetingRow[];
@@ -400,6 +425,21 @@ async function handler(req: Request): Promise<Response> {
         project_id: r.checklist_items?.project_id || "",
       }))
       .filter((r) => flaggedIds.includes(r.project_id));
+    taskRows = (taskRes.data || []) as TaskRow[];
+    formResponseRows = (formRes.data || []) as FormResponseRow[];
+    activityRows = (activityRes.data || []) as ActivityRow[];
+
+    // Load form field labels so we can show question text, not just field IDs
+    const fieldIds = [...new Set(formResponseRows.map((r) => r.field_id))];
+    if (fieldIds.length > 0) {
+      const { data: fields } = await c.from("checklist_form_fields")
+        .select("id, question")
+        .in("id", fieldIds)
+        .limit(500);
+      for (const f of (fields || []) as { id: string; question: string }[]) {
+        formFieldMap.set(f.id, f.question);
+      }
+    }
   }
 
   // Index enrichment data by project
@@ -432,6 +472,26 @@ async function handler(req: Request): Promise<Response> {
     const list = checklistCommentsByProject.get(r.project_id) || [];
     list.push(r);
     checklistCommentsByProject.set(r.project_id, list);
+  }
+  const tasksByProject = new Map<string, TaskRow[]>();
+  for (const r of taskRows) {
+    const list = tasksByProject.get(r.project_id) || [];
+    list.push(r);
+    tasksByProject.set(r.project_id, list);
+  }
+  const formByProject = new Map<string, { question: string; answer: string }[]>();
+  for (const r of formResponseRows) {
+    if (!r.value) continue;
+    const question = formFieldMap.get(r.field_id) || "Unknown field";
+    const list = formByProject.get(r.project_id) || [];
+    list.push({ question, answer: r.value });
+    formByProject.set(r.project_id, list);
+  }
+  const activityByProject = new Map<string, ActivityRow[]>();
+  for (const r of activityRows) {
+    const list = activityByProject.get(r.entity_id) || [];
+    list.push(r);
+    activityByProject.set(r.entity_id, list);
   }
 
   // ── Phase 3: Build ProjectContext for LLM ──
@@ -503,6 +563,20 @@ async function handler(req: Request): Promise<Response> {
         author: cc.user_name,
         comment: cc.comment,
         date: new Date(cc.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+      })),
+      openTasks: (tasksByProject.get(pid) || []).map((t) => ({
+        title: t.title,
+        status: t.status,
+        priority: t.priority,
+        dueDate: t.due_date,
+      })),
+      projectNotes: p.project_notes || null,
+      formResponses: formByProject.get(pid) || [],
+      recentActivity: (activityByProject.get(pid) || []).slice(0, 10).map((a) => ({
+        who: a.user_name || "System",
+        action: `${a.action_type}/${a.category}`,
+        description: a.description,
+        date: new Date(a.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
       })),
     });
   }

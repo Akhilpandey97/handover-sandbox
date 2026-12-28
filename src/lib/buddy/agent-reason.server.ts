@@ -64,6 +64,10 @@ export interface ProjectContext {
   meetings: MeetingSummary[];
   portal: PortalActivity | null;
   checklistComments: { author: string; comment: string; date: string }[];
+  openTasks: { title: string; status: string; priority: string; dueDate: string | null }[];
+  projectNotes: string | null;
+  formResponses: { question: string; answer: string }[];
+  recentActivity: { who: string; action: string; description: string; date: string }[];
 }
 
 export interface AgentIdentity {
@@ -249,6 +253,40 @@ function buildProjectBlock(p: ProjectContext): string {
     for (const m of upcoming.slice(0, 3)) {
       lines.push(`  - ${m.title} scheduled ${m.scheduledAt}`);
     }
+  }
+
+  // Open tasks
+  if (p.openTasks.length > 0) {
+    const blocked = p.openTasks.filter((t) => t.status === "blocked");
+    lines.push(`\nOpen tasks: ${p.openTasks.length}${blocked.length > 0 ? ` (${blocked.length} BLOCKED)` : ""}`);
+    for (const t of p.openTasks.slice(0, 5)) {
+      lines.push(`  - [${t.status}/${t.priority}] ${t.title}${t.dueDate ? ` (due ${t.dueDate})` : ""}`);
+    }
+    if (p.openTasks.length > 5) lines.push(`  ... and ${p.openTasks.length - 5} more`);
+  }
+
+  // Project notes
+  if (p.projectNotes) {
+    const snippet = p.projectNotes.length > 300 ? p.projectNotes.slice(0, 300) + "..." : p.projectNotes;
+    lines.push(`\nProject notes: ${snippet}`);
+  }
+
+  // Form responses (intake/onboarding data)
+  if (p.formResponses.length > 0) {
+    lines.push(`\nForm data (${p.formResponses.length} fields):`);
+    for (const f of p.formResponses.slice(0, 8)) {
+      const val = f.answer.length > 60 ? f.answer.slice(0, 60) + "..." : f.answer;
+      lines.push(`  - ${f.question}: ${val}`);
+    }
+  }
+
+  // Recent activity log
+  if (p.recentActivity.length > 0) {
+    lines.push(`\nRecent activity (${p.recentActivity.length}):`);
+    for (const a of p.recentActivity.slice(0, 5)) {
+      lines.push(`  - ${a.date}: ${a.who || "System"} — ${a.description}`);
+    }
+    if (p.recentActivity.length > 5) lines.push(`  ... and ${p.recentActivity.length - 5} more`);
   }
 
   // Checklist comments (recent conversation)
