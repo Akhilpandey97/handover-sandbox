@@ -35,6 +35,12 @@ interface AgentConfig {
   instructions: string;
 }
 
+interface ProposalAction {
+  action_name: string;
+  action_params: Record<string, unknown>;
+  label?: string;
+}
+
 interface ProposalCandidate {
   agent_name: string;
   project_id: string;
@@ -42,6 +48,7 @@ interface ProposalCandidate {
   detail: string;
   action_name: string;
   action_params: Record<string, unknown>;
+  actions?: ProposalAction[];
   before_label: string;
   after_label: string;
   checks: { name: string; status: "pass" | "fail" | "pending"; detail?: string }[];
@@ -317,39 +324,61 @@ async function handler(req: Request): Promise<Response> {
             if (!agent.allowed_actions.includes("transfer_project")) break;
             const nextOwner = pickLeastLoadedMember(teamMembers, nextTeam, ownerProjectCounts);
             const currentTeamLabel = teamNames[p.current_owner_team] || p.current_owner_team;
-            const changes: { field: string; before: string; after: string }[] = [
-              { field: "Team", before: currentTeamLabel, after: nextName },
-            ];
-            if (nextOwner) {
-              changes.push({ field: "Owner", before: p.assigned_owner ? "Current owner" : "Unassigned", after: nextOwner.name });
-            }
+            const canNotifyNext = nextOwner && agent.allowed_actions.includes("send_notification");
+            const completedCount = teamItems.length;
             candidates.push({
               agent_name: agent.slug,
               project_id: p.id,
               title: `Hand ${p.merchant_name} over to ${nextName}`,
               detail: nextOwner
-                ? `The ${currentTeamLabel} team's checklist is complete. Suggesting ${nextOwner.name} from ${nextName} as the new owner.`
-                : `The ${currentTeamLabel} team's checklist is complete.`,
+                ? `${p.merchant_name} is ready to move on. All ${completedCount} ${currentTeamLabel} steps are done${overdue.length > 0 ? ` (though ${overdue.length} item${overdue.length === 1 ? " is" : "s are"} overdue)` : ""}. ${canNotifyNext ? `This will transfer to ${nextName}, assign ${nextOwner.name}, and notify them by email.` : `Suggesting ${nextOwner.name} from ${nextName} as the new owner.`}`
+                : `${p.merchant_name} is ready to move on. All ${completedCount} ${currentTeamLabel} steps are done. The project will transfer to ${nextName}.`,
               action_name: "transfer_project",
               action_params: {
                 project_id: p.id,
                 to_team: nextTeam,
                 next_owner_id: nextOwner?.id || null,
                 next_owner_name: nextOwner?.name || null,
-                changes,
+                changes: [
+                  { field: "Team", before: currentTeamLabel, after: nextName },
+                  ...(nextOwner ? [{ field: "Owner", before: p.assigned_owner ? "Current owner" : "Unassigned", after: nextOwner.name }] : []),
+                ],
               },
+              actions: canNotifyNext ? [
+                {
+                  action_name: "transfer_project",
+                  action_params: {
+                    project_id: p.id,
+                    to_team: nextTeam,
+                    next_owner_id: nextOwner.id,
+                    next_owner_name: nextOwner.name,
+                  },
+                  label: `Transfer to ${nextName}`,
+                },
+                {
+                  action_name: "send_notification",
+                  action_params: {
+                    project_id: p.id,
+                    user_ids: [nextOwner.id],
+                    title: `${p.merchant_name} has been handed over to you`,
+                    body: `All ${completedCount} ${currentTeamLabel} checklist items are complete. Please review and pick up the project.`,
+                    also_email: true,
+                  },
+                  label: `Notify ${nextOwner.name}`,
+                },
+              ] : undefined,
               before_label: currentTeamLabel,
               after_label: nextOwner ? `${nextName} · ${nextOwner.name}` : nextName,
               checks: [
                 {
-                  name: "Checklist complete",
+                  name: `${currentTeamLabel} checklist`,
                   status: "pass" as const,
-                  detail: `All ${teamItems.length} items done`,
+                  detail: `All ${completedCount} items done`,
                 },
                 {
-                  name: "No overdue items",
+                  name: "Overdue items",
                   status: overdue.length === 0 ? "pass" as const : "fail" as const,
-                  detail: overdue.length > 0 ? `${overdue.length} overdue` : undefined,
+                  detail: overdue.length > 0 ? `${overdue.length} overdue` : "None",
                 },
               ],
             });
@@ -402,11 +431,14 @@ async function handler(req: Request): Promise<Response> {
               if (existingKeys.has(`${agent.slug}:${p.id}:assign_owner`)) break;
               const suggested = pickLeastLoadedMember(teamMembers, p.current_owner_team || "", ownerProjectCounts);
               const suggestedName = suggested?.name || "a team member";
+              const canNotify = suggested && agent.allowed_actions.includes("send_notification");
               candidates.push({
                 agent_name: agent.slug,
                 project_id: p.id,
-                title: `Assign ${p.merchant_name} to ${suggestedName} — high risk, no owner`,
-                detail: `${p.merchant_name} has ${findings.length} issue${findings.length === 1 ? "" : "s"} (${findingNarrative}) but no owner to handle ${findings.length === 1 ? "it" : "them"}. Assigning to ${suggestedName} on the ${teamName} team.`,
+                title: canNotify
+                  ? `Assign ${p.merchant_name} to ${suggestedName} and notify them`
+                  : `Assign ${p.merchant_name} to ${suggestedName} — high risk, no owner`,
+                detail: `${p.merchant_name} has ${findings.length} issue${findings.length === 1 ? "" : "s"} (${findingNarrative}) but no owner to handle ${findings.length === 1 ? "it" : "them"}. ${canNotify ? `This will assign ${suggestedName} and send them a notification with the details.` : `Assigning to ${suggestedName} on the ${teamName} team.`}`,
                 action_name: "assign_owner",
                 action_params: {
                   project_id: p.id,
@@ -417,8 +449,26 @@ async function handler(req: Request): Promise<Response> {
                     ...findings.map((f) => ({ field: f.label, before: "Open", after: f.detail })),
                   ],
                 },
+                actions: canNotify ? [
+                  {
+                    action_name: "assign_owner",
+                    action_params: { project_id: p.id, owner_id: suggested.id, owner_name: suggested.name },
+                    label: `Assign to ${suggestedName}`,
+                  },
+                  {
+                    action_name: "send_notification",
+                    action_params: {
+                      project_id: p.id,
+                      user_ids: [suggested.id],
+                      title: `You've been assigned to ${p.merchant_name} — ${findings.length} issue${findings.length === 1 ? "" : "s"} need attention`,
+                      body: `${findingNarrative}. Please review and take action.`,
+                      also_email: true,
+                    },
+                    label: `Notify ${suggestedName}`,
+                  },
+                ] : undefined,
                 before_label: "Unassigned · high risk",
-                after_label: suggestedName,
+                after_label: canNotify ? `${suggestedName} + notified` : suggestedName,
                 checks: [
                   { name: "Owner", status: "fail" as const, detail: "No owner assigned" },
                   ...findings.map((f) => ({ name: f.label, status: "fail" as const, detail: f.detail })),
@@ -840,7 +890,10 @@ async function handler(req: Request): Promise<Response> {
       title: c.title,
       detail: c.detail,
       action_name: c.action_name,
-      action_params: c.action_params,
+      action_params: {
+        ...c.action_params,
+        ...(c.actions ? { _actions: c.actions } : {}),
+      },
       before_label: c.before_label,
       after_label: c.after_label,
       checks: c.checks,

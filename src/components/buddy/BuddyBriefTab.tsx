@@ -27,6 +27,12 @@ interface BriefData {
   project_count: number;
 }
 
+interface ProposalAction {
+  action_name: string;
+  action_params: Record<string, unknown>;
+  label?: string;
+}
+
 interface Proposal {
   id: string;
   project_id: string | null;
@@ -35,6 +41,7 @@ interface Proposal {
   detail: string | null;
   action_name: string;
   action_params: Record<string, unknown> | null;
+  actions?: ProposalAction[];
   before_label: string | null;
   after_label: string | null;
   checks: { name: string; status: "pass" | "fail" | "pending"; detail?: string }[];
@@ -121,20 +128,35 @@ export const BuddyBriefTab = ({
 
   const approve = useMutation({
     mutationFn: async (proposal: Proposal) => {
-      const params = { ...(proposal.action_params || {}) };
-      delete (params as any).changes;
-      delete (params as any).missing;
+      const headers = await apiAuthHeaders();
+      const results: Record<string, unknown>[] = [];
 
-      const res = await fetch("/api/public/ai-actions", {
-        method: "POST",
-        headers: await apiAuthHeaders(),
-        body: JSON.stringify({
-          mode: "execute",
-          action: proposal.action_name,
-          params,
-        }),
-      });
-      const result = await res.json();
+      // Multi-action: execute all actions in sequence
+      const actionList: { name: string; params: Record<string, unknown> }[] = [];
+      const embeddedActions = (proposal.action_params as any)?._actions as ProposalAction[] | undefined;
+      const multiActions = proposal.actions || embeddedActions;
+      if (multiActions && multiActions.length > 0) {
+        for (const a of multiActions) {
+          const p = { ...a.action_params };
+          delete (p as any).changes;
+          delete (p as any).missing;
+          actionList.push({ name: a.action_name, params: p });
+        }
+      } else {
+        const p = { ...(proposal.action_params || {}) };
+        delete (p as any).changes;
+        delete (p as any).missing;
+        actionList.push({ name: proposal.action_name, params: p });
+      }
+
+      for (const action of actionList) {
+        const res = await fetch("/api/public/ai-actions", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ mode: "execute", action: action.name, params: action.params }),
+        });
+        results.push(await res.json());
+      }
 
       await supabase
         .from("buddy_proposals" as any)
@@ -142,11 +164,11 @@ export const BuddyBriefTab = ({
           status: "applied",
           resolved_by: currentUser!.id,
           resolved_at: new Date().toISOString(),
-          execution_result: result,
+          execution_result: results.length === 1 ? results[0] : { actions: results },
         } as any)
         .eq("id", proposal.id);
 
-      return result;
+      return results;
     },
     onSuccess: (_data, proposal) => {
       toast.success(`Applied: ${proposal.title}`);
@@ -329,7 +351,11 @@ const ProposalCard = ({
   );
   const merchantName = projectName || titleParts?.[1]?.trim() || merchantInTitle?.[1]?.trim();
 
-  const actionLabel = ACTION_VERB[proposal.action_name] || proposal.action_name.replace(/_/g, " ");
+  const embeddedActions = (proposal.action_params as any)?._actions as ProposalAction[] | undefined;
+  const multiActions = proposal.actions || embeddedActions;
+  const actionLabel = multiActions && multiActions.length > 1
+    ? multiActions.map((a) => a.label || ACTION_VERB[a.action_name] || a.action_name.replace(/_/g, " ")).join(" + ")
+    : ACTION_VERB[proposal.action_name] || proposal.action_name.replace(/_/g, " ");
 
   return (
     <div className="space-y-3">
