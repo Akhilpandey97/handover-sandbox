@@ -430,6 +430,7 @@ export const ManagerDashboard = () => {
   const [lvKickOffTo, setLvKickOffTo] = useState<string>("");
   const [lvGoLiveFrom, setLvGoLiveFrom] = useState<string>("");
   const [lvGoLiveTo, setLvGoLiveTo] = useState<string>("");
+  const [lvExpectedGoLiveNone, setLvExpectedGoLiveNone] = useState(false);
 
   // Sidebar expand state for sub-menus
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -1047,13 +1048,15 @@ export const ManagerDashboard = () => {
   };
 
   const navigateToProjectsList = (opts?: { states?: string[]; needsAttention?: boolean; noGoLive?: boolean; upcomingGoLive?: boolean }) => {
-    clearFilters();
-    if (opts?.states) setStateFilter(opts.states);
+    clearLvFilters();
+    if (opts?.states) setLvStateFilter(opts.states);
     if (opts?.needsAttention) setLvNeedsAttentionOnly(true);
-    if (opts?.noGoLive) { setExpectedGoLiveNone(true); }
+    if (opts?.noGoLive) {
+      setLvExpectedGoLiveNone(true);
+    }
     if (opts?.upcomingGoLive) {
       const today = new Date();
-      setExpectedGoLiveFrom(today.toISOString().slice(0, 10));
+      setLvGoLiveFrom(today.toISOString().slice(0, 10));
     }
     openProjectView("list");
   };
@@ -1116,6 +1119,7 @@ export const ManagerDashboard = () => {
       !lvGoLiveTo ||
       (p.dates.goLiveDate && p.dates.goLiveDate <= lvGoLiveTo) ||
       (p.dates.expectedGoLiveDate && p.dates.expectedGoLiveDate <= lvGoLiveTo);
+    const matchesExpectedGoLiveNone = !lvExpectedGoLiveNone || !p.dates.expectedGoLiveDate;
     const matchesCustomFields = Object.entries(lvCustomFieldFilters).every(([fieldId, vals]) => {
       if (!vals || vals.length === 0) return true;
       const v = customValuesMap[p.id]?.[fieldId] || "";
@@ -1139,6 +1143,7 @@ export const ManagerDashboard = () => {
       matchesKickOffTo &&
       matchesGoLiveFrom &&
       matchesGoLiveTo &&
+      matchesExpectedGoLiveNone &&
       matchesCustomFields &&
       matchesFunnelStage &&
       matchesNeedsAttention
@@ -1159,6 +1164,7 @@ export const ManagerDashboard = () => {
     setLvKickOffTo("");
     setLvGoLiveFrom("");
     setLvGoLiveTo("");
+    setLvExpectedGoLiveNone(false);
     setLvCustomFieldFilters({});
     setLvFunnelStageFilter([]);
     setLvNeedsAttentionOnly(false);
@@ -1190,7 +1196,8 @@ export const ManagerDashboard = () => {
     lvGoLiveTo ||
     lvActiveCustomFieldCount > 0 ||
     lvFunnelStageFilter.length > 0 ||
-    lvNeedsAttentionOnly;
+    lvNeedsAttentionOnly ||
+    lvExpectedGoLiveNone;
 
   // Tab config for sidebar
   const TAB_CONFIG: Record<string, { icon: React.ReactNode; label: string }> = {
