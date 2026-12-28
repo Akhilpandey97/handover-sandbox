@@ -218,9 +218,20 @@ export const BuddyBriefTab = ({
       <article className="mx-auto max-w-3xl px-5 py-8 space-y-10">
         {/* Header */}
         <header>
-          <h1 className="text-4xl font-serif font-bold text-foreground tracking-tight">
-            {data.day_label}
-          </h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="text-4xl font-serif font-bold text-foreground tracking-tight">
+              {data.day_label}
+            </h1>
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={refreshing}
+              className="mt-1 flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
           <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
             <Sparkles className="h-4 w-4" />
             {data.meta}
