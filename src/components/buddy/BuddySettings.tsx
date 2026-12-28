@@ -22,6 +22,7 @@ interface Settings {
   bulk_limit: number;
   instructions: string;
   brief_enabled: boolean;
+  brief_tab_enabled: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -30,6 +31,7 @@ const DEFAULTS: Settings = {
   bulk_limit: 25,
   instructions: "",
   brief_enabled: true,
+  brief_tab_enabled: true,
 };
 
 const LOW_RISK_ACTIONS = [
@@ -62,6 +64,7 @@ const parse = (raw: unknown): Settings => {
     bulk_limit: Number.isFinite(limit) && limit >= 1 ? Math.min(Math.round(limit), 500) : 25,
     instructions: typeof v.instructions === "string" ? v.instructions : "",
     brief_enabled: v.brief_enabled !== false,
+    brief_tab_enabled: v.brief_tab_enabled !== false,
   };
 };
 
@@ -244,6 +247,23 @@ const BuddyControls = () => {
               id="buddy-brief"
               checked={draft.brief_enabled}
               onCheckedChange={(v) => setDraft((d) => ({ ...d, brief_enabled: v }))}
+            />
+          </label>
+          <label
+            htmlFor="buddy-brief-tab"
+            className="flex items-start justify-between gap-3 rounded-lg border border-border p-3"
+          >
+            <span>
+              <span className="block text-sm font-medium text-foreground">Brief tab</span>
+              <span className="block text-xs text-muted-foreground">
+                Show the full-page Brief tab in Buddy with a timeline, proposals, and today's
+                activity — a daily digest your team can act on without opening chat.
+              </span>
+            </span>
+            <Switch
+              id="buddy-brief-tab"
+              checked={draft.brief_tab_enabled}
+              onCheckedChange={(v) => setDraft((d) => ({ ...d, brief_tab_enabled: v }))}
             />
           </label>
         </section>

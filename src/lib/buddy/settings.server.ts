@@ -18,6 +18,8 @@ export interface BuddySettings {
   instructions: string;
   /** Show the daily brief to everyone by default. */
   brief_enabled: boolean;
+  /** Show the Brief tab (full-page daily brief with timeline and proposals). */
+  brief_tab_enabled: boolean;
 }
 
 export const DEFAULT_BUDDY_SETTINGS: BuddySettings = {
@@ -26,6 +28,7 @@ export const DEFAULT_BUDDY_SETTINGS: BuddySettings = {
   bulk_limit: DEFAULT_BULK_LIMIT,
   instructions: "",
   brief_enabled: true,
+  brief_tab_enabled: true,
 };
 
 export function parseBuddySettings(raw: unknown): BuddySettings {
@@ -46,6 +49,7 @@ export function parseBuddySettings(raw: unknown): BuddySettings {
       Number.isFinite(limit) && limit >= 1 ? Math.min(Math.round(limit), 500) : DEFAULT_BULK_LIMIT,
     instructions: typeof v.instructions === "string" ? v.instructions.slice(0, 2000) : "",
     brief_enabled: v.brief_enabled !== false,
+    brief_tab_enabled: v.brief_tab_enabled !== false,
   };
 }
 

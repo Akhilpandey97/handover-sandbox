@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, History, Plus, Volume2, VolumeX, X } from "lucide-react";
+import { Bot, FileText, History, MessageCircle, Plus, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabels } from "@/contexts/LabelsContext";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BuddyAvatar } from "./BuddyAvatar";
 import { DailyBrief, ProjectSuggestions } from "./BuddyBrief";
+import { BuddyBriefTab } from "./BuddyBriefTab";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MessageView } from "./MessageView";
 import { ThreadList } from "./ThreadList";
@@ -154,7 +155,26 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
   const composerRef = useRef<ComposerHandle>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [people, setPeople] = useState<Mention[]>([]);
+  const [buddyTab, setBuddyTab] = useState<"brief" | "chat">("brief");
   const drawer = variant === "drawer";
+
+  const { data: briefTabEnabled = true } = useQuery({
+    queryKey: ["buddy-brief-tab-enabled", currentUser?.tenantId],
+    enabled: !!currentUser?.tenantId && !drawer,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("app_settings")
+        .select("value")
+        .eq("tenant_id", tenantScope(currentUser?.tenantId))
+        .eq("key", "buddy_settings")
+        .maybeSingle();
+      try {
+        const v = data?.value ? JSON.parse((data as { value: string }).value) : {};
+        return v.brief_tab_enabled !== false;
+      } catch { return true; }
+    },
+  });
 
   const team = currentUser?.team || "";
   const canAct = ACTION_ROLES.has(team);
@@ -500,12 +520,53 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
 
   if (drawer) return <div className="flex h-full min-h-0 flex-col bg-card">{conversation}</div>;
 
+  const switchToChat = (prompt?: string) => {
+    setBuddyTab("chat");
+    if (prompt) {
+      setTimeout(() => composerRef.current?.setText(prompt, true), 100);
+    }
+  };
+
   return (
     <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_260px]">
       <aside className="hidden min-h-0 flex-col border-r border-border bg-muted/30 md:flex">
+        {briefTabEnabled && (
+          <div className="flex border-b border-border">
+            <button
+              type="button"
+              onClick={() => setBuddyTab("brief")}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors",
+                buddyTab === "brief"
+                  ? "border-b-2 border-primary text-primary"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Brief
+            </button>
+            <button
+              type="button"
+              onClick={() => setBuddyTab("chat")}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors",
+                buddyTab === "chat"
+                  ? "border-b-2 border-primary text-primary"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              Chat
+            </button>
+          </div>
+        )}
         {threadList}
       </aside>
-      {conversation}
+      {buddyTab === "brief" && briefTabEnabled ? (
+        <BuddyBriefTab onAsk={(prompt) => switchToChat(prompt)} />
+      ) : (
+        conversation
+      )}
       <aside className="hidden min-h-0 flex-col gap-5 overflow-y-auto border-l border-border bg-surface p-4 xl:flex">
         <section className="space-y-2">
           <p className="eyebrow">Scope</p>

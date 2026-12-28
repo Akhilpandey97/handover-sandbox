@@ -127,16 +127,169 @@ async function loadLastActivity(caller: BuddyCaller): Promise<Map<string, string
 const leadFinding = (verdict: RiskVerdict): RiskFinding =>
   [...verdict.findings].sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity])[0];
 
+// ── Brief tab handler ──────────────────────────────────────────────────────
+async function handleBriefTab(
+  caller: BuddyCaller,
+  settings: ReturnType<typeof import("@/lib/buddy/settings.server").parseBuddySettings>,
+  today: string,
+  now: number,
+  req: Request,
+): Promise<Response> {
+  const c = caller.client;
+
+  // 1. Load projects with go-live dates for the timeline
+  let q = c
+    .from("projects")
+    .select(
+      "id, merchant_name, project_state, current_owner_team, expected_go_live_date, assigned_owner, arr, updated_at",
+    )
+    .eq("tenant_id", caller.tenantId)
+    .eq("archived", false);
+  if (!caller.portfolio) q = q.eq("assigned_owner", caller.userId);
+
+  const [{ data: projectRows }, { data: proposalRows }, { data: activityRows }, { data: profileRows }] =
+    await Promise.all([
+      q.limit(2000),
+      c
+        .from("buddy_proposals" as any)
+        .select("id, project_id, agent_name, title, detail, action_name, action_params, before_label, after_label, checks, status, created_at")
+        .eq("tenant_id", caller.tenantId)
+        .eq("status", "open")
+        .order("created_at", { ascending: false })
+        .limit(20),
+      c
+        .from("activity_logs")
+        .select("id, description, category, created_at, metadata, user_name")
+        .eq("tenant_id", caller.tenantId)
+        .eq("action_type", "ai")
+        .gte("created_at", today)
+        .order("created_at", { ascending: false })
+        .limit(30),
+      c
+        .from("profiles")
+        .select("id, name")
+        .eq("tenant_id", caller.tenantId),
+    ]);
+
+  const profiles = new Map<string, string>();
+  for (const p of (profileRows || []) as { id: string; name: string }[]) {
+    profiles.set(p.id, p.name);
+  }
+
+  const projects = (projectRows || []) as any[];
+
+  // Load checklist progress for timeline bars
+  const ids = projects.map((p: any) => p.id);
+  const checklistProgress = new Map<string, { total: number; done: number }>();
+  if (ids.length) {
+    const { data: items } = await c
+      .from("checklist_items")
+      .select("project_id, completed")
+      .eq("tenant_id", caller.tenantId)
+      .in("project_id", ids);
+    for (const it of (items || []) as { project_id: string; completed: boolean }[]) {
+      const entry = checklistProgress.get(it.project_id) || { total: 0, done: 0 };
+      entry.total++;
+      if (it.completed) entry.done++;
+      checklistProgress.set(it.project_id, entry);
+    }
+  }
+
+  // Build timeline rows: projects with expected go-live date, sorted soonest first
+  const timelineProjects = projects
+    .filter((p: any) => p.expected_go_live_date && p.project_state !== "live")
+    .map((p: any) => {
+      const progress = checklistProgress.get(p.id) || { total: 0, done: 0 };
+      const goLive = new Date(p.expected_go_live_date);
+      const daysUntil = Math.ceil((goLive.getTime() - now) / DAY);
+      return {
+        id: p.id,
+        name: p.merchant_name,
+        state: p.project_state,
+        state_label: (STATE_LABELS[p.project_state] || p.project_state).replace(/_/g, " "),
+        go_live: p.expected_go_live_date,
+        days_until: daysUntil,
+        progress_pct: progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0,
+        owner_name: p.assigned_owner ? profiles.get(p.assigned_owner) || null : null,
+        late: daysUntil < 0,
+      };
+    })
+    .sort((a: any, b: any) => new Date(a.go_live).getTime() - new Date(b.go_live).getTime())
+    .slice(0, 12);
+
+  // Build greeting
+  const h = Number(
+    new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }),
+  );
+  const tod = h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
+  const firstName = caller.name.split(" ")[0];
+  const openProposals = (proposalRows || []) as any[];
+  const dayName = new Date().toLocaleDateString("en-IN", { weekday: "long" });
+
+  // Summary sentence
+  const liveCount = projects.filter((p: any) => p.project_state === "live").length;
+  const blockedCount = projects.filter((p: any) => p.project_state === "blocked").length;
+  const moving = projects.length - liveCount;
+  const urgent = timelineProjects.filter((t: any) => t.days_until >= 0 && t.days_until <= 3);
+  let summaryParts = [`Most projects are moving.`];
+  if (openProposals.length > 0) {
+    summaryParts.push(
+      `${openProposals.length} thing${openProposals.length === 1 ? " needs" : "s need"} your answer`,
+    );
+  }
+  if (urgent.length > 0) {
+    const urgentName = urgent[0].name;
+    summaryParts.push(
+      `and ${urgentName} is the urgent one: it's due to go live on ${shortDate(urgent[0].go_live)}`,
+    );
+  }
+
+  // Format activity
+  const activity = ((activityRows || []) as any[]).map((a: any) => ({
+    id: a.id,
+    description: a.description,
+    category: a.category,
+    time: new Date(a.created_at).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Kolkata",
+    }),
+    created_at: a.created_at,
+    metadata: a.metadata,
+  }));
+
+  return json(
+    {
+      greeting: `Good ${tod}, ${firstName}.`,
+      summary: summaryParts.join(" "),
+      day_label: `${dayName} brief`,
+      meta: `Written by Buddy at ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" })} from ${projects.length} projects. ${openProposals.length} decision${openProposals.length === 1 ? "" : "s"} left.`,
+      proposals: openProposals,
+      timeline: timelineProjects,
+      activity,
+      project_count: projects.length,
+    },
+    200,
+    corsHeaders(req),
+  );
+}
+
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
   const caller = await buddyCaller(req);
   if (!caller) return json({ error: "Sign in again to use Buddy." }, 401, corsHeaders(req));
 
-  const body = (await req.json().catch(() => ({}))) as { project_id?: string };
+  const body = (await req.json().catch(() => ({}))) as { project_id?: string; mode?: string };
   const settings = await loadBuddySettings(caller);
   const today = todayIso();
   const now = Date.now();
   const c = caller.client;
+
+  // ── Brief tab: full page brief with timeline, proposals, activity ──────
+  if (body.mode === "tab") {
+    return handleBriefTab(caller, settings, today, now, req);
+  }
 
   // ── One project: suggestions for the drawer on a project page ───────────
   if (body.project_id) {
