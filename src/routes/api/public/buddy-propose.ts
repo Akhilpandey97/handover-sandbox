@@ -347,14 +347,16 @@ async function handler(req: Request): Promise<Response> {
   type MeetingRow = { project_id: string; title: string; scheduled_at: string; status: string; transcript: string | null };
   type PortalComment = { project_id: string; author_name: string; content: string; created_at: string };
   type PortalVisitRow = { project_id: string; visited_at: string };
+  type ChecklistCommentRow = { checklist_item_id: string; user_name: string; comment: string; created_at: string };
 
   let jiraRows: JiraSummary[] = [];
   let meetingRows: MeetingRow[] = [];
   let portalCommentRows: PortalComment[] = [];
   let portalVisitRows: PortalVisitRow[] = [];
+  let checklistCommentRows: (ChecklistCommentRow & { project_id: string })[] = [];
 
   if (flaggedIds.length > 0) {
-    const [jiraRes, meetingRes, portalCommentRes, portalVisitRes] = await Promise.all([
+    const [jiraRes, meetingRes, portalCommentRes, portalVisitRes, checklistCommentRes] = await Promise.all([
       c.from("project_jira_tickets")
         .select("project_id, jira_key, summary, status, priority, assignee_name")
         .eq("tenant_id", caller.tenantId)
@@ -378,11 +380,26 @@ async function handler(req: Request): Promise<Response> {
         .in("project_id", flaggedIds)
         .order("visited_at", { ascending: false })
         .limit(1000),
+      c.from("checklist_comments")
+        .select("checklist_item_id, user_name, comment, created_at, checklist_items!inner(project_id)")
+        .eq("tenant_id", caller.tenantId)
+        .order("created_at", { ascending: false })
+        .limit(500),
     ]);
     jiraRows = (jiraRes.data || []) as JiraSummary[];
     meetingRows = (meetingRes.data || []) as MeetingRow[];
     portalCommentRows = (portalCommentRes.data || []) as PortalComment[];
     portalVisitRows = (portalVisitRes.data || []) as PortalVisitRow[];
+    // Flatten checklist comments — project_id comes from the joined checklist_items
+    checklistCommentRows = ((checklistCommentRes.data || []) as any[])
+      .map((r: any) => ({
+        checklist_item_id: r.checklist_item_id,
+        user_name: r.user_name,
+        comment: r.comment,
+        created_at: r.created_at,
+        project_id: r.checklist_items?.project_id || "",
+      }))
+      .filter((r) => flaggedIds.includes(r.project_id));
   }
 
   // Index enrichment data by project
@@ -409,6 +426,12 @@ async function handler(req: Request): Promise<Response> {
     const list = portalVisitsByProject.get(r.project_id) || [];
     list.push(r);
     portalVisitsByProject.set(r.project_id, list);
+  }
+  const checklistCommentsByProject = new Map<string, typeof checklistCommentRows>();
+  for (const r of checklistCommentRows) {
+    const list = checklistCommentsByProject.get(r.project_id) || [];
+    list.push(r);
+    checklistCommentsByProject.set(r.project_id, list);
   }
 
   // ── Phase 3: Build ProjectContext for LLM ──
@@ -476,6 +499,11 @@ async function handler(req: Request): Promise<Response> {
       jiraTickets: jira,
       meetings,
       portal,
+      checklistComments: (checklistCommentsByProject.get(pid) || []).slice(0, 10).map((cc) => ({
+        author: cc.user_name,
+        comment: cc.comment,
+        date: new Date(cc.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+      })),
     });
   }
 

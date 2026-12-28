@@ -63,6 +63,7 @@ export interface ProjectContext {
   jiraTickets: JiraTicketSummary[];
   meetings: MeetingSummary[];
   portal: PortalActivity | null;
+  checklistComments: { author: string; comment: string; date: string }[];
 }
 
 export interface AgentIdentity {
@@ -177,7 +178,8 @@ RULES:
 13. Use Jira ticket data to spot blocked dependencies (blocked tickets mean blocked projects) and stalled work.
 14. Use meeting data to understand engagement — no meetings scheduled for a project nearing go-live is a red flag.
 15. Use customer portal data to gauge merchant engagement — no portal visits or unanswered merchant comments signal risk.
-16. When referencing external data (Jira, portal comments, meetings), cite specifics in your detail — ticket keys, comment excerpts, meeting dates.
+16. Use checklist comments to understand recent conversations — unanswered questions, blockers mentioned in comments, or stale threads signal follow-up needed.
+17. When referencing external data (Jira, portal comments, meetings, checklist threads), cite specifics in your detail — ticket keys, comment excerpts, meeting dates.
 
 ${agent.instructions ? `WORKSPACE-SPECIFIC INSTRUCTIONS:\n${agent.instructions}` : ""}
 
@@ -246,6 +248,15 @@ function buildProjectBlock(p: ProjectContext): string {
     lines.push(`\nMeetings: ${completed.length} completed, ${upcoming.length} upcoming`);
     for (const m of upcoming.slice(0, 3)) {
       lines.push(`  - ${m.title} scheduled ${m.scheduledAt}`);
+    }
+  }
+
+  // Checklist comments (recent conversation)
+  if (p.checklistComments.length > 0) {
+    lines.push(`\nRecent checklist comments (${p.checklistComments.length}):`);
+    for (const c of p.checklistComments.slice(0, 5)) {
+      const snippet = c.comment.length > 100 ? c.comment.slice(0, 100) + "..." : c.comment;
+      lines.push(`  - ${c.author} (${c.date}): ${snippet}`);
     }
   }
 
