@@ -12,7 +12,7 @@ const LABELS: Record<string, string> = {
   email: "Email Settings",
   workflows: "Workflows",
   "pivot-table": "Pivot Table Settings",
-  funnel: "Project Stages",
+  funnel: "Custom Stages",
   "risk-rules": "Risk Rules",
   "activity-log": "Activity Log",
   "slack-alerts": "Slack Alerts",
