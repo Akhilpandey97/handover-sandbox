@@ -1572,66 +1572,7 @@ export const ManagerDashboard = () => {
   };
 
   return (
-    <div className="min-h-0 flex-1 overflow-hidden bg-[hsl(var(--surface-2))] text-foreground flex flex-col">
-      {/* Fixed top bar — full width */}
-      <header className="flex shrink-0 items-center gap-4 border-b border-border bg-background px-4 py-2">
-        {/* Logo */}
-        <div className="flex shrink-0 items-center gap-2">
-          {appLabels.org_logo_url ? (
-            <img
-              src={appLabels.org_logo_url}
-              alt="Logo"
-              className="h-8 w-8 rounded-lg object-contain"
-            />
-          ) : (
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg gradient-primary">
-              <BarChart3 className="h-4 w-4 text-primary-foreground" />
-            </div>
-          )}
-          <span className="hidden sm:block text-sm font-semibold text-foreground">
-            {appLabels.app_title}
-          </span>
-        </div>
-
-        {/* Centered search */}
-        <div className="flex-1 flex justify-center">
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="flex w-full max-w-lg items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted"
-          >
-            <Search className="h-4 w-4 shrink-0" />
-            <span>Search projects</span>
-          </button>
-        </div>
-
-        {/* Right actions */}
-        <div className="flex shrink-0 items-center gap-2">
-          {!isGokwikGeneral && (
-            <Button
-              onClick={() => setAddDialogOpen(true)}
-              size="sm"
-              className="shrink-0 gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">New project</span>
-            </Button>
-          )}
-          <NotificationCenter />
-          <button
-            type="button"
-            title={currentUser?.name}
-            onClick={() => setProfileOpen(true)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-sm hover:ring-2 hover:ring-primary/40 ring-offset-1 ring-offset-background transition-shadow overflow-hidden"
-          >
-            {currentUser?.avatarUrl
-              ? <img src={currentUser.avatarUrl} alt="" className="h-full w-full object-cover" />
-              : currentUser?.name?.substring(0, 2).toUpperCase()}
-          </button>
-        </div>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-hidden flex">
+    <div className="min-h-0 flex-1 overflow-hidden bg-[hsl(var(--surface-2))] text-foreground flex">
       {/* Left Sidebar — collapsible */}
       <aside
         className={cn(
@@ -1676,6 +1617,20 @@ export const ManagerDashboard = () => {
                 <div className="flex shrink-0 items-center gap-0.5 [&_button]:text-sidebar-foreground/70 [&_button:hover]:text-sidebar-foreground">
                   <button
                     type="button"
+                    onClick={() => setSearchOpen(true)}
+                    title="Search (⌘K)"
+                    aria-label="Search projects"
+                    aria-expanded={searchOpen}
+                    className={cn(
+                      "rounded-md p-1.5 transition-colors hover:bg-sidebar-accent/60",
+                      searchOpen || searchQuery ? "!text-primary" : "",
+                    )}
+                  >
+                    <Search className="h-4 w-4" />
+                  </button>
+                  <NotificationCenter />
+                  <button
+                    type="button"
                     onClick={() => setSidebarCollapsed(true)}
                     title="Collapse sidebar"
                     aria-label="Collapse sidebar"
@@ -1688,8 +1643,20 @@ export const ManagerDashboard = () => {
             )}
           </div>
 
+          {/* Collapsed rail: the same three, stacked, since 16 columns cannot
+              hold them in a row. */}
           {sidebarCollapsed && (
             <div className="mt-3 flex flex-col items-center gap-1 [&_button]:text-sidebar-foreground/70 [&_button:hover]:text-sidebar-foreground">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                title="Search (⌘K)"
+                aria-label="Search projects"
+                className="rounded-md p-2 transition-colors hover:bg-sidebar-accent/60"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+              <NotificationCenter />
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(false)}
@@ -4305,7 +4272,6 @@ export const ManagerDashboard = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>{/* end sidebar+main row */}
     </div>
   );
 };

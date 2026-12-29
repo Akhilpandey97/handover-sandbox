@@ -32,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Building2, Calendar, Link2, FileText, Layers, ListChecks, CheckSquare2, Square, User, DollarSign } from "lucide-react";
+import { Building2, Calendar, Link2, FileText, Layers, ListChecks, CheckSquare2, Square } from "lucide-react";
 import { DatePickerField } from "@/components/ui/date-picker-field";
 
 function resolveChecklistSet(
@@ -279,217 +279,193 @@ export const AddProjectDialog = ({ open, onOpenChange, onSave }: AddProjectDialo
             </TabsList>
 
             <TabsContent value="info" className="space-y-3">
-              {/* Customer Details */}
-              <div className="rounded-lg border border-[#E2E8F0] overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-primary/[0.06] border-b border-[#E2E8F0]">
-                  <Building2 className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-[13px] font-semibold text-primary">Customer Details</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="merchantName"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    {getLabel("field_merchant_name")} *
+                  </Label>
+                  <Input
+                    id="merchantName"
+                    value={project.merchantName}
+                    onChange={(e) => updateField("merchantName", e.target.value)}
+                    placeholder={`Enter ${getLabel("field_merchant_name").toLowerCase()}`}
+                  />
                 </div>
-                <div className="bg-white divide-y divide-[#E2E8F0]">
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="merchantName" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_merchant_name")} *
-                    </label>
-                    <Input
-                      id="merchantName"
-                      value={project.merchantName}
-                      onChange={(e) => updateField("merchantName", e.target.value)}
-                      placeholder={`Enter ${getLabel("field_merchant_name").toLowerCase()}`}
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="mid" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_mid")} *
-                    </label>
-                    <Input
-                      id="mid"
-                      value={project.mid}
-                      onChange={(e) => updateField("mid", e.target.value)}
-                      placeholder={`Enter ${getLabel("field_mid")}`}
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-start px-4 py-2">
-                    <label htmlFor="contactEmail" className="text-xs font-medium text-muted-foreground pt-2.5">
-                      {getLabel("field_contact_email")} *
-                    </label>
-                    <div className="space-y-1">
-                      <Input
-                        id="contactEmail"
-                        type="text"
-                        value={project.contactEmail || ""}
-                        onChange={(e) => updateField("contactEmail", e.target.value)}
-                        placeholder="merchant@example.com, ops@example.com"
-                        className="h-9"
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Multiple emails, comma-separated — magic links and notifications go to all.
-                      </p>
-                    </div>
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="mid" className="text-xs font-medium text-muted-foreground">
+                    {getLabel("field_mid")} *
+                  </Label>
+                  <Input
+                    id="mid"
+                    value={project.mid}
+                    onChange={(e) => updateField("mid", e.target.value)}
+                    placeholder={`Enter ${getLabel("field_mid")}`}
+                  />
                 </div>
               </div>
 
-              {/* Project Configuration */}
-              <div className="rounded-lg border border-[#E2E8F0] overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-primary/[0.06] border-b border-[#E2E8F0]">
-                  <Layers className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-[13px] font-semibold text-primary">Project Configuration</span>
+              <div className="space-y-1.5">
+                <Label htmlFor="contactEmail" className="text-xs font-medium text-muted-foreground">
+                  {getLabel("field_contact_email")} *
+                </Label>
+                <Input
+                  id="contactEmail"
+                  type="text"
+                  value={project.contactEmail || ""}
+                  onChange={(e) => updateField("contactEmail", e.target.value)}
+                  placeholder="merchant@example.com, ops@example.com"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Required. Add multiple emails separated by commas — magic links, notifications,
+                  and Gmail lookups will go to all of them.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="platform" className="text-xs font-medium text-muted-foreground">
+                    {getLabel("field_platform")}
+                  </Label>
+                  <Select
+                    value={project.platform}
+                    onValueChange={(v) => updateField("platform", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-popover">
+                      {PLATFORM_OPTIONS.map((opt) => (
+                        <SelectItem key={opt} value={opt}>
+                          {opt}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="bg-white divide-y divide-[#E2E8F0]">
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_platform")}
-                    </label>
-                    <Select
-                      value={project.platform}
-                      onValueChange={(v) => updateField("platform", v)}
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-popover">
-                        {PLATFORM_OPTIONS.map((opt) => (
-                          <SelectItem key={opt} value={opt}>
-                            {opt}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="category" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_category")}
-                    </label>
-                    <Input
-                      id="category"
-                      value={project.category}
-                      onChange={(e) => updateField("category", e.target.value)}
-                      placeholder={`Enter ${getLabel("field_category").toLowerCase()}`}
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_integration_type")}
-                    </label>
-                    <Select
-                      value={project.integrationType}
-                      onValueChange={(v) => updateField("integrationType", v)}
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-popover">
-                        {INTEGRATION_TYPE_OPTIONS.map((opt) => (
-                          <SelectItem key={opt} value={opt}>
-                            {opt}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="pgOnboarding" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_pg_onboarding")}
-                    </label>
-                    <Input
-                      id="pgOnboarding"
-                      value={project.pgOnboarding}
-                      onChange={(e) => updateField("pgOnboarding", e.target.value)}
-                      placeholder={`Enter ${getLabel("field_pg_onboarding").toLowerCase()}`}
-                      className="h-9"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">
+                    {getLabel("field_category")}
+                  </Label>
+                  <Input
+                    id="category"
+                    value={project.category}
+                    onChange={(e) => updateField("category", e.target.value)}
+                    placeholder={`Enter ${getLabel("field_category").toLowerCase()}`}
+                  />
                 </div>
               </div>
 
-              {/* Financials */}
-              <div className="rounded-lg border border-[#E2E8F0] overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-primary/[0.06] border-b border-[#E2E8F0]">
-                  <DollarSign className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-[13px] font-semibold text-primary">Financials</span>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="arr" className="text-xs font-medium text-muted-foreground">
+                    {getLabel("field_arr")}
+                  </Label>
+                  <Input
+                    id="arr"
+                    type="number"
+                    step="0.01"
+                    value={project.arr}
+                    onChange={(e) => updateField("arr", parseFloat(e.target.value) || 0)}
+                  />
                 </div>
-                <div className="bg-white divide-y divide-[#E2E8F0]">
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="arr" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_arr")}
-                    </label>
-                    <Input
-                      id="arr"
-                      type="number"
-                      step="0.01"
-                      value={project.arr}
-                      onChange={(e) => updateField("arr", parseFloat(e.target.value) || 0)}
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="txnsPerDay" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_txns_per_day")}
-                    </label>
-                    <Input
-                      id="txnsPerDay"
-                      type="number"
-                      value={project.txnsPerDay}
-                      onChange={(e) => updateField("txnsPerDay", parseInt(e.target.value) || 0)}
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="aov" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_aov")}
-                    </label>
-                    <Input
-                      id="aov"
-                      type="number"
-                      value={project.aov}
-                      onChange={(e) => updateField("aov", parseInt(e.target.value) || 0)}
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="goLivePercent" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_go_live_percent")}
-                    </label>
-                    <Input
-                      id="goLivePercent"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={project.goLivePercent || 0}
-                      onChange={(e) => updateField("goLivePercent", Number(e.target.value))}
-                      placeholder="0"
-                      className="h-9"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="txnsPerDay" className="text-xs font-medium text-muted-foreground">
+                    {getLabel("field_txns_per_day")}
+                  </Label>
+                  <Input
+                    id="txnsPerDay"
+                    type="number"
+                    value={project.txnsPerDay}
+                    onChange={(e) => updateField("txnsPerDay", parseInt(e.target.value) || 0)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="aov" className="text-xs font-medium text-muted-foreground">
+                    {getLabel("field_aov")}
+                  </Label>
+                  <Input
+                    id="aov"
+                    type="number"
+                    value={project.aov}
+                    onChange={(e) => updateField("aov", parseInt(e.target.value) || 0)}
+                  />
                 </div>
               </div>
 
-              {/* Team */}
-              <div className="rounded-lg border border-[#E2E8F0] overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-primary/[0.06] border-b border-[#E2E8F0]">
-                  <User className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-[13px] font-semibold text-primary">Team</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="salesSpoc" className="text-xs font-medium text-muted-foreground">
+                    {getLabel("field_sales_spoc")}
+                  </Label>
+                  <Input
+                    id="salesSpoc"
+                    value={project.salesSpoc}
+                    onChange={(e) => updateField("salesSpoc", e.target.value)}
+                    placeholder={`Enter ${getLabel("field_sales_spoc").toLowerCase()}`}
+                  />
                 </div>
-                <div className="bg-white divide-y divide-[#E2E8F0]">
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="salesSpoc" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_sales_spoc")}
-                    </label>
-                    <Input
-                      id="salesSpoc"
-                      value={project.salesSpoc}
-                      onChange={(e) => updateField("salesSpoc", e.target.value)}
-                      placeholder={`Enter ${getLabel("field_sales_spoc").toLowerCase()}`}
-                      className="h-9"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="integrationType"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    {getLabel("field_integration_type")}
+                  </Label>
+                  <Select
+                    value={project.integrationType}
+                    onValueChange={(v) => updateField("integrationType", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-popover">
+                      {INTEGRATION_TYPE_OPTIONS.map((opt) => (
+                        <SelectItem key={opt} value={opt}>
+                          {opt}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
-              {/* Checklist Set */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="pgOnboarding"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    {getLabel("field_pg_onboarding")}
+                  </Label>
+                  <Input
+                    id="pgOnboarding"
+                    value={project.pgOnboarding}
+                    onChange={(e) => updateField("pgOnboarding", e.target.value)}
+                    placeholder={`Enter ${getLabel("field_pg_onboarding").toLowerCase()}`}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="goLivePercent"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    {getLabel("field_go_live_percent")}
+                  </Label>
+                  <Input
+                    id="goLivePercent"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={project.goLivePercent || 0}
+                    onChange={(e) => updateField("goLivePercent", Number(e.target.value))}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
               {sets.length > 0 && (
                 <div className="space-y-1.5 rounded-md border border-dashed border-border bg-muted/30 p-3">
                   <div className="flex items-center gap-1.5">
@@ -528,132 +504,116 @@ export const AddProjectDialog = ({ open, onOpenChange, onSave }: AddProjectDialo
             </TabsContent>
 
             <TabsContent value="links" className="space-y-3">
-              <div className="rounded-lg border border-[#E2E8F0] overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-primary/[0.06] border-b border-[#E2E8F0]">
-                  <Link2 className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-[13px] font-semibold text-primary">Documents</span>
-                </div>
-                <div className="bg-white divide-y divide-[#E2E8F0]">
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="brandUrl" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_brand_url")}
-                    </label>
-                    <Input
-                      id="brandUrl"
-                      type="url"
-                      value={project.links.brandUrl}
-                      onChange={(e) => updateLinks("brandUrl", e.target.value)}
-                      placeholder="https://www.example.com"
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="jiraLink" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_jira_link")}
-                    </label>
-                    <Input
-                      id="jiraLink"
-                      type="url"
-                      value={project.links.jiraLink || ""}
-                      onChange={(e) => updateLinks("jiraLink", e.target.value)}
-                      placeholder="https://jira.atlassian.net/..."
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="brdLink" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_brd_link")}
-                    </label>
-                    <Input
-                      id="brdLink"
-                      type="url"
-                      value={project.links.brdLink || ""}
-                      onChange={(e) => updateLinks("brdLink", e.target.value)}
-                      placeholder="https://docs.google.com/..."
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="mintChecklistLink" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_mint_checklist_link")}
-                    </label>
-                    <Input
-                      id="mintChecklistLink"
-                      type="url"
-                      value={project.links.mintChecklistLink || ""}
-                      onChange={(e) => updateLinks("mintChecklistLink", e.target.value)}
-                      placeholder="https://docs.google.com/..."
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="integrationChecklistLink" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_integration_checklist_link")}
-                    </label>
-                    <Input
-                      id="integrationChecklistLink"
-                      type="url"
-                      value={project.links.integrationChecklistLink || ""}
-                      onChange={(e) => updateLinks("integrationChecklistLink", e.target.value)}
-                      placeholder="https://docs.google.com/..."
-                      className="h-9"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label htmlFor="sowLink" className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_sow_link")}
-                    </label>
-                    <Input
-                      id="sowLink"
-                      type="url"
-                      value={project.links.sowLink || ""}
-                      onChange={(e) => updateLinks("sowLink", e.target.value)}
-                      placeholder="https://docs.google.com/..."
-                      className="h-9"
-                    />
-                  </div>
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="brandUrl" className="text-xs font-medium text-muted-foreground">
+                  {getLabel("field_brand_url")}
+                </Label>
+                <Input
+                  id="brandUrl"
+                  type="url"
+                  value={project.links.brandUrl}
+                  onChange={(e) => updateLinks("brandUrl", e.target.value)}
+                  placeholder="https://www.example.com"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="jiraLink" className="text-xs font-medium text-muted-foreground">
+                  {getLabel("field_jira_link")}
+                </Label>
+                <Input
+                  id="jiraLink"
+                  type="url"
+                  value={project.links.jiraLink || ""}
+                  onChange={(e) => updateLinks("jiraLink", e.target.value)}
+                  placeholder="https://jira.atlassian.net/..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="brdLink" className="text-xs font-medium text-muted-foreground">
+                  {getLabel("field_brd_link")}
+                </Label>
+                <Input
+                  id="brdLink"
+                  type="url"
+                  value={project.links.brdLink || ""}
+                  onChange={(e) => updateLinks("brdLink", e.target.value)}
+                  placeholder="https://docs.google.com/..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="mintChecklistLink"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  {getLabel("field_mint_checklist_link")}
+                </Label>
+                <Input
+                  id="mintChecklistLink"
+                  type="url"
+                  value={project.links.mintChecklistLink || ""}
+                  onChange={(e) => updateLinks("mintChecklistLink", e.target.value)}
+                  placeholder="https://docs.google.com/..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="integrationChecklistLink"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  {getLabel("field_integration_checklist_link")}
+                </Label>
+                <Input
+                  id="integrationChecklistLink"
+                  type="url"
+                  value={project.links.integrationChecklistLink || ""}
+                  onChange={(e) => updateLinks("integrationChecklistLink", e.target.value)}
+                  placeholder="https://docs.google.com/..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="sowLink" className="text-xs font-medium text-muted-foreground">
+                  {getLabel("field_sow_link")}
+                </Label>
+                <Input
+                  id="sowLink"
+                  type="url"
+                  value={project.links.sowLink || ""}
+                  onChange={(e) => updateLinks("sowLink", e.target.value)}
+                  placeholder="https://docs.google.com/..."
+                />
               </div>
             </TabsContent>
 
             <TabsContent value="dates" className="space-y-3">
-              <div className="rounded-lg border border-[#E2E8F0] overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-primary/[0.06] border-b border-[#E2E8F0]">
-                  <Calendar className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-[13px] font-semibold text-primary">Project Dates</span>
-                </div>
-                <div className="bg-white divide-y divide-[#E2E8F0]">
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_kick_off_date")}
-                    </label>
-                    <DatePickerField
-                      value={project.dates.kickOffDate}
-                      onChange={(v) => updateDates("kickOffDate", v)}
-                      placeholder="Select kick-off date"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_expected_go_live_date")}
-                    </label>
-                    <DatePickerField
-                      value={project.dates.expectedGoLiveDate || ""}
-                      onChange={(v) => updateDates("expectedGoLiveDate", v)}
-                      placeholder="Select expected go-live date"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[35%_65%] items-center px-4 py-2">
-                    <label className="text-xs font-medium text-muted-foreground">
-                      {getLabel("field_actual_go_live_date")}
-                    </label>
-                    <DatePickerField
-                      value={project.dates.goLiveDate || ""}
-                      onChange={(v) => updateDates("goLiveDate", v)}
-                      placeholder="Select go-live date"
-                    />
-                  </div>
-                </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {getLabel("field_kick_off_date")}
+                </Label>
+                <DatePickerField
+                  value={project.dates.kickOffDate}
+                  onChange={(v) => updateDates("kickOffDate", v)}
+                  placeholder="Select kick-off date"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {getLabel("field_expected_go_live_date")}
+                </Label>
+                <DatePickerField
+                  value={project.dates.expectedGoLiveDate || ""}
+                  onChange={(v) => updateDates("expectedGoLiveDate", v)}
+                  placeholder="Select expected go-live date"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {getLabel("field_actual_go_live_date")}
+                </Label>
+                <DatePickerField
+                  value={project.dates.goLiveDate || ""}
+                  onChange={(v) => updateDates("goLiveDate", v)}
+                  placeholder="Select go-live date"
+                />
               </div>
             </TabsContent>
 
