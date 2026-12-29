@@ -370,6 +370,11 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
               onApprove={(callId, o) => void chat.approve(m.id, callId, o)}
               onCancel={(callId) => chat.cancel(m.id, callId)}
               onUndo={(callId) => void chat.undo(m.id, callId)}
+              onEdit={(text) => {
+                const pending = m.actions?.filter((a) => a.status === "pending" || a.status === "previewing") || [];
+                pending.forEach((a) => chat.cancel(m.id, a.callId));
+                void chat.send(text);
+              }}
             />
           ))}
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Check,
@@ -8,7 +8,9 @@ import {
   Copy,
   FileSpreadsheet,
   Loader2,
+  Pencil,
   RotateCcw,
+  SendHorizontal,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
@@ -29,6 +31,7 @@ interface Props {
   onApprove: (callId: string, overrides?: Record<string, any>) => void;
   onCancel: (callId: string) => void;
   onUndo: (callId: string) => void;
+  onEdit?: (text: string) => void;
 }
 
 /* ── Thinking block ─────────────────────────────────────────────────── */
@@ -130,13 +133,18 @@ const PermissionPrompt = ({
   onApprove,
   onCancel,
   onUndo,
+  onEdit,
 }: {
   action: BuddyAction;
   onApprove: (overrides?: Record<string, any>) => void;
   onCancel: () => void;
   onUndo: () => void;
+  onEdit?: (text: string) => void;
 }) => {
   const [expanded, setExpanded] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [editText, setEditText] = useState("");
+  const editRef = useRef<HTMLInputElement>(null);
   const p = action.preview;
   const hasDetail = p && (
     p.rows.length > 0 ||
@@ -144,6 +152,18 @@ const PermissionPrompt = ({
     p.email ||
     p.warnings?.length
   );
+
+  useEffect(() => {
+    if (editing) editRef.current?.focus();
+  }, [editing]);
+
+  const submitEdit = () => {
+    const text = editText.trim();
+    if (!text || !onEdit) return;
+    setEditing(false);
+    setEditText("");
+    onEdit(text);
+  };
 
   if (action.status === "previewing") {
     return (
@@ -201,25 +221,78 @@ const PermissionPrompt = ({
             onUndo={onUndo}
             inline
           />
+          {onEdit && action.status === "pending" && !editing && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Pencil className="h-3 w-3" />
+              Edit instructions
+            </button>
+          )}
         </div>
       )}
 
       {!expanded && action.status === "pending" && (
-        <div className="flex items-center gap-2 border-t border-border/50 px-3 py-2">
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onApprove(); }}
-            className="rounded-md bg-foreground px-3 py-1 text-xs font-medium text-background hover:bg-foreground/90 transition-colors"
-          >
-            Allow
-          </button>
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onCancel(); }}
-            className="rounded-md px-3 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
-          >
-            Deny
-          </button>
+        <div className="border-t border-border/50 px-3 py-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onApprove(); }}
+              className="rounded-md bg-foreground px-3 py-1 text-xs font-medium text-background hover:bg-foreground/90 transition-colors"
+            >
+              Allow
+            </button>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onCancel(); }}
+              className="rounded-md px-3 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Deny
+            </button>
+            {onEdit && !editing && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setEditing(true); }}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Pencil className="h-3 w-3" />
+                Edit
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Inline edit input */}
+      {editing && action.status === "pending" && (
+        <div className="border-t border-border/50 px-3 py-2">
+          <div className="flex items-center gap-2">
+            <input
+              ref={editRef}
+              type="text"
+              value={editText}
+              onChange={(e) => setEditText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") submitEdit();
+                if (e.key === "Escape") { setEditing(false); setEditText(""); }
+              }}
+              placeholder="Tell Buddy what to change instead…"
+              className="min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+            <button
+              type="button"
+              onClick={submitEdit}
+              disabled={!editText.trim()}
+              className="rounded-md bg-foreground p-1.5 text-background hover:bg-foreground/90 disabled:opacity-30 transition-colors"
+            >
+              <SendHorizontal className="h-3 w-3" />
+            </button>
+          </div>
+          <p className="mt-1 text-2xs text-muted-foreground/60">
+            Cancels this action and sends your instruction to Buddy
+          </p>
         </div>
       )}
     </div>
@@ -237,6 +310,7 @@ export const MessageView = ({
   onApprove,
   onCancel,
   onUndo,
+  onEdit,
 }: Props) => {
   const navigate = useNavigate();
   const [hovered, setHovered] = useState(false);
@@ -359,6 +433,7 @@ export const MessageView = ({
                 onApprove={(o) => onApprove(a.callId, o)}
                 onCancel={() => onCancel(a.callId)}
                 onUndo={() => onUndo(a.callId)}
+                onEdit={onEdit}
               />
             ))}
           </div>
