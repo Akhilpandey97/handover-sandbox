@@ -522,210 +522,355 @@ export const MonthlyGoLiveTracker = ({
     </div>
   );
 
-  // ── Grouped view ─────────────────────────────────────────────
-  // Build groups from the full project list (projectsOverride) so the view
-  // isn't scoped to a single month.
-  const today = useMemo(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }, []);
-
-  const endOfWeek = useMemo(() => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + (7 - d.getDay()));
-    return d;
-  }, [today]);
-
-  const next30 = useMemo(() => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + 30);
-    return d;
-  }, [today]);
-
-  type GoLiveRow = {
-    id: string;
-    name: string;
-    date: Date;
-    dateStr: string;
-    daysFromToday: number;
-    subtitle: string;
-    ownerName: string | null;
-    ownerInitials: string;
-    state: string;
-    stateLabel: string;
-    arr: number;
-  };
-
-  const groups = useMemo(() => {
-    const source = projectsOverride || fullProjects;
-    const query = searchQuery.trim().toLowerCase();
-    const rows: GoLiveRow[] = [];
-
-    for (const p of source) {
-      if (p.archived) continue;
-      if (p.projectState === "live") continue;
-      const egl = p.dates?.expectedGoLiveDate;
-      if (!egl) continue;
-      if (query && !p.merchantName.toLowerCase().includes(query)) continue;
-
-      const d = new Date(egl);
-      d.setHours(0, 0, 0, 0);
-      const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
-      const stage = funnelStageLabels[getProjectFunnelStage(p)] || "";
-      const blocker = insights[p.id]?.blocker;
-      const subtitle = blocker || stage || "";
-      const ownerName = p.assignedOwnerName || null;
-      const initials = ownerName
-        ? ownerName.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()
-        : "";
-
-      rows.push({
-        id: p.id,
-        name: p.merchantName,
-        date: d,
-        dateStr: egl,
-        daysFromToday: diff,
-        subtitle,
-        ownerName,
-        ownerInitials: initials,
-        state: p.projectState,
-        stateLabel: projectStateLabels[p.projectState as keyof typeof projectStateLabels] || p.projectState,
-        arr: p.arr || 0,
-      });
-    }
-
-    rows.sort((a, b) => a.date.getTime() - b.date.getTime());
-
-    const late: GoLiveRow[] = [];
-    const thisWeek: GoLiveRow[] = [];
-    const next30Days: GoLiveRow[] = [];
-    const later: GoLiveRow[] = [];
-
-    for (const r of rows) {
-      if (r.date < today) late.push(r);
-      else if (r.date <= endOfWeek) thisWeek.push(r);
-      else if (r.date <= next30) next30Days.push(r);
-      else later.push(r);
-    }
-
-    return [
-      { key: "late", label: "Late", rows: late, tone: "text-destructive" },
-      { key: "this-week", label: "This week", rows: thisWeek, tone: "text-foreground" },
-      { key: "next-30", label: "Next 30 days", rows: next30Days, tone: "text-foreground" },
-      { key: "later", label: "Later", rows: later, tone: "text-foreground" },
-    ].filter((g) => g.rows.length > 0);
-  }, [projectsOverride, fullProjects, searchQuery, today, endOfWeek, next30, insights, funnelStages]);
-
-  const STATE_PILL: Record<string, string> = {
-    in_progress: "border-primary/30 text-primary bg-primary/5",
-    not_started: "border-border text-muted-foreground bg-muted/30",
-    blocked: "border-destructive/30 text-destructive bg-destructive/5",
-    on_hold: "border-warning/30 text-warning-strong bg-warning/5",
-  };
-
-  const fmtDate = (d: Date) => {
-    return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  };
-
-  const fmtDays = (days: number, isLate: boolean) => {
-    if (days === 0) return "today";
-    if (isLate) return `${Math.abs(days)} day${Math.abs(days) !== 1 ? "s" : ""} late`;
-    return `in ${days} day${days !== 1 ? "s" : ""}`;
-  };
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {toolbarContainer ? createPortal(toolbar, toolbarContainer) : toolbar}
-      <div className="min-h-0 flex-1 overflow-auto px-2 py-3 space-y-4">
-        {loading && groups.length === 0 && (
-          <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-            Loading…
-          </div>
-        )}
-        {!loading && groups.length === 0 && (
-          <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-            No upcoming go-lives.
-          </div>
-        )}
-        {groups.map((group) => {
-          const totalArr = group.rows.reduce((s, r) => s + r.arr, 0);
-          const isLate = group.key === "late";
-          return (
-            <div
-              key={group.key}
-              className="rounded-xl border border-border bg-card overflow-hidden"
+      <Card className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+        <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+          <div className="min-h-0 flex-1 overflow-auto">
+            <Table
+              wrapperClassName="rounded-none border-0 bg-transparent backdrop-blur-none overflow-visible"
+              className="text-xs w-full [&_td]:py-2 [&_td]:align-middle"
             >
-              {/* Group header */}
-              <div className="flex items-center justify-between px-5 py-3">
-                <h3 className="text-base font-bold text-foreground">{group.label}</h3>
-                <div className="flex items-center gap-3 text-sm">
-                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-primary/10 px-2 text-xs font-semibold text-primary tabular-nums">
-                    {group.rows.length}
-                  </span>
-                  <span className="text-muted-foreground tabular-nums">
-                    ₹{formatArrCr(totalArr)} MRR
-                  </span>
-                </div>
-              </div>
-
-              {/* Rows */}
-              <div className="divide-y divide-border/50">
-                {group.rows.map((row) => (
-                  <button
-                    key={row.id}
-                    type="button"
-                    onClick={() => navigate({ to: "/projects/$projectId", params: { projectId: row.id } })}
-                    className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-muted/40"
-                  >
-                    {/* Date */}
-                    <div className="w-24 shrink-0">
-                      <p className={cn("text-sm font-semibold tabular-nums", isLate ? "text-destructive" : "text-foreground")}>
-                        {fmtDate(row.date)}
-                      </p>
-                      <p className={cn("text-xs tabular-nums", isLate ? "text-destructive/70" : "text-muted-foreground")}>
-                        {fmtDays(row.daysFromToday, isLate)}
-                      </p>
-                    </div>
-
-                    {/* Name + subtitle */}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-foreground truncate">{row.name}</p>
-                      {row.subtitle && (
-                        <p className="text-xs text-muted-foreground truncate">{row.subtitle}</p>
-                      )}
-                    </div>
-
-                    {/* Owner */}
-                    <div className="flex items-center gap-2 shrink-0 w-40">
-                      {row.ownerName ? (
-                        <>
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground">
-                            {row.ownerInitials}
-                          </span>
-                          <span className="text-sm text-foreground truncate">{row.ownerName}</span>
-                        </>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">Unassigned</span>
-                      )}
-                    </div>
-
-                    {/* State */}
-                    <span
+              <TableHeader className="sticky top-0 z-10 bg-card table-header-tint">
+                <TableRow className="hover:bg-muted/40 border-b">
+                  <SortableHeader
+                    label={getLabel("field_merchant_name")}
+                    active={sortField === "merchantName"}
+                    dir={sortDir}
+                    onSort={() => toggleSort("merchantName")}
+                    className="min-w-[180px]"
+                  />
+                  {visibleColumns.map((key) => {
+                    const dragProps = {
+                      draggable: true,
+                      onDragStart: () => handleColDragStart(key),
+                      onDragOver: (e: React.DragEvent) => {
+                        e.preventDefault();
+                        handleColDragOver(key);
+                      },
+                      onDragEnd: handleColDragEnd,
+                      style: {
+                        cursor: "grab",
+                        opacity: draggedCol === key ? 0.5 : 1,
+                      } as React.CSSProperties,
+                    };
+                    const SORTABLE = {
+                      arr: "arr",
+                      stage: "stage",
+                      confidence: "confidence",
+                      owner: "owner",
+                      expected: "expected",
+                    } as Record<string, string>;
+                    if (SORTABLE[key]) {
+                      const col = ALL_COLUMNS.find((c) => c.key === key);
+                      return (
+                        <SortableHeader
+                          key={key}
+                          label={col?.label || key}
+                          active={sortField === SORTABLE[key]}
+                          dir={sortDir}
+                          onSort={() => toggleSort(SORTABLE[key])}
+                          align={key === "arr" ? "right" : "left"}
+                          className="whitespace-nowrap"
+                          {...dragProps}
+                        />
+                      );
+                    }
+                    const col = ALL_COLUMNS.find((c) => c.key === key);
+                    const extraClass =
+                      key === "blocker"
+                        ? "min-w-[240px] max-w-[340px]"
+                        : key === "blocked_on" || key === "deadline"
+                          ? "min-w-[100px]"
+                          : key === "owner"
+                            ? "min-w-[140px]"
+                            : "";
+                    return (
+                      <TableHead
+                        key={key}
+                        className={cn(
+                          "h-auto py-2 px-3 font-semibold whitespace-nowrap text-foreground",
+                          extraClass,
+                        )}
+                        {...dragProps}
+                      >
+                        {col?.label || key}
+                      </TableHead>
+                    );
+                  })}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={visibleColCount}
+                      className="text-center text-muted-foreground py-8"
+                    >
+                      Loading…
+                    </TableCell>
+                  </TableRow>
+                )}
+                {!loading && sortedRows.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={visibleColCount}
+                      className="text-center text-muted-foreground py-8"
+                    >
+                      No projects for {ymToLabel(month)}.
+                    </TableCell>
+                  </TableRow>
+                )}
+                {sortedRows.map((p) => {
+                  const i = insights[p.id];
+                  const isBlocked =
+                    p.project_state === "blocked" || i?.confidence?.toLowerCase() === "low";
+                  const conf = i?.confidence || "";
+                  const blockerText = i?.blocker || "";
+                  const isUrl = /^https?:\/\//i.test(blockerText);
+                  const stage = stageOf(p.id);
+                  return (
+                    <TableRow
+                      key={p.id}
+                      onClick={() => openProjectInNewTab(p.id, "go-live")}
                       className={cn(
-                        "shrink-0 rounded-md border px-3 py-1 text-xs font-medium",
-                        STATE_PILL[row.state] || "border-border text-muted-foreground",
+                        "cursor-pointer hover:bg-muted/40",
+                        isBlocked && "bg-destructive/40",
                       )}
                     >
-                      {row.stateLabel}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                      <TableCell
+                        className={cn(
+                          "font-medium whitespace-nowrap",
+                          isBlocked && "text-destructive-strong",
+                        )}
+                        title={p.merchant_name}
+                      >
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openProjectInNewTab(p.id, "go-live");
+                          }}
+                          className="max-w-[220px] truncate text-left hover:text-primary hover:underline cursor-pointer"
+                        >
+                          {p.merchant_name}
+                        </button>
+                        <RiskBadge
+                          projectId={p.id}
+                          verdict={riskVerdicts[p.id]}
+                          className="ml-1.5 align-middle"
+                        />
+                      </TableCell>
+                      {visibleColumns.map((key) => {
+                        switch (key) {
+                          case "arr":
+                            return (
+                              <TableCell
+                                key="arr"
+                                className="text-right tabular-nums whitespace-nowrap"
+                              >
+                                {p.arr != null ? formatArrCr(p.arr) : "—"}
+                              </TableCell>
+                            );
+                          case "stage":
+                            return (
+                              <TableCell key="stage" className="whitespace-nowrap">
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium",
+                                    STAGE_BADGE[stage] || "bg-navy text-navy-foreground",
+                                  )}
+                                >
+                                  {funnelStageLabels[stage] || "—"}
+                                </span>
+                              </TableCell>
+                            );
+                          case "status":
+                            return (
+                              <TableCell key="status" className="whitespace-nowrap">
+                                {projectStateLabels[
+                                  p.project_state as keyof typeof projectStateLabels
+                                ] || "—"}
+                              </TableCell>
+                            );
+                          case "blocker":
+                            return (
+                              <TableCell key="blocker" className="align-top max-w-[340px]">
+                                {isUrl ? (
+                                  <a
+                                    href={blockerText.split(" ")[0]}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 underline break-all"
+                                  >
+                                    <span>
+                                      {blockerText
+                                        .split(" — ")[0]
+                                        .replace(/^https?:\/\/[^/]+\/browse\//, "")}
+                                    </span>
+                                    <ExternalLink className="h-3 w-3 shrink-0" />
+                                  </a>
+                                ) : (
+                                  <textarea
+                                    value={blockerText}
+                                    ref={(el) => {
+                                      if (el) {
+                                        el.style.height = "auto";
+                                        el.style.height = `${el.scrollHeight}px`;
+                                      }
+                                    }}
+                                    onChange={(e) => {
+                                      setInsights((prev) => ({
+                                        ...prev,
+                                        [p.id]: {
+                                          ...(prev[p.id] || ({} as any)),
+                                          blocker: e.target.value,
+                                        },
+                                      }));
+                                      e.currentTarget.style.height = "auto";
+                                      e.currentTarget.style.height =
+                                        e.currentTarget.scrollHeight + "px";
+                                    }}
+                                    onBlur={(e) => updateInsight(p.id, "blocker", e.target.value)}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="w-full min-h-[28px] resize-none whitespace-pre-wrap break-words border-0 bg-transparent focus-visible:ring-1 px-2 py-1 text-xs leading-4 rounded-sm overflow-hidden"
+                                    placeholder="—"
+                                    rows={1}
+                                  />
+                                )}
+                              </TableCell>
+                            );
+                          case "blocked_on":
+                            return (
+                              <TableCell key="blocked_on" className="align-top">
+                                <textarea
+                                  value={i?.blocked_on || ""}
+                                  onChange={(e) => {
+                                    setInsights((prev) => ({
+                                      ...prev,
+                                      [p.id]: {
+                                        ...(prev[p.id] || ({} as any)),
+                                        blocked_on: e.target.value,
+                                      },
+                                    }));
+                                    e.currentTarget.style.height = "auto";
+                                    e.currentTarget.style.height =
+                                      e.currentTarget.scrollHeight + "px";
+                                  }}
+                                  onBlur={(e) => updateInsight(p.id, "blocked_on", e.target.value)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="w-full min-h-[28px] resize-none whitespace-pre-wrap break-words border-0 bg-transparent focus-visible:ring-1 px-2 py-1 text-xs leading-4 rounded-sm overflow-hidden"
+                                  placeholder="—"
+                                  rows={1}
+                                />
+                              </TableCell>
+                            );
+                          case "deadline":
+                            return (
+                              <TableCell key="deadline" className="align-top">
+                                <textarea
+                                  value={i?.deadline || ""}
+                                  onChange={(e) => {
+                                    setInsights((prev) => ({
+                                      ...prev,
+                                      [p.id]: {
+                                        ...(prev[p.id] || ({} as any)),
+                                        deadline: e.target.value,
+                                      },
+                                    }));
+                                    e.currentTarget.style.height = "auto";
+                                    e.currentTarget.style.height =
+                                      e.currentTarget.scrollHeight + "px";
+                                  }}
+                                  onBlur={(e) => updateInsight(p.id, "deadline", e.target.value)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="w-full min-h-[28px] resize-none whitespace-pre-wrap break-words border-0 bg-transparent focus-visible:ring-1 px-2 py-1 text-xs leading-4 rounded-sm overflow-hidden"
+                                  placeholder="—"
+                                  rows={1}
+                                />
+                              </TableCell>
+                            );
+                          case "confidence":
+                            return (
+                              <TableCell
+                                key="confidence"
+                                className="whitespace-nowrap"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Select
+                                  value={conf}
+                                  onValueChange={(v) => updateInsight(p.id, "confidence", v)}
+                                >
+                                  <SelectTrigger
+                                    className={cn(
+                                      "h-7 border-0 bg-transparent w-[100px] px-2",
+                                      conf && CONF_BADGE[conf],
+                                      conf && "rounded-md font-medium",
+                                    )}
+                                  >
+                                    <SelectValue placeholder="—" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="High">High</SelectItem>
+                                    <SelectItem value="Medium">Medium</SelectItem>
+                                    <SelectItem value="Low">Low</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </TableCell>
+                            );
+                          case "owner":
+                            return (
+                              <TableCell
+                                key="owner"
+                                className="whitespace-nowrap"
+                                title={owners[p.assigned_owner || ""] || ""}
+                              >
+                                <div className="max-w-[160px] truncate">
+                                  {owners[p.assigned_owner || ""] || "—"}
+                                </div>
+                              </TableCell>
+                            );
+                          case "expected":
+                            return (
+                              <TableCell key="expected" className="whitespace-nowrap tabular-nums">
+                                {dateLabel(p.expected_go_live_date)}
+                                {fullProjects.find((fp) => fp.id === p.id)?.dates
+                                  ?.expectedGoLiveDateIsDerived && (
+                                  <span
+                                    className="ml-1 text-2xs text-muted-foreground"
+                                    title="Estimated from the latest checklist due date — no go-live date has been set on this project"
+                                  >
+                                    est.
+                                  </span>
+                                )}
+                              </TableCell>
+                            );
+                          default: {
+                            if (key.startsWith("custom_field_")) {
+                              const cfId = key.replace("custom_field_", "");
+                              return (
+                                <TableCell key={key} className="whitespace-nowrap">
+                                  {customValuesMap[p.id]?.[cfId] || "—"}
+                                </TableCell>
+                              );
+                            }
+                            return (
+                              <TableCell key={key} className="whitespace-nowrap">
+                                {systemValue(p.id, key)}
+                              </TableCell>
+                            );
+                          }
+                        }
+                      })}
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
 
       {editingProject && (
         <EditProjectDialog
