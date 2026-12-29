@@ -147,6 +147,27 @@ export function buildReadToolDefs(stageSlugs?: string[]) {
       },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "list_proposals",
+      description:
+        "Buddy agent proposals waiting for review (or recently resolved). Shows what the background agents found and suggested. Use when the user asks about pending changes, proposals, what agents recommend, or agent activity.",
+      parameters: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["open", "applied", "dismissed"],
+            description: "Filter by status (default: open)",
+          },
+          project_id: { type: "string", description: "Filter to one project" },
+          agent_name: { type: "string", description: "Filter to one agent (delivery, intake, quality)" },
+          limit: { type: "number", description: "Max rows to return (default 20)" },
+        },
+      },
+    },
+  },
   ];
 }
 
@@ -671,6 +692,62 @@ async function getEmails(
   };
 }
 
+async function listProposals(
+  caller: BuddyCaller,
+  args: Record<string, any>,
+): Promise<ReadToolResult> {
+  const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50);
+  const status = args.status || "open";
+
+  let q = caller.client
+    .from("buddy_proposals" as any)
+    .select("id, project_id, agent_name, title, detail, action_name, action_params, before_label, after_label, checks, status, resolved_by, resolved_at, created_at")
+    .eq("tenant_id", caller.tenantId)
+    .eq("status", status)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (args.project_id) q = q.eq("project_id", args.project_id);
+  if (args.agent_name) q = q.eq("agent_name", args.agent_name);
+
+  const { data, error } = await q;
+  if (error) throw error;
+
+  const rows = (data || []) as any[];
+  const projectIds = [...new Set(rows.map((r: any) => r.project_id).filter(Boolean))];
+  const projectNameMap = new Map<string, string>();
+  if (projectIds.length > 0) {
+    const { data: projects } = await caller.client
+      .from("projects")
+      .select("id, merchant_name")
+      .eq("tenant_id", caller.tenantId)
+      .in("id", projectIds);
+    for (const p of (projects || []) as any[]) projectNameMap.set(p.id, p.merchant_name);
+  }
+
+  const proposals = rows.map((r: any) => ({
+    id: r.id,
+    project: projectNameMap.get(r.project_id) || r.project_id,
+    project_id: r.project_id,
+    agent: r.agent_name,
+    title: r.title,
+    detail: clampText(r.detail, 200),
+    action: r.action_name,
+    before: r.before_label,
+    after: r.after_label,
+    checks: r.checks,
+    status: r.status,
+    created: r.created_at,
+    ...(r.resolved_at ? { resolved_at: r.resolved_at } : {}),
+  }));
+
+  return {
+    step: `Found ${proposals.length} ${status} proposal(s)`,
+    data: { proposals, total: proposals.length },
+    sources: [{ kind: "data" as const, label: "Agent proposals" }],
+  };
+}
+
 export async function runReadTool(
   caller: BuddyCaller,
   name: string,
@@ -690,6 +767,8 @@ export async function runReadTool(
         return await getActivityLog(caller, args);
       case "get_emails":
         return await getEmails(caller, args);
+      case "list_proposals":
+        return await listProposals(caller, args);
       default:
         return {
           step: `Unknown tool ${name}`,

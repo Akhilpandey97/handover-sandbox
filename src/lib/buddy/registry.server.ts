@@ -4,6 +4,7 @@ import {
 } from "@/lib/buddy/actions.server";
 import { MORE_ACTIONS, MORE_ACTION_TOOL_DEFS } from "@/lib/buddy/more-actions.server";
 import { SETUP_ACTIONS, SETUP_ACTION_TOOL_DEFS } from "@/lib/buddy/setup-actions.server";
+import { PROPOSAL_ACTIONS, PROPOSAL_TOOL_DEFS } from "@/lib/buddy/proposal-actions.server";
 
 /**
  * Every action Buddy can take, in one place.
@@ -17,10 +18,11 @@ export const ALL_ACTION_TOOL_DEFS: any[] = [
   ...CORE_ACTION_TOOL_DEFS,
   ...MORE_ACTION_TOOL_DEFS,
   ...SETUP_ACTION_TOOL_DEFS,
+  ...PROPOSAL_TOOL_DEFS,
 ];
 
 export const getAnyAction = (name: string) =>
-  SETUP_ACTIONS[name] || MORE_ACTIONS[name] || getCoreAction(name);
+  PROPOSAL_ACTIONS[name] || SETUP_ACTIONS[name] || MORE_ACTIONS[name] || getCoreAction(name);
 
 /** The lowest role that may run an action: managers unless the action says admin. */
 export const actionRequires = (name: string): "manager" | "admin" =>

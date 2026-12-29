@@ -104,6 +104,8 @@ export const ProposalDetail = ({ proposalId }: { proposalId: string }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [reviewNote, setReviewNote] = useState("");
+  const [dismissReason, setDismissReason] = useState("");
+  const [showDismissForm, setShowDismissForm] = useState(false);
 
   const { data: proposal, isLoading } = useQuery({
     queryKey: ["proposal-detail", proposalId],
@@ -118,11 +120,38 @@ export const ProposalDetail = ({ proposalId }: { proposalId: string }) => {
     },
   });
 
+  // Re-validate: check if the project state has changed since the proposal was created
+  const staleReason = (() => {
+    if (!proposal || proposal.status !== "open" || !proposal.project_id) return null;
+    const proj = projects.find((p) => p.id === proposal.project_id);
+    if (!proj) return "Project no longer exists or is not in your scope.";
+    if (proposal.action_name === "transfer_project" && proposal.before_label) {
+      const currentStage = teamLabels[proj.currentStage] || proj.currentStage;
+      if (currentStage !== proposal.before_label)
+        return `Project stage has changed from "${proposal.before_label}" to "${currentStage}" since this proposal was created.`;
+    }
+    if (proposal.action_name === "assign_owner" && proposal.before_label) {
+      const currentOwner = proj.assignedOwnerName || "Unassigned";
+      if (currentOwner !== proposal.before_label)
+        return `Project owner has changed from "${proposal.before_label}" to "${currentOwner}" since this proposal was created.`;
+    }
+    if (proposal.action_name === "update_field" && proposal.action_params?.field === "project_state" && proposal.before_label) {
+      const currentState = proj.projectState;
+      if (currentState && currentState !== proposal.action_params?.from)
+        return `Project state has changed since this proposal was created.`;
+    }
+    return null;
+  })();
+
   const resolve = useMutation({
     mutationFn: async ({ status }: { status: "applied" | "dismissed" }) => {
       let executionResult: Record<string, unknown> | null = reviewNote
         ? { review_note: reviewNote }
         : null;
+
+      if (status === "dismissed" && dismissReason) {
+        executionResult = { ...executionResult, dismiss_reason: dismissReason };
+      }
 
       // Execute the action when approving
       if (status === "applied" && proposal) {
@@ -395,6 +424,11 @@ export const ProposalDetail = ({ proposalId }: { proposalId: string }) => {
                       rows={4}
                       className="w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                     />
+                    {staleReason && (
+                      <div className="mt-2 rounded-lg border border-yellow-600/30 bg-yellow-900/20 px-3 py-2 text-sm text-yellow-200">
+                        <strong>Stale:</strong> {staleReason} Review before approving.
+                      </div>
+                    )}
                     <div className="mt-3 flex items-center gap-2">
                       <button
                         type="button"
@@ -436,12 +470,32 @@ export const ProposalDetail = ({ proposalId }: { proposalId: string }) => {
                       <button
                         type="button"
                         disabled={resolve.isPending}
-                        onClick={() => resolve.mutate({ status: "dismissed" })}
+                        onClick={() => setShowDismissForm(!showDismissForm)}
                         className="text-sm font-medium text-destructive hover:underline"
                       >
-                        Close without applying
+                        {showDismissForm ? "Cancel" : "Dismiss"}
                       </button>
                     </div>
+                    {showDismissForm && (
+                      <div className="mt-3 flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={dismissReason}
+                          onChange={(e) => setDismissReason(e.target.value)}
+                          placeholder="Why dismiss? (helps agents learn)"
+                          className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                        />
+                        <button
+                          type="button"
+                          disabled={resolve.isPending}
+                          onClick={() => resolve.mutate({ status: "dismissed" })}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-destructive px-3.5 py-2 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="flex items-center gap-2 text-sm">

@@ -207,25 +207,16 @@ async function handler(req: Request): Promise<Response> {
           !(caller.ownScopeOnly && actionIsPortfolioOnly(t.function.name)),
       )
     : [];
-  const [terms, teamNames, proposalContext] = await Promise.all([
+  const [terms, teamNames] = await Promise.all([
     terminologyLine(caller).catch(() => ""),
     teamNameMap(caller).catch(() => ({} as Record<string, string>)),
-    (async () => {
-      const { data } = await caller.client
-        .from("buddy_proposals" as any)
-        .select("id, project_id, agent_name, title, action_name, action_params, before_label, after_label, checks, status")
-        .eq("tenant_id", caller.tenantId)
-        .eq("status", "open")
-        .order("created_at", { ascending: false })
-        .limit(10);
-      const rows = (data || []) as any[];
-      if (rows.length === 0) return "";
-      const lines = rows.map((r: any) =>
-        `- "${r.title}" (action: ${r.action_name}, project_id: ${r.project_id}${r.action_params?.owner_id ? `, suggested owner: ${r.action_params.owner_name} (${r.action_params.owner_id})` : ""}${r.action_params?.to_team ? `, to team: ${r.action_params.to_team}` : ""})`
-      );
-      return `\nBuddy's agents have ${rows.length} pending proposal${rows.length === 1 ? "" : "s"} waiting for review:\n${lines.join("\n")}\nWhen the user asks about pending changes, proposals, or what agents found, refer to these. When they ask to approve or act on one, use the matching action tool with the params above.`;
-    })().catch(() => ""),
   ]);
+  const proposalContext = `
+Agent proposals:
+- Background agents periodically scan projects and create proposals. Use list_proposals to see what they found.
+- When the user asks about pending changes, proposals, or agent recommendations, call list_proposals first.
+- To approve a proposal, use approve_proposal with the proposal id. To dismiss one, use dismiss_proposal with an optional reason.
+- Never refer to proposals without reading them first — their state changes.`;
   const stageSlugs = [...Object.keys(teamNames), "completed"];
   const tools = [...buildReadToolDefs(stageSlugs), SETUP_TOOL_DEF, buildReportToolDef(stageSlugs), ...allowedActions];
   const allowedToolNames = new Set<string>(tools.map((t) => t.function.name as string));

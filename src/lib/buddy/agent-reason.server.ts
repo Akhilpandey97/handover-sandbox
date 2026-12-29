@@ -82,6 +82,7 @@ export interface DismissedProposal {
   actionName: string;
   title: string;
   dismissedAt: string;
+  reason?: string;
 }
 
 export interface ReasonedProposal {
@@ -332,14 +333,14 @@ export async function reasonAboutProjects(
     dismissed.length > 0
       ? "\n\nRECENTLY DISMISSED (do not repeat unless circumstances changed):\n" +
         dismissed
-          .map((d) => `- ${d.projectId}: "${d.title}" (${d.actionName}) dismissed ${d.dismissedAt}`)
+          .map((d) => `- ${d.projectId}: "${d.title}" (${d.actionName}) dismissed ${d.dismissedAt}${d.reason ? ` — reason: ${d.reason}` : ""}`)
           .join("\n")
       : "";
 
   const userMessage = `Here are ${projects.length} project(s) that may need attention:\n\n${projectBlocks}${dismissedBlock}\n\nAnalyze each and propose actions where needed. Skip projects that are fine.`;
 
   const response = await aiClient().messages.create({
-    model: BUDDY_MODEL,
+    model: BACKGROUND_MODEL,
     max_tokens: 4096,
     system: buildSystemPrompt(agent),
     messages: [{ role: "user", content: userMessage }],

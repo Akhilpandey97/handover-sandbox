@@ -115,7 +115,9 @@ export const DailyBrief = ({ onPick }: { onPick: (prompt: string, draft?: boolea
     });
   }, [data, currentUser, today]);
 
-  // Auto-trigger the proposal engine once per day so agents create proposals
+  // Browser fallback: the cron system (/api/public/cron?job=buddy-propose) is
+  // the primary trigger. This fires as a best-effort fallback if the user opens
+  // the app and cron hasn't run yet today.
   useEffect(() => {
     if (!currentUser) return;
     const runKey = `buddy:agents-ran:${currentUser.tenantId}:${today}`;

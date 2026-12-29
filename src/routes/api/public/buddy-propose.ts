@@ -152,19 +152,27 @@ async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders(req) });
   let caller = await buddyCaller(req);
   if (!caller) {
-    // Fall back to API-key auth so the engine can be triggered externally
+    // Fall back to API-key auth or cron token so the engine can be triggered externally
     const apiAuth = await authenticateApiKey(req);
-    if (!apiAuth) return json({ error: "Unauthorized" }, 401, corsHeaders(req));
+    const cronToken = req.headers.get("x-cron-token");
+    const isCron = cronToken && cronToken === (process.env["CRON_SECRET"] ?? process.env["LOVABLE_CRON_SECRET"]);
+    if (!apiAuth && !isCron) return json({ error: "Unauthorized" }, 401, corsHeaders(req));
     const admin = adminClient();
-    // Resolve the actual tenant that has agent configs — the API key's tenant_id
-    // may not match the tenant where agents were saved via the UI
-    let resolvedTenant = apiAuth.tenantId;
-    const { data: agentRow } = await admin
+    // Resolve the tenant: cron passes tenant_id in body, API key uses its own
+    let bodyTenantId: string | null = null;
+    if (isCron) {
+      try {
+        const b = await req.clone().json();
+        bodyTenantId = (b as any)?.tenant_id || null;
+      } catch {}
+    }
+    let resolvedTenant = bodyTenantId || (apiAuth?.tenantId ?? "");
+    const agentQuery = admin
       .from("app_settings")
       .select("tenant_id")
-      .eq("key", AGENTS_KEY)
-      .eq("tenant_id", apiAuth.tenantId)
-      .maybeSingle();
+      .eq("key", AGENTS_KEY);
+    if (resolvedTenant) agentQuery.eq("tenant_id", resolvedTenant);
+    const { data: agentRow } = await agentQuery.maybeSingle();
     if (!agentRow) {
       const { data: fallbackRow } = await admin
         .from("app_settings")
@@ -583,7 +591,7 @@ async function handler(req: Request): Promise<Response> {
 
   // ── Load recently dismissed proposals for feedback ──
   const { data: dismissedRows } = await c.from("buddy_proposals" as any)
-    .select("project_id, action_name, title, resolved_at")
+    .select("project_id, action_name, title, resolved_at, execution_result")
     .eq("tenant_id", caller.tenantId)
     .eq("status", "dismissed")
     .order("resolved_at", { ascending: false })
@@ -593,6 +601,7 @@ async function handler(req: Request): Promise<Response> {
     actionName: r.action_name,
     title: r.title,
     dismissedAt: r.resolved_at || "",
+    reason: (r.execution_result as any)?.dismiss_reason || (r.execution_result as any)?.review_note || undefined,
   }));
 
   // ── Phase 4: LLM reasoning per agent ──
@@ -700,6 +709,45 @@ async function handler(req: Request): Promise<Response> {
       status: "open",
     }));
     await caller.client.from("buddy_proposals" as any).insert(rows as any);
+
+    // Mirror proposals to chat_messages for unification (P3 bridge)
+    const chatRows = candidates.map((c) => ({
+      user_id: "system",
+      conversation_id: `agent:${c.agent_name}:${today}`,
+      role: "assistant",
+      content: `**${c.title}**\n${c.detail || ""}\n\nAction: ${c.action_name} on project ${c.project_id}\nBefore: ${c.before_label} → After: ${c.after_label}`,
+      tenant_id: caller.tenantId,
+      metadata: {
+        agent: c.agent_name,
+        headless: true,
+        proposal: true,
+        action_name: c.action_name,
+        action_params: c.action_params,
+        project_id: c.project_id,
+      },
+    }));
+    void caller.client.from("chat_messages").insert(chatRows as any);
+
+    // Notify project owners about new proposals
+    const projectLookup = new Map(projects.map((p: any) => [p.id, p]));
+    const notifRows = candidates.map((c) => {
+      const proj = projectLookup.get(c.project_id);
+      const ownerId = proj?.assigned_owner;
+      if (!ownerId) return null;
+      return {
+        user_id: ownerId,
+        type: "agent_proposal",
+        title: `Agent suggestion: ${c.title}`,
+        body: c.detail || `${c.agent_name} agent recommends a change on ${proj.merchant_name}`,
+        actor_name: `${c.agent_name} agent`,
+        project_id: c.project_id,
+        project_name: proj.merchant_name,
+        tenant_id: caller.tenantId,
+      };
+    }).filter(Boolean);
+    if (notifRows.length > 0) {
+      void caller.client.from("notifications").insert(notifRows as any);
+    }
   }
 
   // Log agent run to activity_logs
@@ -721,8 +769,56 @@ async function handler(req: Request): Promise<Response> {
     },
   } as any);
 
+  // Compute hit rate per agent (last 7 days) and alert admins if below 30%
+  const hitRates: Record<string, { approved: number; dismissed: number; rate: number }> = {};
+  const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: recentResolved } = await caller.client
+    .from("buddy_proposals" as any)
+    .select("agent_name, status")
+    .eq("tenant_id", caller.tenantId)
+    .in("status", ["applied", "dismissed"])
+    .gte("resolved_at", sevenDaysAgo);
+
+  for (const r of (recentResolved || []) as any[]) {
+    if (!hitRates[r.agent_name]) hitRates[r.agent_name] = { approved: 0, dismissed: 0, rate: 0 };
+    if (r.status === "applied") hitRates[r.agent_name].approved++;
+    else hitRates[r.agent_name].dismissed++;
+  }
+  const lowHitAgents: string[] = [];
+  for (const [slug, stats] of Object.entries(hitRates)) {
+    const total = stats.approved + stats.dismissed;
+    stats.rate = total > 0 ? Math.round((stats.approved / total) * 100) : 0;
+    if (total >= 5 && stats.rate < 30) lowHitAgents.push(slug);
+  }
+
+  // Alert admins about underperforming agents
+  if (lowHitAgents.length > 0) {
+    const { data: admins } = await caller.client
+      .from("user_roles" as any)
+      .select("user_id")
+      .eq("tenant_id", caller.tenantId)
+      .eq("role", "admin");
+    if (admins && admins.length > 0) {
+      const alertRows = (admins as any[]).flatMap((a: any) =>
+        lowHitAgents.map((slug) => ({
+          user_id: a.user_id,
+          type: "agent_low_hit_rate",
+          title: `Agent "${slug}" has a low approval rate`,
+          body: `Only ${hitRates[slug].rate}% of proposals were approved this week (${hitRates[slug].approved}/${hitRates[slug].approved + hitRates[slug].dismissed}). Consider tuning or disabling it.`,
+          actor_name: "System",
+          tenant_id: caller.tenantId,
+        })),
+      );
+      void caller.client.from("notifications").insert(alertRows);
+    }
+  }
+
   return json(
-    { proposals: candidates.length, message: `Created ${candidates.length} proposal(s)` },
+    {
+      proposals: candidates.length,
+      message: `Created ${candidates.length} proposal(s)`,
+      hit_rates: hitRates,
+    },
     200,
     corsHeaders(req),
   );
