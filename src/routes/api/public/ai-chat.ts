@@ -351,14 +351,15 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
           } catch (err) {
             if ((err as Error).name === "AbortError") throw err;
             failed = true;
+            const errDetail = err instanceof Error ? `${err.constructor.name}: ${err.message}` : String(err);
+            console.error("ai-chat error:", errDetail, err);
             const message =
               err instanceof Anthropic.RateLimitError
                 ? "Buddy is getting a lot of requests. Try again in a moment."
                 : err instanceof Anthropic.AuthenticationError ||
                     err instanceof Anthropic.PermissionDeniedError
                   ? "This workspace has run out of AI credits. An admin can add more."
-                  : "Buddy couldn't reach the AI service. Try again.";
-            if (!(err instanceof Anthropic.RateLimitError)) console.error("ai-chat error:", err);
+                  : `Buddy couldn't reach the AI service. Try again. (${errDetail})`;
             emit({ type: "error", message });
             break;
           }
