@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Check,
@@ -241,13 +241,15 @@ export const MessageView = ({
   const navigate = useNavigate();
   const [hovered, setHovered] = useState(false);
 
+  if (message.hidden) return null;
+
   if (message.role === "user") {
     return (
-      <div className="flex flex-col items-end gap-1.5">
+      <div className="space-y-1">
         {message.attachments?.map((a) => (
           <span
             key={`${a.name}-${a.sheet}`}
-            className="inline-flex max-w-[85%] items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/50 bg-muted/40 px-2.5 py-1.5 text-xs text-foreground"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-primary" />
             <span className="truncate">
@@ -258,7 +260,7 @@ export const MessageView = ({
             </span>
           </span>
         ))}
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm leading-relaxed text-primary-foreground">
+        <div className="whitespace-pre-wrap text-sm leading-relaxed text-foreground font-medium">
           {message.content}
         </div>
       </div>
@@ -276,6 +278,23 @@ export const MessageView = ({
     (a) => a.status === "done" || a.status === "failed" || a.status === "cancelled" || a.status === "undone" || a.status === "executing",
   );
   const needsPermission = actions.filter((a) => a.status === "pending" || a.status === "previewing");
+
+  // Keyboard shortcuts: y = allow all, n = deny all (only for the last message)
+  useEffect(() => {
+    if (!isLast || pending.length === 0) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === "y" || e.key === "Y") {
+        e.preventDefault();
+        pending.forEach((a) => onApprove(a.callId));
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        pending.forEach((a) => onCancel(a.callId));
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [isLast, pending, onApprove, onCancel]);
 
   return (
     <div
@@ -363,6 +382,11 @@ export const MessageView = ({
             >
               Deny all
             </button>
+            {isLast && (
+              <span className="text-2xs text-muted-foreground/50 font-mono ml-1">
+                y / n
+              </span>
+            )}
           </div>
         )}
 

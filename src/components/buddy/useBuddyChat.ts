@@ -45,6 +45,7 @@ const metaOf = (m: BuddyMessage) => ({
   feedback: m.feedback,
   error: m.error,
   stopped: m.stopped || undefined,
+  hidden: m.hidden || undefined,
 });
 
 const fromRow = (r: Row): BuddyMessage => ({
@@ -62,6 +63,7 @@ const fromRow = (r: Row): BuddyMessage => ({
   feedback: r.metadata?.feedback,
   error: r.metadata?.error,
   stopped: r.metadata?.stopped,
+  hidden: r.metadata?.hidden,
 });
 
 /** What the model sees of earlier turns, including what happened to proposed actions. */
@@ -76,22 +78,33 @@ const toModelHistory = (messages: BuddyMessage[]) =>
         );
         content = `${content}\n\n${sheets.join("\n\n")}`.trim();
       }
-      if (m.role === "assistant" && m.actions?.length) {
-        const notes = m.actions.map((a) => {
-          const what = a.preview?.title || a.name.replace(/_/g, " ");
-          const outcome =
-            a.status === "done"
-              ? `done: ${a.result?.message || ""}`
-              : a.status === "undone"
-                ? "done, then undone"
-                : a.status === "cancelled"
-                  ? "cancelled by the user"
-                  : a.status === "failed"
-                    ? `failed: ${a.error || ""}`
-                    : "waiting for approval";
-          return `[Proposed action: ${what}${a.preview?.target ? ` on ${a.preview.target.label}` : ""}, ${outcome}]`;
-        });
-        content = `${content}\n\n${notes.join("\n")}`.trim();
+      if (m.role === "assistant") {
+        const extra: string[] = [];
+        if (m.thinking) {
+          extra.push(`[Reasoning: ${m.thinking.slice(0, 500)}]`);
+        }
+        if (m.steps?.length) {
+          extra.push(`[Tools called: ${m.steps.join(", ")}]`);
+        }
+        if (m.actions?.length) {
+          for (const a of m.actions) {
+            const what = a.preview?.title || a.name.replace(/_/g, " ");
+            const outcome =
+              a.status === "done"
+                ? `done: ${a.result?.message || ""}`
+                : a.status === "undone"
+                  ? "done, then undone"
+                  : a.status === "cancelled"
+                    ? "cancelled by the user"
+                    : a.status === "failed"
+                      ? `failed: ${a.error || ""}`
+                      : "waiting for approval";
+            extra.push(`[Proposed action: ${what}${a.preview?.target ? ` on ${a.preview.target.label}` : ""}, ${outcome}]`);
+          }
+        }
+        if (extra.length) {
+          content = `${content}\n\n${extra.join("\n")}`.trim();
+        }
       }
       return { role: m.role, content };
     })
@@ -141,6 +154,7 @@ export function useBuddyChat({
   pageRef.current = page;
   const onAnswerRef = useRef(onAnswer);
   onAnswerRef.current = onAnswer;
+  const sendRef = useRef<(text: string) => Promise<void>>(async () => {});
 
   const pinKey = userId ? `buddy:pins:${userId}` : null;
   useEffect(() => {
@@ -357,11 +371,13 @@ export function useBuddyChat({
                 answer += evt.content;
                 patchMessage(assistant.id, (m) => ({ ...m, content: m.content + evt.content }));
                 break;
-              case "thinking":
+              case "reclassify":
                 patchMessage(assistant.id, (m) => ({
                   ...m,
-                  thinking: (m.thinking || "") + evt.content,
+                  thinking: (m.thinking || "") + m.content,
+                  content: "",
                 }));
+                answer = "";
                 break;
               case "step":
                 patchMessage(assistant.id, (m) => ({
@@ -441,6 +457,7 @@ export function useBuddyChat({
     },
     [isLoading, userId, saveMessage, patchMessage, loadPreviews, refreshThreads],
   );
+  sendRef.current = send;
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
@@ -507,6 +524,39 @@ export function useBuddyChat({
         toast.error((e as Error).message);
       }
       persistMeta(messageId);
+
+      // After all actions on this message are resolved, continue the agent loop
+      // so the model can reason about the outcomes and take follow-up steps.
+      setTimeout(() => {
+        const updated = messagesRef.current.find((x) => x.id === messageId);
+        if (!updated?.actions?.length) return;
+        const stillPending = updated.actions.some(
+          (a) => a.status === "pending" || a.status === "previewing" || a.status === "executing",
+        );
+        if (stillPending) return;
+        const anyApproved = updated.actions.some((a) => a.status === "done");
+        if (!anyApproved) return;
+
+        const outcomes = updated.actions
+          .filter((a) => a.status === "done" || a.status === "failed")
+          .map((a) => {
+            const what = a.preview?.title || a.name.replace(/_/g, " ");
+            return a.status === "done"
+              ? `${what}: ${a.result?.message || "done"}`
+              : `${what}: failed — ${a.error || "unknown error"}`;
+          })
+          .join("; ");
+
+        const contMsg: BuddyMessage = {
+          id: newId(),
+          role: "user",
+          content: `[Actions completed: ${outcomes}. Continue if there are follow-up steps.]`,
+          createdAt: new Date().toISOString(),
+          hidden: true,
+        };
+        setMessages((prev) => [...prev, contMsg]);
+        void sendRef.current(contMsg.content);
+      }, 200);
     },
     [patchAction, persistMeta, refreshData],
   );

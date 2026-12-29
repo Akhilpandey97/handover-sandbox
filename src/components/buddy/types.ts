@@ -105,6 +105,8 @@ export interface BuddyMessage {
   stopped?: boolean;
   feedback?: "up" | "down";
   streaming?: boolean;
+  /** System-generated continuation message, not shown in UI. */
+  hidden?: boolean;
 }
 
 export interface BuddyPage {

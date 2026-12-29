@@ -133,7 +133,7 @@ export interface AiUsage {
 /** What a caller of aiStream sees, in the order the model produces it. */
 export type AiStreamEvent =
   | { type: "text"; text: string }
-  | { type: "thinking"; text: string }
+  | { type: "reclassify" }
   | { type: "tool_call"; id: string; name: string; input: Record<string, unknown> }
   | { type: "usage"; usage: AiUsage }
   | { type: "end"; stopReason: string | null };
@@ -142,9 +142,9 @@ export type AiStreamEvent =
  * Buddy's round. Yields text as it arrives and the tool calls Claude wants to make; the
  * caller runs the tools, appends the results and calls again.
  *
- * When the model outputs text AND tool calls in the same turn, the text is
- * reclassified as "thinking" so the frontend can show it in a collapsible block
- * rather than as the final answer.
+ * Text streams in real-time. When the model outputs text AND tool calls in
+ * the same turn, a "reclassify" event fires after all text, telling the caller
+ * to move the already-streamed text into a thinking/reasoning block.
  */
 export async function* aiStream(opts: {
   messages: AiMessage[];
@@ -165,24 +165,21 @@ export async function* aiStream(opts: {
     opts.signal ? { signal: opts.signal } : undefined,
   );
 
-  const textChunks: string[] = [];
+  let hasText = false;
   for await (const event of stream) {
     if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-      textChunks.push(event.delta.text);
+      hasText = true;
+      yield { type: "text", text: event.delta.text };
     }
   }
 
   const final = await stream.finalMessage();
   const hasToolCalls = final.content.some((b) => b.type === "tool_use");
 
-  if (textChunks.length > 0) {
-    if (hasToolCalls) {
-      yield { type: "thinking", text: textChunks.join("") };
-    } else {
-      for (const chunk of textChunks) {
-        yield { type: "text", text: chunk };
-      }
-    }
+  // If this round had both text and tool calls, tell the caller to
+  // reclassify the already-streamed text as thinking.
+  if (hasText && hasToolCalls) {
+    yield { type: "reclassify" as const };
   }
 
   for (const block of final.content) {

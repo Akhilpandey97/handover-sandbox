@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, FileText, History, MessageCircle, Plus, Volume2, VolumeX, X } from "lucide-react";
+import { FileText, History, MessageCircle, Plus, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabels } from "@/contexts/LabelsContext";
@@ -32,120 +32,6 @@ interface Starter {
   /** Put in the composer to finish, rather than sending. */
   draft?: boolean;
 }
-
-function agentColorClass(color?: string): string {
-  if (!color) return "bg-blue-500";
-  if (color.startsWith("bg-")) return color;
-  const map: Record<string, string> = { green: "bg-emerald-500", blue: "bg-blue-500", amber: "bg-amber-500", purple: "bg-purple-500", red: "bg-red-500" };
-  return map[color] || "bg-blue-500";
-}
-
-interface AgentRunLog {
-  created_at: string;
-  metadata: { projects_scanned?: number; proposals_created?: number; breakdown?: string };
-}
-
-const AgentStatus = () => {
-  const { currentUser } = useAuth();
-  const tenantId = currentUser?.tenantId;
-
-  const { data: agents = [] } = useQuery({
-    queryKey: ["buddy-agents", tenantId],
-    enabled: !!tenantId,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("app_settings")
-        .select("value")
-        .eq("tenant_id", tenantScope(tenantId))
-        .eq("key", "buddy_agents")
-        .maybeSingle();
-      try {
-        const parsed = data?.value ? JSON.parse((data as { value: string }).value) : [];
-        return Array.isArray(parsed) ? parsed as { id: string; name: string; slug: string; enabled: boolean; color?: string; auto_propose?: boolean }[] : [];
-      } catch { return []; }
-    },
-  });
-
-  const { data: proposalCounts = new Map<string, number>() } = useQuery({
-    queryKey: ["buddy-proposals-by-agent", tenantId],
-    enabled: !!tenantId,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("buddy_proposals" as any)
-        .select("agent_name, status")
-        .eq("tenant_id", tenantId!)
-        .eq("status", "open");
-      const counts = new Map<string, number>();
-      for (const r of (data || []) as unknown as { agent_name: string }[]) {
-        counts.set(r.agent_name, (counts.get(r.agent_name) || 0) + 1);
-      }
-      return counts;
-    },
-  });
-
-  const { data: lastRun } = useQuery({
-    queryKey: ["agent-last-run", tenantId],
-    enabled: !!tenantId,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("activity_logs")
-        .select("created_at, metadata")
-        .eq("tenant_id", tenantId!)
-        .eq("category", "agent_run")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      return data as AgentRunLog | null;
-    },
-  });
-
-  const enabled = agents.filter((a) => a.enabled);
-  if (enabled.length === 0) return null;
-
-  const timeAgo = (iso: string) => {
-    const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
-    if (mins < 1) return "just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${hrs}h ago`;
-    return `${Math.floor(hrs / 24)}d ago`;
-  };
-
-  return (
-    <section className="space-y-2">
-      <p className="eyebrow flex items-center gap-1.5">
-        <Bot className="h-3.5 w-3.5" /> Agents
-      </p>
-      <div className="space-y-1">
-        {enabled.map((a) => {
-          const count = proposalCounts.get(a.slug) || 0;
-          const colorClass = agentColorClass(a.color);
-          return (
-            <div key={a.id} className="flex items-center gap-2 rounded-md px-2 py-1 text-xs">
-              <span className={cn("h-2 w-2 rounded-full", count > 0 ? "animate-pulse" : "", colorClass)} />
-              <span className="flex-1 truncate text-foreground">{a.name}</span>
-              {count > 0 ? (
-                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
-                  {count}
-                </span>
-              ) : (
-                <span className="text-2xs text-muted-foreground">idle</span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {lastRun && (
-        <div className="rounded-md bg-muted/50 px-2 py-1.5 text-2xs text-muted-foreground">
-          Last scan {timeAgo(lastRun.created_at)} · {lastRun.metadata?.projects_scanned ?? "?"} projects · {lastRun.metadata?.proposals_created ?? 0} new
-        </div>
-      )}
-    </section>
-  );
-};
 
 export const BuddyChat = ({ variant, page, onClose }: Props) => {
   const { currentUser } = useAuth();
@@ -338,23 +224,6 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
       ? `All ${scoped.length} projects`
       : `Your ${scoped.length} assigned project${scoped.length === 1 ? "" : "s"}`;
 
-  const lastAnswer = [...chat.messages]
-    .reverse()
-    .find((m) => m.role === "assistant" && !m.streaming);
-  const mentionedInThread = useMemo(() => {
-    const names = new Set<string>();
-    const out: Mention[] = [];
-    for (const m of chat.messages) {
-      for (const s of m.sources || []) {
-        if (s.kind === "project" && s.id && !names.has(s.id)) {
-          names.add(s.id);
-          out.push({ kind: "project", id: s.id, name: s.label });
-        }
-      }
-    }
-    return out.slice(0, 8);
-  }, [chat.messages]);
-
   const empty = chat.historyLoaded && chat.messages.length === 0;
 
   const threadList = (
@@ -454,33 +323,40 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
           className={cn("mx-auto w-full space-y-3", drawer ? "px-3 py-4" : "max-w-3xl px-5 py-6")}
         >
           {empty && (
-            <div className="space-y-5 py-2">
-              <div>
-                <p className="heading-section text-foreground">
-                  {pageProject
-                    ? `About ${pageProject.merchantName}`
-                    : `Hi ${currentUser?.name?.split(" ")[0] || "there"}`}
+            <div className="flex min-h-[50%] flex-col items-center justify-center gap-6 py-8">
+              <div className="text-center">
+                <p className="text-lg font-semibold text-foreground">
+                  {pageProject ? pageProject.merchantName : "Buddy"}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {pageProject
-                    ? "Ask about this project, or tell Buddy what to change. You'll approve every change first."
-                    : canAct
-                      ? "Ask about your projects, or tell Buddy what to change. You'll approve every change first."
-                      : "Ask about your projects, checklists, risks and next steps."}
+                    ? "Ask anything about this project, or tell me what to change."
+                    : "Ask about your projects, or tell me what to do."}
                 </p>
               </div>
-              {pageProject ? (
-                <ProjectSuggestions
-                  projectId={pageProject.id}
-                  onPick={(prompt, draft) => runStarter({ label: prompt, prompt, draft })}
-                />
-              ) : (
+              {!pageProject && (
                 <DailyBrief
                   onPick={(prompt, draft) => runStarter({ label: prompt, prompt, draft })}
                 />
               )}
-              <StarterGroup title="Ask" items={starters.ask} onPick={runStarter} />
-              {canAct && <StarterGroup title="Do" items={starters.act} onPick={runStarter} />}
+              {pageProject && (
+                <ProjectSuggestions
+                  projectId={pageProject.id}
+                  onPick={(prompt, draft) => runStarter({ label: prompt, prompt, draft })}
+                />
+              )}
+              <div className="flex flex-wrap justify-center gap-2">
+                {[...starters.ask, ...(canAct ? starters.act : [])].map((s) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    onClick={() => runStarter(s)}
+                    className="rounded-md border border-border/50 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground hover:bg-muted/50"
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {chat.messages.map((m, i) => (
@@ -528,7 +404,7 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
   };
 
   return (
-    <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_260px]">
+    <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="hidden min-h-0 flex-col border-r border-border bg-muted/30 md:flex">
         {briefTabEnabled && (
           <div className="flex border-b border-border">
@@ -567,56 +443,6 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
       ) : (
         conversation
       )}
-      <aside className="hidden min-h-0 flex-col gap-5 overflow-y-auto border-l border-border bg-surface p-4 xl:flex">
-        <section className="space-y-2">
-          <p className="eyebrow">Scope</p>
-          <p className="text-sm text-foreground">
-            {portfolio
-              ? `All ${scoped.length} projects in this workspace`
-              : `Your ${scoped.length} assigned projects`}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {canAct
-              ? "Buddy can propose changes. You approve each one."
-              : "Buddy can answer questions. Changes need a manager or admin."}
-          </p>
-        </section>
-        <section className="space-y-2">
-          <p className="eyebrow">In this chat</p>
-          {mentionedInThread.length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {mentionedInThread.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() =>
-                    navigate({ to: "/projects/$projectId", params: { projectId: m.id } })
-                  }
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-xs font-medium text-foreground hover:bg-muted"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  {m.name}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">Projects Buddy reads show up here.</p>
-          )}
-        </section>
-        <section className="space-y-2">
-          <p className="eyebrow">Last answer used</p>
-          {lastAnswer?.steps?.length ? (
-            <ul className="space-y-1 text-xs text-muted-foreground">
-              {lastAnswer.steps.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-muted-foreground">Nothing yet.</p>
-          )}
-        </section>
-        <AgentStatus />
-      </aside>
     </div>
   );
 };
@@ -641,28 +467,3 @@ const HeaderButton = ({
   </button>
 );
 
-const StarterGroup = ({
-  title,
-  items,
-  onPick,
-}: {
-  title: string;
-  items: Starter[];
-  onPick: (s: Starter) => void;
-}) => (
-  <div className="space-y-2">
-    <p className="eyebrow">{title}</p>
-    <div className="flex flex-wrap gap-2">
-      {items.map((s) => (
-        <button
-          key={s.label}
-          type="button"
-          onClick={() => onPick(s)}
-          className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft"
-        >
-          {s.label}
-        </button>
-      ))}
-    </div>
-  </div>
-);

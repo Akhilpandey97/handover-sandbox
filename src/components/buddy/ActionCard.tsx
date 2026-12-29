@@ -81,13 +81,13 @@ export const ActionCard = ({ action, onApprove, onCancel, onUndo, inline }: Prop
                 <dd className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
                   {r.before !== undefined && r.before !== null && (
                     <>
-                      <span className="text-muted-foreground line-through decoration-muted-foreground/50">
+                      <span className="rounded-sm bg-red-500/10 px-1 text-red-600 line-through decoration-red-400/50 dark:text-red-400">
                         {r.before}
                       </span>
                       <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground" />
                     </>
                   )}
-                  <span className="break-words font-medium text-foreground">{r.after}</span>
+                  <span className="break-words rounded-sm bg-emerald-500/10 px-1 font-medium text-emerald-700 dark:text-emerald-400">{r.after}</span>
                 </dd>
               </div>
             ))}

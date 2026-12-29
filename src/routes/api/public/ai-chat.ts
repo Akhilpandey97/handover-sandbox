@@ -332,7 +332,6 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
       try {
         for (let round = 0; round < MAX_ROUNDS; round++) {
           let text = "";
-          let thinkingText = "";
           const parsed: Array<{ id: string; name: string; args: Record<string, any> }> = [];
           try {
             for await (const event of aiStream({
@@ -345,9 +344,8 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
               if (event.type === "text") {
                 text += event.text;
                 emit({ type: "delta", content: event.text });
-              } else if (event.type === "thinking") {
-                thinkingText += event.text;
-                emit({ type: "thinking", content: event.text });
+              } else if (event.type === "reclassify") {
+                emit({ type: "reclassify" });
               } else if (event.type === "tool_call") {
                 parsed.push({ id: event.id, name: event.name, args: event.input });
               } else if (event.type === "usage") {
@@ -372,12 +370,10 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
 
           if (parsed.length === 0) break;
 
-          /** The assistant turn: thinking text (sent to model as regular text) + tool calls. */
-          const spokenText = text || thinkingText;
           const assistantTurn = (): Anthropic.MessageParam => ({
             role: "assistant",
             content: [
-              ...(spokenText.trim() ? [{ type: "text" as const, text: spokenText }] : []),
+              ...(text.trim() ? [{ type: "text" as const, text }] : []),
               ...parsed.map((c) => ({
                 type: "tool_use" as const,
                 id: c.id,
