@@ -56,9 +56,10 @@ interface EnabledProducts {
 }
 
 const AI_MODELS = [
-  { id: "", label: "Default (Sonnet 4)", description: "Best quality" },
-  { id: "claude-sonnet-4-20250514", label: "Claude Sonnet 4", description: "Flagship — best judgement" },
-  { id: "claude-haiku-3-5-20241022", label: "Claude Haiku 3.5", description: "Fast — 10x cheaper" },
+  { id: "", label: "Default (Sonnet 5.5)", description: "Best quality" },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", description: "Flagship — best judgement" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", description: "Balanced — 5x cheaper" },
+  { id: "claude-haiku-4-5-20251001", label: "Claude Haiku 4.5", description: "Fast — 20x cheaper" },
 ];
 
 interface Tenant {

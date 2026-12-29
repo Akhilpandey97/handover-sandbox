@@ -61,8 +61,9 @@ export async function isProductEnabled(tenantId: string, product: string): Promi
 }
 
 export const ALLOWED_MODELS = [
-  { id: "claude-sonnet-4-20250514", label: "Claude Sonnet 4", tier: "flagship" },
-  { id: "claude-haiku-3-5-20241022", label: "Claude Haiku 3.5", tier: "fast" },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", tier: "flagship" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", tier: "balanced" },
+  { id: "claude-haiku-4-5-20251001", label: "Claude Haiku 4.5", tier: "fast" },
 ] as const;
 
 const ALLOWED_MODEL_IDS: Set<string> = new Set(ALLOWED_MODELS.map((m) => m.id));

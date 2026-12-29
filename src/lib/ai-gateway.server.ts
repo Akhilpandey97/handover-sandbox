@@ -10,15 +10,15 @@
  *   aiStream      Buddy's conversation: streaming, with tools, over several rounds
  *
  * Model choice is deliberate and overridable per deployment:
- *   Buddy      claude-sonnet-4 — multi-step tool use where judgement shows
- *   Background claude-haiku-3.5 — email parsing, field mapping, summaries: high volume
+ *   Buddy      claude-sonnet-5-5 — multi-step tool use where judgement shows
+ *   Background claude-haiku-4-5 — email parsing, field mapping, summaries: high volume
  */
 import Anthropic from "@anthropic-ai/sdk";
 
 /** Buddy and the merchant assistant. */
-export const BUDDY_MODEL = process.env["AI_MODEL_BUDDY"] || "claude-sonnet-4-20250514";
+export const BUDDY_MODEL = process.env["AI_MODEL_BUDDY"] || "claude-sonnet-5-5";
 /** Everything else: parsing, mapping, summarising, enrichment. */
-export const BACKGROUND_MODEL = process.env["AI_MODEL_BACKGROUND"] || "claude-haiku-3-5-20241022";
+export const BACKGROUND_MODEL = process.env["AI_MODEL_BACKGROUND"] || "claude-haiku-4-5-20251001";
 
 let client: Anthropic | undefined;
 
