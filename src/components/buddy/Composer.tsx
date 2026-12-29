@@ -379,8 +379,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             attachments.length
               ? "Say what this file is for, or just send it"
               : projectName
-                ? `Ask about ${projectName}, or type / for commands`
-                : "Ask Buddy, or type / for commands and @ to tag"
+                ? `Ask about ${projectName}…`
+                : "What do you need?"
           }
           onChange={(e) =>
             onChange(e.target.value, e.target.selectionStart ?? e.target.value.length)

@@ -152,12 +152,14 @@ export async function* aiStream(opts: {
   tools?: Anthropic.Tool[];
   model?: string;
   maxTokens?: number;
+  temperature?: number;
   signal?: AbortSignal;
 }): AsyncGenerator<AiStreamEvent, Anthropic.Message, void> {
   const stream = aiClient().messages.stream(
     {
       model: opts.model || BUDDY_MODEL,
-      max_tokens: opts.maxTokens ?? 8000,
+      max_tokens: opts.maxTokens ?? 16000,
+      temperature: opts.temperature ?? 0,
       ...(opts.system ? { system: opts.system } : {}),
       ...(opts.tools?.length ? { tools: opts.tools, tool_choice: { type: "auto" as const } } : {}),
       messages: opts.messages,

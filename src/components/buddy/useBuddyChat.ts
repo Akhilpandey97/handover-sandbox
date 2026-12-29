@@ -81,26 +81,33 @@ const toModelHistory = (messages: BuddyMessage[]) =>
       if (m.role === "assistant") {
         const extra: string[] = [];
         if (m.thinking) {
-          extra.push(`[Reasoning: ${m.thinking.slice(0, 500)}]`);
+          extra.push(`<reasoning>\n${m.thinking.slice(0, 2000)}\n</reasoning>`);
         }
         if (m.steps?.length) {
-          extra.push(`[Tools called: ${m.steps.join(", ")}]`);
+          extra.push(`<tool_calls>\n${m.steps.map((s) => `- ${s}`).join("\n")}\n</tool_calls>`);
         }
         if (m.actions?.length) {
-          for (const a of m.actions) {
-            const what = a.preview?.title || a.name.replace(/_/g, " ");
-            const outcome =
-              a.status === "done"
-                ? `done: ${a.result?.message || ""}`
-                : a.status === "undone"
-                  ? "done, then undone"
-                  : a.status === "cancelled"
-                    ? "cancelled by the user"
-                    : a.status === "failed"
-                      ? `failed: ${a.error || ""}`
-                      : "waiting for approval";
-            extra.push(`[Proposed action: ${what}${a.preview?.target ? ` on ${a.preview.target.label}` : ""}, ${outcome}]`);
-          }
+          const actionLines = m.actions.map((a) => {
+            const params = Object.entries(a.arguments || {})
+              .filter(([, v]) => v !== undefined && v !== null)
+              .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)
+              .join(", ");
+            const target = a.preview?.target ? ` on "${a.preview.target.label}"` : "";
+            let outcome: string;
+            if (a.status === "done") {
+              outcome = `✓ ${a.result?.message || "done"}`;
+            } else if (a.status === "undone") {
+              outcome = "✓ done, then undone by user";
+            } else if (a.status === "cancelled") {
+              outcome = "✗ cancelled by user";
+            } else if (a.status === "failed") {
+              outcome = `✗ FAILED: ${a.error || "unknown error"}`;
+            } else {
+              outcome = "⏳ waiting for approval";
+            }
+            return `- ${a.name}(${params})${target} → ${outcome}`;
+          });
+          extra.push(`<actions>\n${actionLines.join("\n")}\n</actions>`);
         }
         if (extra.length) {
           content = `${content}\n\n${extra.join("\n")}`.trim();
@@ -143,6 +150,7 @@ export function useBuddyChat({
   const [isLoading, setIsLoading] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [pins, setPins] = useState<string[]>([]);
+  const [sessionAutoAllow, setSessionAutoAllow] = useState<Set<string>>(new Set());
 
   const messagesRef = useRef<BuddyMessage[]>([]);
   messagesRef.current = messages;
@@ -705,6 +713,13 @@ export function useBuddyChat({
     [userId, threads, startNewChat, refreshThreads],
   );
 
+  const alwaysAllow = useCallback(
+    (actionName: string) => {
+      setSessionAutoAllow((prev) => new Set(prev).add(actionName));
+    },
+    [],
+  );
+
   return {
     messages,
     threads,
@@ -712,6 +727,7 @@ export function useBuddyChat({
     conversationId,
     isLoading,
     historyLoaded,
+    sessionAutoAllow,
     send,
     stop,
     retry,
@@ -719,6 +735,7 @@ export function useBuddyChat({
     cancel,
     undo,
     setFeedback,
+    alwaysAllow,
     startNewChat,
     openThread,
     deleteThread,

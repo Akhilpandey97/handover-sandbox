@@ -49,8 +49,8 @@ import Anthropic from "@anthropic-ai/sdk";
  */
 
 const MODEL = BUDDY_MODEL;
-const MAX_ROUNDS = 8;
-const TOOL_RESULT_LIMIT = 24_000;
+const MAX_ROUNDS = 15;
+const TOOL_RESULT_LIMIT = 48_000;
 
 interface ClientMessage {
   role: "user" | "assistant";
@@ -277,8 +277,10 @@ ${
     ? `- To change anything, call the matching action tool. Some actions run immediately (the workspace admin has trusted you with them); others show an approval card. Either way, don't ask "shall I?" first. Say in one short sentence what you're doing or have prepared.
 - Get ids from the read tools first (project_id from search_projects or get_project, item and task ids from get_project, user ids from list_people). Never invent ids.
 - For complex multi-step requests (3+ changes, or changes that span several projects), first outline your plan: state what you'll do, in what order, and why. Then execute. This helps the user understand the full scope before approving individual steps. For simple single-step changes, just do it directly.
+- Before destructive or hard-to-reverse actions (archiving, deleting, bulk changes, reassigning many projects), verify the current state by calling the relevant read tool first. State what you found and what you're about to change, so the user can catch mistakes before approving.
 - When several changes belong together (e.g. "move to In Progress, assign Arbaaz, update go-live, and email the merchant"), call all the action tools in one reply as a chained plan. The user sees all the cards and can approve them together or individually.
 - If the user edits or redirects an action (their message follows a cancelled action), adjust your approach based on their new instructions — don't repeat the cancelled action.
+- When you see "[Actions completed: …]", those are the results of actions you proposed earlier. Use those outcomes to decide next steps — if some failed, diagnose and retry or report the failure; if all succeeded, summarise what was done and proceed with any remaining plan.
 - For emails, write the full subject and body yourself in a clear, friendly, professional tone, signed with the user's name. Use send_email for merchants or anyone outside Handover, and send_notification for teammates inside Handover.
 - Meeting links: use create_meeting_link. Times are IST (+05:30) unless the user says otherwise; if no time was given, ask for it. Attach the meeting to a checklist item when one clearly fits, so it's saved and invites go out.
 - Tasks, checklist comments and checklist changes need item or task ids: read the project with get_project first, or use a tagged checklist item.
@@ -411,16 +413,21 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
           const readCalls = parsed.filter((c) => isReadTool(c.name));
           const actionCalls = parsed.filter((c) => !isReadTool(c.name));
 
-          // Run read tools and collect their results regardless
+          // Run read tools in parallel and collect their results
           const toolResults: Anthropic.ToolResultBlockParam[] = [];
-          for (const call of readCalls) {
-            toolsUsed.push(call.name);
-            const result =
-              call.name === "build_report"
-                ? await runReportTool(caller, call.args)
-                : call.name === SETUP_TOOL_DEF.function.name
-                  ? await runSetupTool(caller, call.args)
-                  : await runReadTool(caller, call.name, call.args);
+          const readResults = await Promise.all(
+            readCalls.map(async (call) => {
+              toolsUsed.push(call.name);
+              const result =
+                call.name === "build_report"
+                  ? await runReportTool(caller, call.args)
+                  : call.name === SETUP_TOOL_DEF.function.name
+                    ? await runSetupTool(caller, call.args)
+                    : await runReadTool(caller, call.name, call.args);
+              return { call, result };
+            }),
+          );
+          for (const { call, result } of readResults) {
             emit({ type: "step", label: result.step });
             if (result.sources.length) emit({ type: "sources", items: result.sources });
             if ("report" in result && result.report)
@@ -451,9 +458,9 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                 logId?: string;
                 undoUntil?: string;
               }> = [];
-              for (const c of autoExec) {
+              await Promise.all(autoExec.map(async (c) => {
                 const def = getAnyAction(c.name);
-                if (!def) continue;
+                if (!def) return;
                 try {
                   const ctx = { req, bulkLimit: settings.bulk_limit };
                   const outcome = await def.execute(caller, c.args, ctx);
@@ -513,12 +520,13 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                     message: e instanceof Error ? e.message : "Failed",
                   });
                 }
+                const thisResult = autoResults.find((r) => r.id === c.id);
                 toolResults.push({
                   type: "tool_result",
                   tool_use_id: c.id,
-                  content: JSON.stringify({ success: autoResults[autoResults.length - 1]!.success, message: autoResults[autoResults.length - 1]!.message }),
+                  content: JSON.stringify({ success: thisResult?.success ?? false, message: thisResult?.message ?? "No result" }),
                 });
-              }
+              }));
               emit({ type: "auto_executed", results: autoResults });
             }
 

@@ -365,6 +365,7 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
               message={m}
               compact={drawer}
               isLast={i === chat.messages.length - 1}
+              sessionAutoAllow={chat.sessionAutoAllow}
               onRetry={() => chat.retry(m.id)}
               onFeedback={(v) => chat.setFeedback(m.id, v)}
               onApprove={(callId, o) => void chat.approve(m.id, callId, o)}
@@ -375,6 +376,7 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
                 pending.forEach((a) => chat.cancel(m.id, a.callId));
                 void chat.send(text);
               }}
+              onAlwaysAllow={chat.alwaysAllow}
             />
           ))}
         </div>

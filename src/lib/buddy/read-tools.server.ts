@@ -114,6 +114,39 @@ export function buildReadToolDefs(stageSlugs?: string[]) {
       },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_activity_log",
+      description:
+        "Recent activity in this workspace: who did what, when, and on which project. Use for 'what happened today', 'recent changes', 'who changed X', audit questions.",
+      parameters: {
+        type: "object",
+        properties: {
+          project_id: { type: "string", description: "Filter to one project" },
+          user_id: { type: "string", description: "Filter to one person" },
+          category: { type: "string", description: "Filter by category slug (e.g. checklist_update, project_update, buddy_action_cancelled)" },
+          limit: { type: "number", description: "Rows to return, max 100 (default 30)" },
+        },
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_emails",
+      description:
+        "Email threads linked to a project. Shows subject, participants, snippet and message count. Use when the user asks about emails, communication history, or what was discussed with a merchant.",
+      parameters: {
+        type: "object",
+        properties: {
+          project_id: { type: "string", description: "The project to get emails for" },
+          limit: { type: "number", description: "Max threads to return (default 10)" },
+        },
+        required: ["project_id"],
+      },
+    },
+  },
   ];
 }
 
@@ -565,6 +598,79 @@ async function listPeople(caller: BuddyCaller, args: Record<string, any>): Promi
   };
 }
 
+async function getActivityLog(
+  caller: BuddyCaller,
+  args: Record<string, any>,
+): Promise<ReadToolResult> {
+  const limit = Math.min(Math.max(Number(args.limit) || 30, 1), 100);
+  let q = caller.client
+    .from("activity_logs")
+    .select("id, user_name, action_type, category, description, entity_type, entity_id, metadata, status, created_at")
+    .eq("tenant_id", caller.tenantId);
+  if (args.project_id) q = q.eq("entity_id", args.project_id);
+  if (args.user_id) q = q.eq("user_id", args.user_id);
+  if (args.category) q = q.eq("category", args.category);
+  const { data, error } = await q
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  const logs = ((data || []) as any[]).map((r) => ({
+    id: r.id,
+    who: r.user_name,
+    action: r.action_type,
+    category: r.category,
+    description: r.description,
+    entity_type: r.entity_type,
+    entity_id: r.entity_id,
+    status: r.status,
+    at: r.created_at,
+    detail: r.metadata?.action || r.metadata?.via || undefined,
+  }));
+  return {
+    step: `Read ${logs.length} activity log entries`,
+    data: { entries: logs },
+    sources: [{ kind: "data", label: `${logs.length} activity entries` }],
+  };
+}
+
+async function getEmails(
+  caller: BuddyCaller,
+  args: Record<string, any>,
+): Promise<ReadToolResult> {
+  const projectId = String(args.project_id || "");
+  const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 30);
+  const { data: project } = await caller.client
+    .from("projects")
+    .select("id, merchant_name, assigned_owner")
+    .eq("tenant_id", caller.tenantId)
+    .eq("id", projectId)
+    .maybeSingle();
+  const p = project as any;
+  if (!p) return { step: "Looked up emails", data: { error: "No project with that id." }, sources: [] };
+  if (!caller.portfolio && p.assigned_owner !== caller.userId)
+    return { step: "Looked up emails", data: { error: "That project isn't assigned to this user." }, sources: [] };
+
+  const { data, error } = await caller.client
+    .from("project_emails" as any)
+    .select("id, subject, snippet, participants, thread_date, message_count")
+    .eq("project_id", projectId)
+    .order("thread_date", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  const threads = ((data || []) as any[]).map((r) => ({
+    subject: r.subject,
+    snippet: clampText(r.snippet, 200),
+    participants: r.participants,
+    date: r.thread_date,
+    messages: r.message_count,
+  }));
+  return {
+    step: `Read emails for ${p.merchant_name}`,
+    data: { threads },
+    sources: [{ kind: "project", id: p.id, label: p.merchant_name }],
+  };
+}
+
 export async function runReadTool(
   caller: BuddyCaller,
   name: string,
@@ -580,6 +686,10 @@ export async function runReadTool(
         return await portfolioStats(caller, args);
       case "list_people":
         return await listPeople(caller, args);
+      case "get_activity_log":
+        return await getActivityLog(caller, args);
+      case "get_emails":
+        return await getEmails(caller, args);
       default:
         return {
           step: `Unknown tool ${name}`,

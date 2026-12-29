@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  ArrowRight,
   Check,
   CheckCheck,
   ChevronDown,
@@ -26,12 +27,14 @@ interface Props {
   message: BuddyMessage;
   isLast: boolean;
   compact?: boolean;
+  sessionAutoAllow?: Set<string>;
   onRetry: () => void;
   onFeedback: (value: "up" | "down") => void;
   onApprove: (callId: string, overrides?: Record<string, any>) => void;
   onCancel: (callId: string) => void;
   onUndo: (callId: string) => void;
   onEdit?: (text: string) => void;
+  onAlwaysAllow?: (actionName: string) => void;
 }
 
 /* ── Thinking block ─────────────────────────────────────────────────── */
@@ -99,6 +102,7 @@ const ToolRow = ({
 /* ── Action row (completed auto-executed actions) ───────────────────── */
 
 const CompletedAction = ({ action }: { action: BuddyAction }) => {
+  const [showDiff, setShowDiff] = useState(false);
   const icon =
     action.status === "done" ? (
       <Check className="h-3 w-3 shrink-0 text-success-strong" />
@@ -110,18 +114,38 @@ const CompletedAction = ({ action }: { action: BuddyAction }) => {
       <span className="h-2 w-2 shrink-0 rounded-full bg-muted-foreground" />
     );
 
+  const diffRows = action.preview?.rows.filter((r) => r.before !== undefined && r.before !== null) || [];
+
   return (
-    <div className="flex items-center gap-2 px-2 py-0.5 font-mono text-xs text-muted-foreground">
-      {icon}
-      <span className="min-w-0 truncate">
-        {actionTitle(action)}
-        {action.status === "done" && action.result?.message && (
-          <span className="text-muted-foreground/60"> — {action.result.message}</span>
-        )}
-        {action.status === "failed" && action.error && (
-          <span className="text-destructive/80"> — {action.error}</span>
-        )}
-      </span>
+    <div className="px-2 py-0.5">
+      <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+        {icon}
+        <button
+          type="button"
+          onClick={diffRows.length ? () => setShowDiff(!showDiff) : undefined}
+          className={cn("min-w-0 truncate text-left", diffRows.length && "hover:text-foreground cursor-pointer")}
+        >
+          {actionTitle(action)}
+          {action.status === "done" && action.result?.message && (
+            <span className="text-muted-foreground/60"> — {action.result.message}</span>
+          )}
+          {action.status === "failed" && action.error && (
+            <span className="text-destructive/80"> — {action.error}</span>
+          )}
+        </button>
+      </div>
+      {showDiff && diffRows.length > 0 && (
+        <div className="ml-5 mt-1 space-y-0.5 font-mono text-xs">
+          {diffRows.map((r, i) => (
+            <div key={i} className="flex items-center gap-1.5">
+              <span className="text-muted-foreground/60">{r.label}:</span>
+              <span className="rounded-sm bg-red-500/10 px-1 text-red-600 line-through decoration-red-400/50 dark:text-red-400">{r.before}</span>
+              <ArrowRight className="h-2.5 w-2.5 shrink-0 text-muted-foreground/40" />
+              <span className="rounded-sm bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-400">{r.after}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -134,12 +158,14 @@ const PermissionPrompt = ({
   onCancel,
   onUndo,
   onEdit,
+  onAlwaysAllow,
 }: {
   action: BuddyAction;
   onApprove: (overrides?: Record<string, any>) => void;
   onCancel: () => void;
   onUndo: () => void;
   onEdit?: (text: string) => void;
+  onAlwaysAllow?: () => void;
 }) => {
   const [expanded, setExpanded] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -221,16 +247,27 @@ const PermissionPrompt = ({
             onUndo={onUndo}
             inline
           />
-          {onEdit && action.status === "pending" && !editing && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <Pencil className="h-3 w-3" />
-              Edit instructions
-            </button>
-          )}
+          <div className="flex items-center gap-2 mt-1">
+            {onEdit && action.status === "pending" && !editing && (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Pencil className="h-3 w-3" />
+                Edit instructions
+              </button>
+            )}
+            {onAlwaysAllow && action.status === "pending" && (
+              <button
+                type="button"
+                onClick={() => { onAlwaysAllow(); onApprove(); }}
+                className="text-xs text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+              >
+                Always allow {action.name.replace(/_/g, " ")}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -305,12 +342,14 @@ export const MessageView = ({
   message,
   isLast,
   compact,
+  sessionAutoAllow,
   onRetry,
   onFeedback,
   onApprove,
   onCancel,
   onUndo,
   onEdit,
+  onAlwaysAllow,
 }: Props) => {
   const navigate = useNavigate();
   const [hovered, setHovered] = useState(false);
@@ -353,6 +392,18 @@ export const MessageView = ({
   );
   const needsPermission = actions.filter((a) => a.status === "pending" || a.status === "previewing");
 
+  // Auto-approve actions the user opted to always allow this session
+  const pendingIds = pending.map((a) => a.callId).join(",");
+  useEffect(() => {
+    if (!sessionAutoAllow?.size || pending.length === 0) return;
+    for (const a of pending) {
+      if (sessionAutoAllow.has(a.name)) {
+        onApprove(a.callId);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingIds, sessionAutoAllow]);
+
   // Keyboard shortcuts: y = allow all, n = deny all (only for the last message)
   useEffect(() => {
     if (!isLast || pending.length === 0) return;
@@ -379,10 +430,12 @@ export const MessageView = ({
       <div className="min-w-0 space-y-1">
         {/* Thinking block */}
         {message.thinking && (
-          <ThinkingBlock
-            text={message.thinking}
-            streaming={message.streaming && !message.content && steps.length === 0}
-          />
+          <div className="animate-in fade-in duration-300">
+            <ThinkingBlock
+              text={message.thinking}
+              streaming={message.streaming && !message.content && steps.length === 0}
+            />
+          </div>
         )}
 
         {/* Streaming with nothing yet — show thinking indicator */}
@@ -434,6 +487,7 @@ export const MessageView = ({
                 onCancel={() => onCancel(a.callId)}
                 onUndo={() => onUndo(a.callId)}
                 onEdit={onEdit}
+                onAlwaysAllow={onAlwaysAllow ? () => onAlwaysAllow(a.name) : undefined}
               />
             ))}
           </div>
