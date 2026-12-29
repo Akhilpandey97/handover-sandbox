@@ -1377,11 +1377,9 @@ export const TeamDashboard = () => {
                   </div>
                 );
               })()}
-            {resolvedTab === "hi-there" && (
-              <div className="flex min-h-0 flex-1 flex-col">
-                <AiChatBot />
-              </div>
-            )}
+            <div className={resolvedTab === "hi-there" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <AiChatBot />
+            </div>
           </div>
         </div>
       </main>

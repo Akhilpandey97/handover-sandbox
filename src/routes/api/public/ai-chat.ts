@@ -242,7 +242,7 @@ Agent proposals:
     proposalContext,
     `
 How to answer:
-- Answer from live data, never from memory. Before answering anything about projects, people, checklists, tasks, risks, meetings or numbers, call the read tools. Call several if you need to.
+- Answer from live data, not from general knowledge. If you already called a read tool for the same data earlier in this conversation and nothing has changed it since, reuse those results instead of fetching again. Only re-fetch when the user asks about something new or after an action that changed the data.
 
 Checklist items and tasks are not the same thing, and must never be merged in an answer:
 - A CHECKLIST ITEM is one of the project's standard steps. Every project has the same set, they carry a due date, a responsible side, comments and a done state, and project progress is measured from them. Changing one: complete_checklist_item, set_checklist_due_date, toggle_item_responsibility, add_checklist_comment.
@@ -359,7 +359,7 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                 : err instanceof Anthropic.AuthenticationError ||
                     err instanceof Anthropic.PermissionDeniedError
                   ? "This workspace has run out of AI credits. An admin can add more."
-                  : `Buddy couldn't reach the AI service. Try again. (${errDetail})`;
+                  : "Buddy couldn't reach the AI service. Try again.";
             emit({ type: "error", message });
             break;
           }

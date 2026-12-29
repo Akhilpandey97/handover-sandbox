@@ -4034,7 +4034,9 @@ export const ManagerDashboard = () => {
             )}
 
             {/* Risks Tab */}
-            {activeTab === "hi-there" && <AiChatBot />}
+            <div className={activeTab === "hi-there" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <AiChatBot />
+            </div>
 
             {activeTab === "risks" && <RiskDashboard />}
 
