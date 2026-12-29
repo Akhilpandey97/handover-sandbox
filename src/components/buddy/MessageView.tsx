@@ -15,7 +15,6 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ActionCard } from "./ActionCard";
-import { BuddyAvatar } from "./BuddyAvatar";
 import { Markdown } from "./Markdown";
 import { ReportCard } from "./ReportCard";
 import { actionTitle } from "./actionLabels";
@@ -32,25 +31,101 @@ interface Props {
   onUndo: (callId: string) => void;
 }
 
-const statusIcon = (action: BuddyAction) => {
-  if (action.status === "done") return <Check className="h-3 w-3 text-success-strong" />;
-  if (action.status === "failed") return <span className="h-1.5 w-1.5 rounded-full bg-destructive" />;
-  if (action.status === "cancelled" || action.status === "undone")
-    return <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />;
-  if (action.status === "executing") return <Loader2 className="h-3 w-3 animate-spin text-primary" />;
-  return <span className="h-1.5 w-1.5 rounded-full bg-primary" />;
+/* ── Thinking block ─────────────────────────────────────────────────── */
+
+const ThinkingBlock = ({
+  text,
+  streaming,
+}: {
+  text: string;
+  streaming?: boolean;
+}) => {
+  const [expanded, setExpanded] = useState(false);
+  const lines = text.trim().split("\n").filter(Boolean);
+  const preview = lines[0]?.slice(0, 80) || "Reasoning…";
+
+  return (
+    <button
+      type="button"
+      onClick={() => setExpanded(!expanded)}
+      className="group flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left font-mono text-xs text-muted-foreground hover:bg-muted/50 transition-colors"
+    >
+      {streaming ? (
+        <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin" />
+      ) : (
+        expanded ? (
+          <ChevronDown className="mt-0.5 h-3 w-3 shrink-0" />
+        ) : (
+          <ChevronRight className="mt-0.5 h-3 w-3 shrink-0" />
+        )
+      )}
+      <div className="min-w-0 flex-1">
+        {expanded ? (
+          <pre className="whitespace-pre-wrap break-words text-muted-foreground/80">
+            {text.trim()}
+          </pre>
+        ) : (
+          <span className="truncate">
+            {streaming ? "Thinking…" : preview}
+          </span>
+        )}
+      </div>
+    </button>
+  );
 };
 
-const statusLabel = (action: BuddyAction) => {
-  if (action.status === "done") return "Done";
-  if (action.status === "failed") return "Failed";
-  if (action.status === "cancelled") return "Cancelled";
-  if (action.status === "undone") return "Undone";
-  if (action.status === "executing") return "Working…";
-  return null;
+/* ── Tool-call row (read steps shown as compact log lines) ──────────── */
+
+const ToolRow = ({
+  label,
+  done,
+}: {
+  label: string;
+  done: boolean;
+}) => (
+  <div className="flex items-center gap-2 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+    {done ? (
+      <Check className="h-3 w-3 shrink-0 text-success-strong" />
+    ) : (
+      <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+    )}
+    <span className="min-w-0 truncate">{label}</span>
+  </div>
+);
+
+/* ── Action row (completed auto-executed actions) ───────────────────── */
+
+const CompletedAction = ({ action }: { action: BuddyAction }) => {
+  const icon =
+    action.status === "done" ? (
+      <Check className="h-3 w-3 shrink-0 text-success-strong" />
+    ) : action.status === "failed" ? (
+      <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
+    ) : action.status === "executing" ? (
+      <Loader2 className="h-3 w-3 shrink-0 animate-spin text-primary" />
+    ) : (
+      <span className="h-2 w-2 shrink-0 rounded-full bg-muted-foreground" />
+    );
+
+  return (
+    <div className="flex items-center gap-2 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+      {icon}
+      <span className="min-w-0 truncate">
+        {actionTitle(action)}
+        {action.status === "done" && action.result?.message && (
+          <span className="text-muted-foreground/60"> — {action.result.message}</span>
+        )}
+        {action.status === "failed" && action.error && (
+          <span className="text-destructive/80"> — {action.error}</span>
+        )}
+      </span>
+    </div>
+  );
 };
 
-const InlineAction = ({
+/* ── Permission prompt (Claude-style allow/deny for pending actions) ── */
+
+const PermissionPrompt = ({
   action,
   onApprove,
   onCancel,
@@ -61,47 +136,53 @@ const InlineAction = ({
   onCancel: () => void;
   onUndo: () => void;
 }) => {
-  const [expanded, setExpanded] = useState(false);
-  const needsAttention = action.status === "pending";
-  const isDone = action.status === "done" || action.status === "cancelled" || action.status === "undone";
-  const hasDetail = action.preview && (
-    action.preview.rows.length > 0 ||
-    (action.preview.items && action.preview.items.length > 0) ||
-    action.preview.email ||
-    action.preview.warnings?.length
+  const [expanded, setExpanded] = useState(true);
+  const p = action.preview;
+  const hasDetail = p && (
+    p.rows.length > 0 ||
+    (p.items && p.items.length > 0) ||
+    p.email ||
+    p.warnings?.length
   );
 
+  if (action.status === "previewing") {
+    return (
+      <div className="flex items-center gap-2 px-2 py-1.5 font-mono text-xs text-muted-foreground">
+        <Loader2 className="h-3 w-3 animate-spin" />
+        <span>Preparing {actionTitle(action).toLowerCase()}…</span>
+      </div>
+    );
+  }
+
+  if (action.status === "done" || action.status === "cancelled" || action.status === "undone" || action.status === "failed") {
+    return <CompletedAction action={action} />;
+  }
+
+  if (action.status === "executing") {
+    return (
+      <div className="flex items-center gap-2 px-2 py-1.5 font-mono text-xs text-muted-foreground">
+        <Loader2 className="h-3 w-3 animate-spin text-primary" />
+        <span>{actionTitle(action)}…</span>
+      </div>
+    );
+  }
+
   return (
-    <div className={cn(
-      "rounded-lg border transition-colors",
-      needsAttention ? "border-primary/30 bg-primary/[0.03]" : "border-border/60 bg-card/50",
-    )}>
+    <div className="rounded-lg border border-border bg-card/80">
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
+        className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm"
       >
-        {statusIcon(action)}
-        <span className={cn(
-          "min-w-0 flex-1 truncate",
-          needsAttention ? "font-medium text-foreground" : "text-foreground/80",
-        )}>
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-primary text-xs font-bold">
+          ?
+        </span>
+        <span className="min-w-0 flex-1 font-medium text-foreground truncate">
           {actionTitle(action)}
         </span>
-        {action.preview?.target && (
-          <span className="shrink-0 text-2xs text-muted-foreground">
-            {action.preview.target.label}
-          </span>
-        )}
-        {statusLabel(action) && (
-          <span className={cn(
-            "shrink-0 text-2xs font-medium",
-            action.status === "done" && "text-success-strong",
-            action.status === "failed" && "text-destructive",
-            (action.status === "cancelled" || action.status === "undone") && "text-muted-foreground",
-            action.status === "executing" && "text-primary",
-          )}>
-            {statusLabel(action)}
+        {p?.target && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {p.target.label}
           </span>
         )}
         {hasDetail && (
@@ -109,28 +190,10 @@ const InlineAction = ({
             ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         )}
-        {!hasDetail && needsAttention && (
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onApprove(); }}
-              className="rounded-md bg-primary px-2 py-0.5 text-2xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
-            >
-              Approve
-            </button>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onCancel(); }}
-              className="rounded-md px-2 py-0.5 text-2xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Skip
-            </button>
-          </div>
-        )}
       </button>
 
       {expanded && (
-        <div className="border-t border-border/40 px-3 pb-2.5">
+        <div className="border-t border-border/50 px-3 pb-3">
           <ActionCard
             action={action}
             onApprove={onApprove}
@@ -140,9 +203,30 @@ const InlineAction = ({
           />
         </div>
       )}
+
+      {!expanded && action.status === "pending" && (
+        <div className="flex items-center gap-2 border-t border-border/50 px-3 py-2">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onApprove(); }}
+            className="rounded-md bg-foreground px-3 py-1 text-xs font-medium text-background hover:bg-foreground/90 transition-colors"
+          >
+            Allow
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onCancel(); }}
+            className="rounded-md px-3 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Deny
+          </button>
+        </div>
+      )}
     </div>
   );
 };
+
+/* ── Main MessageView ───────────────────────────────────────────────── */
 
 export const MessageView = ({
   message,
@@ -155,6 +239,7 @@ export const MessageView = ({
   onUndo,
 }: Props) => {
   const navigate = useNavigate();
+  const [hovered, setHovered] = useState(false);
 
   if (message.role === "user") {
     return (
@@ -187,38 +272,69 @@ export const MessageView = ({
   const empty = !message.content && !message.actions?.length && !message.error;
   const actions = message.actions || [];
   const pending = actions.filter((a) => a.status === "pending");
+  const completedOrAuto = actions.filter(
+    (a) => a.status === "done" || a.status === "failed" || a.status === "cancelled" || a.status === "undone" || a.status === "executing",
+  );
+  const needsPermission = actions.filter((a) => a.status === "pending" || a.status === "previewing");
 
   return (
-    <div className="flex gap-3">
-      {!compact && <BuddyAvatar size={24} className="mt-0.5 text-primary" />}
-      <div className="min-w-0 flex-1 space-y-2.5">
-        {(steps.length > 0 || (message.streaming && empty)) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-muted-foreground">
-            {steps.map((s, i) => (
-              <span key={i} className="inline-flex items-center gap-1">
-                <Check className="h-3 w-3 text-success-strong" />
-                {s}
-              </span>
-            ))}
+    <div
+      className="group relative"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <div className="min-w-0 space-y-1">
+        {/* Thinking block */}
+        {message.thinking && (
+          <ThinkingBlock
+            text={message.thinking}
+            streaming={message.streaming && !message.content && steps.length === 0}
+          />
+        )}
+
+        {/* Streaming with nothing yet — show thinking indicator */}
+        {message.streaming && empty && !message.thinking && (
+          <div className="flex items-center gap-2 px-2 py-1.5 font-mono text-xs text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            <span>Thinking…</span>
+          </div>
+        )}
+
+        {/* Tool-call rows (read steps) */}
+        {steps.map((s, i) => (
+          <ToolRow key={i} label={s} done />
+        ))}
+
+        {/* Active streaming step */}
+        {message.streaming && steps.length > 0 && !message.content && (
+          <ToolRow label="Writing…" done={false} />
+        )}
+
+        {/* Completed auto-executed action rows */}
+        {completedOrAuto.map((a) => (
+          <CompletedAction key={a.callId} action={a} />
+        ))}
+
+        {/* Answer content with streaming cursor */}
+        {message.content && (
+          <div className="pl-0.5">
+            <Markdown content={message.content} />
             {message.streaming && (
-              <span className="inline-flex items-center gap-1">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                {steps.length ? "Writing" : "Thinking"}
-              </span>
+              <span className="inline-block w-[2px] h-4 bg-foreground animate-pulse ml-0.5 align-text-bottom" />
             )}
           </div>
         )}
 
-        {message.content && <Markdown content={message.content} />}
-
+        {/* Reports */}
         {message.reports?.map((r, i) => (
           <ReportCard key={i} report={r} />
         ))}
 
-        {actions.length > 0 && (
-          <div className="space-y-1.5">
-            {actions.map((a) => (
-              <InlineAction
+        {/* Permission prompts for pending actions */}
+        {needsPermission.length > 0 && (
+          <div className="space-y-2 pt-1">
+            {needsPermission.map((a) => (
+              <PermissionPrompt
                 key={a.callId}
                 action={a}
                 onApprove={(o) => onApprove(a.callId, o)}
@@ -229,28 +345,30 @@ export const MessageView = ({
           </div>
         )}
 
+        {/* Bulk allow/deny for multiple pending */}
         {pending.length >= 2 && (
-          <div className="flex items-center gap-2 pl-0.5">
+          <div className="flex items-center gap-2 px-2 pt-1">
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3 py-1 text-xs font-medium text-background hover:bg-foreground/90 transition-colors"
               onClick={() => pending.forEach((a) => onApprove(a.callId))}
             >
               <CheckCheck className="h-3.5 w-3.5" />
-              Approve all {pending.length}
+              Allow all {pending.length}
             </button>
             <button
               type="button"
               className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               onClick={() => pending.forEach((a) => onCancel(a.callId))}
             >
-              Skip all
+              Deny all
             </button>
           </div>
         )}
 
+        {/* Error */}
         {message.error && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive-strong">
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive-strong">
             <span className="min-w-0 flex-1">{message.error}</span>
             {isLast && (
               <button
@@ -263,69 +381,75 @@ export const MessageView = ({
             )}
           </div>
         )}
-        {message.stopped && <p className="text-xs text-muted-foreground">Stopped.</p>}
+        {message.stopped && <p className="px-2 text-xs text-muted-foreground">Stopped.</p>}
 
-        {done && (!!message.content || !!message.sources?.length) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border pt-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-              {(projectSources.length > 0 || dataSources.length > 0) && <span>Based on</span>}
-              {dataSources.slice(0, 2).map((s, i) => (
-                <span key={`d${i}`}>{s.label}</span>
-              ))}
-              {projectSources.slice(0, 6).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() =>
-                    navigate({ to: "/projects/$projectId", params: { projectId: s.id! } })
-                  }
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 font-medium text-foreground hover:bg-muted"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  {s.label}
-                </button>
-              ))}
-            </div>
-            {message.content && (
-              <div className="flex items-center gap-0.5 text-muted-foreground">
-                <IconButton
-                  label="Copy answer"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(message.content);
-                    toast.success("Copied");
-                  }}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </IconButton>
-                {isLast && (
-                  <IconButton label="Ask again" onClick={onRetry}>
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  </IconButton>
-                )}
-                <IconButton
-                  label="Helpful"
-                  active={message.feedback === "up"}
-                  onClick={() => onFeedback("up")}
-                >
-                  <ThumbsUp className="h-3.5 w-3.5" />
-                </IconButton>
-                <IconButton
-                  label="Not helpful"
-                  active={message.feedback === "down"}
-                  onClick={() => onFeedback("down")}
-                >
-                  <ThumbsDown className="h-3.5 w-3.5" />
-                </IconButton>
-              </div>
-            )}
+        {/* Sources — subtle inline */}
+        {done && (projectSources.length > 0 || dataSources.length > 0) && (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-0.5 pt-1 text-2xs text-muted-foreground/70">
+            <span>Based on</span>
+            {dataSources.slice(0, 2).map((s, i) => (
+              <span key={`d${i}`}>{s.label}</span>
+            ))}
+            {projectSources.slice(0, 6).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() =>
+                  navigate({ to: "/projects/$projectId", params: { projectId: s.id! } })
+                }
+                className="inline-flex items-center gap-1 rounded-md border border-border/50 bg-card/50 px-1.5 py-0.5 font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-primary/60" />
+                {s.label}
+              </button>
+            ))}
           </div>
         )}
       </div>
+
+      {/* Feedback — hover only */}
+      {done && message.content && (
+        <div
+          className={cn(
+            "absolute -top-1 right-0 flex items-center gap-0.5 rounded-md border border-border bg-card px-1 py-0.5 shadow-sm transition-opacity",
+            hovered || message.feedback ? "opacity-100" : "opacity-0 pointer-events-none",
+          )}
+        >
+          <MicroButton
+            label="Copy answer"
+            onClick={() => {
+              void navigator.clipboard?.writeText(message.content);
+              toast.success("Copied");
+            }}
+          >
+            <Copy className="h-3 w-3" />
+          </MicroButton>
+          {isLast && (
+            <MicroButton label="Ask again" onClick={onRetry}>
+              <RotateCcw className="h-3 w-3" />
+            </MicroButton>
+          )}
+          <MicroButton
+            label="Helpful"
+            active={message.feedback === "up"}
+            onClick={() => onFeedback("up")}
+          >
+            <ThumbsUp className="h-3 w-3" />
+          </MicroButton>
+          <MicroButton
+            label="Not helpful"
+            active={message.feedback === "down"}
+            onClick={() => onFeedback("down")}
+          >
+            <ThumbsDown className="h-3 w-3" />
+          </MicroButton>
+        </div>
+      )}
     </div>
   );
 };
 
-const IconButton = ({
+const MicroButton = ({
   label,
   active,
   onClick,
@@ -343,8 +467,8 @@ const IconButton = ({
     aria-label={label}
     aria-pressed={active}
     className={cn(
-      "rounded-md p-1.5 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      active && "bg-primary-soft text-primary",
+      "rounded p-1 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none",
+      active ? "text-primary" : "text-muted-foreground",
     )}
   >
     {children}

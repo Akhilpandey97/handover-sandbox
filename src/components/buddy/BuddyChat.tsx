@@ -451,7 +451,7 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
       {/* Messages */}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-background">
         <div
-          className={cn("mx-auto w-full space-y-5", drawer ? "px-3 py-4" : "max-w-3xl px-5 py-6")}
+          className={cn("mx-auto w-full space-y-3", drawer ? "px-3 py-4" : "max-w-3xl px-5 py-6")}
         >
           {empty && (
             <div className="space-y-5 py-2">

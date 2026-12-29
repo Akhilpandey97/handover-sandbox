@@ -133,6 +133,7 @@ export interface AiUsage {
 /** What a caller of aiStream sees, in the order the model produces it. */
 export type AiStreamEvent =
   | { type: "text"; text: string }
+  | { type: "thinking"; text: string }
   | { type: "tool_call"; id: string; name: string; input: Record<string, unknown> }
   | { type: "usage"; usage: AiUsage }
   | { type: "end"; stopReason: string | null };
@@ -140,6 +141,10 @@ export type AiStreamEvent =
 /**
  * Buddy's round. Yields text as it arrives and the tool calls Claude wants to make; the
  * caller runs the tools, appends the results and calls again.
+ *
+ * When the model outputs text AND tool calls in the same turn, the text is
+ * reclassified as "thinking" so the frontend can show it in a collapsible block
+ * rather than as the final answer.
  */
 export async function* aiStream(opts: {
   messages: AiMessage[];
@@ -160,13 +165,25 @@ export async function* aiStream(opts: {
     opts.signal ? { signal: opts.signal } : undefined,
   );
 
+  const textChunks: string[] = [];
   for await (const event of stream) {
     if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-      yield { type: "text", text: event.delta.text };
+      textChunks.push(event.delta.text);
     }
   }
 
   const final = await stream.finalMessage();
+  const hasToolCalls = final.content.some((b) => b.type === "tool_use");
+
+  if (textChunks.length > 0) {
+    if (hasToolCalls) {
+      yield { type: "thinking", text: textChunks.join("") };
+    } else {
+      for (const chunk of textChunks) {
+        yield { type: "text", text: chunk };
+      }
+    }
+  }
 
   for (const block of final.content) {
     if (block.type === "tool_use") {

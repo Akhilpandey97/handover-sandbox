@@ -14,6 +14,7 @@ export interface AutoExecutedResult {
 
 export type ChatEvent =
   | { type: "delta"; content: string }
+  | { type: "thinking"; content: string }
   | { type: "step"; label: string }
   | { type: "sources"; items: BuddySource[] }
   | { type: "report"; report: BuddyReport }

@@ -332,6 +332,7 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
       try {
         for (let round = 0; round < MAX_ROUNDS; round++) {
           let text = "";
+          let thinkingText = "";
           const parsed: Array<{ id: string; name: string; args: Record<string, any> }> = [];
           try {
             for await (const event of aiStream({
@@ -344,6 +345,9 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
               if (event.type === "text") {
                 text += event.text;
                 emit({ type: "delta", content: event.text });
+              } else if (event.type === "thinking") {
+                thinkingText += event.text;
+                emit({ type: "thinking", content: event.text });
               } else if (event.type === "tool_call") {
                 parsed.push({ id: event.id, name: event.name, args: event.input });
               } else if (event.type === "usage") {
@@ -368,11 +372,12 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
 
           if (parsed.length === 0) break;
 
-          /** The assistant turn as Claude produced it: its words, then the calls it made. */
+          /** The assistant turn: thinking text (sent to model as regular text) + tool calls. */
+          const spokenText = text || thinkingText;
           const assistantTurn = (): Anthropic.MessageParam => ({
             role: "assistant",
             content: [
-              ...(text.trim() ? [{ type: "text" as const, text }] : []),
+              ...(spokenText.trim() ? [{ type: "text" as const, text: spokenText }] : []),
               ...parsed.map((c) => ({
                 type: "tool_use" as const,
                 id: c.id,
@@ -382,8 +387,6 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
             ],
           });
 
-          // A tool name the model made up, or one switched off for this workspace: tell the
-          // model what exists and let it try again, rather than showing a card that can't run.
           if (parsed.some((c) => !allowedToolNames.has(c.name))) {
             convo.push(assistantTurn());
             convo.push({
@@ -407,7 +410,30 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
             continue;
           }
 
+          const readCalls = parsed.filter((c) => isReadTool(c.name));
           const actionCalls = parsed.filter((c) => !isReadTool(c.name));
+
+          // Run read tools and collect their results regardless
+          const toolResults: Anthropic.ToolResultBlockParam[] = [];
+          for (const call of readCalls) {
+            toolsUsed.push(call.name);
+            const result =
+              call.name === "build_report"
+                ? await runReportTool(caller, call.args)
+                : call.name === SETUP_TOOL_DEF.function.name
+                  ? await runSetupTool(caller, call.args)
+                  : await runReadTool(caller, call.name, call.args);
+            emit({ type: "step", label: result.step });
+            if (result.sources.length) emit({ type: "sources", items: result.sources });
+            if ("report" in result && result.report)
+              emit({ type: "report", report: result.report });
+            toolResults.push({
+              type: "tool_result",
+              tool_use_id: call.id,
+              content: JSON.stringify(result.data).slice(0, TOOL_RESULT_LIMIT),
+            });
+          }
+
           if (actionCalls.length > 0) {
             const autoExec = actionCalls.filter(
               (c) => settings.auto_execute_actions.includes(c.name) && !c.args?.project_ids,
@@ -470,7 +496,6 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                       : undefined,
                   });
                   await drainQueue(req, caller.tenantId).catch(() => {});
-                  // Mark matching open proposals as resolved
                   const projectId = c.args?.project_id;
                   if (projectId) {
                     void caller.client
@@ -490,6 +515,11 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                     message: e instanceof Error ? e.message : "Failed",
                   });
                 }
+                toolResults.push({
+                  type: "tool_result",
+                  tool_use_id: c.id,
+                  content: JSON.stringify({ success: autoResults[autoResults.length - 1]!.success, message: autoResults[autoResults.length - 1]!.message }),
+                });
               }
               emit({ type: "auto_executed", results: autoResults });
             }
@@ -500,31 +530,23 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                 type: "actions",
                 calls: needApproval.map((c) => ({ id: c.id, name: c.name, arguments: c.args })),
               });
+              // Must stop — the user needs to approve these in the browser
+              break;
             }
 
-            if (needApproval.length > 0 || autoExec.length > 0) break;
+            // Auto-exec only (no approval needed): feed results back and continue
+            if (autoExec.length > 0 && needApproval.length === 0) {
+              convo.push(assistantTurn());
+              convo.push({ role: "user", content: toolResults });
+              continue;
+            }
           }
 
+          // Read-only round: feed results back and let the model continue
           convo.push(assistantTurn());
-          // Every tool result for a turn goes back in one user message.
-          const toolResults: Anthropic.ToolResultBlockParam[] = [];
-          for (const call of parsed) {
-            toolsUsed.push(call.name);
-            const result =
-              call.name === "build_report"
-                ? await runReportTool(caller, call.args)
-                : call.name === SETUP_TOOL_DEF.function.name
-                  ? await runSetupTool(caller, call.args)
-                  : await runReadTool(caller, call.name, call.args);
-            emit({ type: "step", label: result.step });
-            if (result.sources.length) emit({ type: "sources", items: result.sources });
-            if ("report" in result && result.report)
-              emit({ type: "report", report: result.report });
-            toolResults.push({
-              type: "tool_result",
-              tool_use_id: call.id,
-              content: JSON.stringify(result.data).slice(0, TOOL_RESULT_LIMIT),
-            });
+          if (toolResults.length === 0) {
+            // All parsed were read tools handled above — shouldn't happen, but guard
+            break;
           }
           convo.push({ role: "user", content: toolResults });
 

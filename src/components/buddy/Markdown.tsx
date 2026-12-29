@@ -1,14 +1,26 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+import { Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/**
- * Buddy's answer text.
- *
- * Markdown tables are rendered here directly: react-markdown needs a separate
- * plugin for them, so this splits the answer into table and non-table blocks
- * and gives tables the app's own table styling.
- */
+const CopyButton = ({ text }: { text: string }) => {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+      className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground/60 opacity-0 transition-opacity hover:text-foreground group-hover/code:opacity-100"
+      title="Copy"
+      aria-label="Copy code"
+    >
+      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
+  );
+};
 
 const components: Components = {
   p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
@@ -32,9 +44,24 @@ const components: Components = {
       {children}
     </blockquote>
   ),
-  code: ({ children }) => (
-    <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{children}</code>
-  ),
+  code: ({ children, className }) => {
+    const isBlock = className?.startsWith("language-");
+    if (isBlock) {
+      const text = String(children).replace(/\n$/, "");
+      return (
+        <div className="group/code relative my-2 overflow-x-auto rounded-md border border-border/50 bg-muted/50">
+          <CopyButton text={text} />
+          <pre className="p-3 font-mono text-xs leading-relaxed text-foreground overflow-x-auto">
+            <code>{text}</code>
+          </pre>
+        </div>
+      );
+    }
+    return (
+      <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{children}</code>
+    );
+  },
+  pre: ({ children }) => <>{children}</>,
   a: ({ children, href }) => (
     <a
       href={href}
@@ -111,10 +138,10 @@ export const Markdown = ({ content, className }: { content: string; className?: 
             <Fragment key={i} />
           )
         ) : (
-          <div key={i} className="my-3 overflow-x-auto rounded-lg border border-border">
+          <div key={i} className="my-3 overflow-x-auto rounded-md border border-border/50">
             <table className="w-full border-collapse text-xs">
               <thead>
-                <tr className="bg-muted/60">
+                <tr className="bg-muted/40">
                   {b.head.map((h, j) => (
                     <th
                       key={j}
@@ -127,7 +154,7 @@ export const Markdown = ({ content, className }: { content: string; className?: 
               </thead>
               <tbody>
                 {b.rows.map((r, j) => (
-                  <tr key={j} className="border-t border-border/70">
+                  <tr key={j} className="border-t border-border/40">
                     {b.head.map((_, k) => (
                       <td key={k} className="px-3 py-2 align-top tabular-nums">
                         <Inline text={r[k] ?? ""} />

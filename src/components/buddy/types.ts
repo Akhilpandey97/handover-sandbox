@@ -95,6 +95,8 @@ export interface BuddyMessage {
   content: string;
   createdAt: string;
   attachments?: BuddyAttachment[];
+  /** Model's internal reasoning, shown in a collapsible thinking block. */
+  thinking?: string;
   steps?: string[];
   sources?: BuddySource[];
   reports?: BuddyReport[];

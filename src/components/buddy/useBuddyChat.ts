@@ -37,6 +37,7 @@ const storableActions = (actions?: BuddyAction[]) =>
 
 const metaOf = (m: BuddyMessage) => ({
   attachments: m.attachments?.length ? m.attachments : undefined,
+  thinking: m.thinking || undefined,
   steps: m.steps?.length ? m.steps : undefined,
   sources: m.sources?.length ? m.sources : undefined,
   reports: m.reports?.length ? m.reports : undefined,
@@ -53,6 +54,7 @@ const fromRow = (r: Row): BuddyMessage => ({
   content: r.content,
   createdAt: r.created_at,
   attachments: r.metadata?.attachments,
+  thinking: r.metadata?.thinking,
   steps: r.metadata?.steps,
   sources: r.metadata?.sources,
   reports: r.metadata?.reports,
@@ -354,6 +356,12 @@ export function useBuddyChat({
               case "delta":
                 answer += evt.content;
                 patchMessage(assistant.id, (m) => ({ ...m, content: m.content + evt.content }));
+                break;
+              case "thinking":
+                patchMessage(assistant.id, (m) => ({
+                  ...m,
+                  thinking: (m.thinking || "") + evt.content,
+                }));
                 break;
               case "step":
                 patchMessage(assistant.id, (m) => ({
