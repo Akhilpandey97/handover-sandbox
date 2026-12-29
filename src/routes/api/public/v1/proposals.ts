@@ -12,7 +12,7 @@ async function GET({ request }: { request: Request }): Promise<Response> {
   const limit = Math.min(Number(url.searchParams.get("limit") || 50), 100);
 
   let query = adminClient()
-    .from("buddy_proposals" as any)
+    .from("proposals_v" as any)
     .select("*")
     .eq("tenant_id", auth.tenantId)
     .order("created_at", { ascending: false })

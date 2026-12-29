@@ -151,7 +151,7 @@ async function handleBriefTab(
     await Promise.all([
       q.limit(2000),
       c
-        .from("buddy_proposals" as any)
+        .from("proposals_v" as any)
         .select("id, project_id, agent_name, title, detail, action_name, action_params, before_label, after_label, checks, status, created_at")
         .eq("tenant_id", caller.tenantId)
         .eq("status", "open")

@@ -16,11 +16,7 @@ import {
   parseRiskRules,
   withManualRisks,
 } from "@/data/riskRules";
-import {
-  reasonAboutProjects,
-  type ProjectContext,
-  type DismissedProposal,
-} from "@/lib/buddy/agent-reason.server";
+import { runProposalAgent } from "@/lib/buddy/headless-agent.server";
 
 const AGENTS_KEY = "buddy_agents";
 
@@ -200,10 +196,22 @@ async function handler(req: Request): Promise<Response> {
   const today = todayIso();
   const now = Date.now();
 
+  // Parse body for event-driven mode: specific project_ids and/or agent_filter
+  let bodyData: Record<string, unknown> = {};
+  try { bodyData = (await req.clone().json()) as Record<string, unknown>; } catch {}
+  const eventProjectIds = Array.isArray(bodyData.project_ids) ? bodyData.project_ids as string[] : null;
+  const agentFilter = typeof bodyData.agent_filter === "string" ? bodyData.agent_filter : null;
+
   // ?refresh=true clears existing open proposals before creating new ones
   const url = new URL(req.url);
   if (url.searchParams.get("refresh") === "true") {
-    await c.from("buddy_proposals" as any)
+    // Resolve all open proposals as superseded
+    await c.rpc("resolve_proposals_by_action" as any, {
+      p_tenant_id: caller.tenantId,
+      p_status: "superseded",
+    }).then(() => {}, () => {});
+    // Backward-compat
+    void c.from("buddy_proposals" as any)
       .delete()
       .eq("tenant_id", caller.tenantId)
       .eq("status", "open");
@@ -215,18 +223,27 @@ async function handler(req: Request): Promise<Response> {
     const parsed = agentsRaw ? JSON.parse(agentsRaw) : [];
     if (Array.isArray(parsed)) agents = parsed;
   } catch { /* use empty */ }
-  const enabledAgents = agents.filter((a) => a.enabled && a.auto_propose);
+  const enabledAgents = agents.filter((a) => {
+    if (!a.enabled || !a.auto_propose) return false;
+    if (agentFilter && a.slug !== agentFilter) return false;
+    return true;
+  });
   if (enabledAgents.length === 0) {
     return json({ proposals: 0, message: "No enabled agents" }, 200, corsHeaders(req));
   }
 
+  let projectQuery = c.from("projects")
+    .select("id, merchant_name, project_state, current_owner_team, expected_go_live_date, expected_go_live_is_manual, updated_at, assigned_owner, arr, pending_acceptance, project_notes")
+    .eq("tenant_id", caller.tenantId)
+    .eq("archived", false);
+  if (eventProjectIds) {
+    projectQuery = projectQuery.in("id", eventProjectIds);
+  } else {
+    projectQuery = projectQuery.neq("project_state", "live").limit(2000);
+  }
+
   const [{ data: projectRows }, riskRaw, teamNames, nextTeamMap, lastActivity, teamMembers] = await Promise.all([
-    c.from("projects")
-      .select("id, merchant_name, project_state, current_owner_team, expected_go_live_date, expected_go_live_is_manual, updated_at, assigned_owner, arr, pending_acceptance, project_notes")
-      .eq("tenant_id", caller.tenantId)
-      .eq("archived", false)
-      .neq("project_state", "live")
-      .limit(2000),
+    projectQuery,
     loadSetting(caller, RISK_SETTINGS_KEY),
     loadTeamNames(caller),
     loadNextTeamMap(caller),
@@ -287,7 +304,7 @@ async function handler(req: Request): Promise<Response> {
 
   // Check existing open proposals to avoid duplicates
   const { data: existingRows } = await c
-    .from("buddy_proposals" as any)
+    .from("proposals_v" as any)
     .select("project_id, action_name, agent_name")
     .eq("tenant_id", caller.tenantId)
     .eq("status", "open");
@@ -332,15 +349,17 @@ async function handler(req: Request): Promise<Response> {
       ? Math.floor((new Date(p.expected_go_live_date).getTime() - now) / 86_400_000)
       : null;
 
-    const needsAttention =
-      riskVerdict.level === "high" ||
-      daysSinceActivity >= 3 ||
-      !p.assigned_owner ||
-      teamDone ||
-      (daysToGoLive !== null && daysToGoLive <= 7) ||
-      p.project_state === "blocked" ||
-      p.project_state === "not_started" ||
-      !p.expected_go_live_date;
+    // In event-driven mode, skip the cheap filter — analyze all requested projects
+    const needsAttention = eventProjectIds
+      ? true
+      : riskVerdict.level === "high" ||
+        daysSinceActivity >= 3 ||
+        !p.assigned_owner ||
+        teamDone ||
+        (daysToGoLive !== null && daysToGoLive <= 7) ||
+        p.project_state === "blocked" ||
+        p.project_state === "not_started" ||
+        !p.expected_go_live_date;
 
     if (needsAttention) {
       flaggedProjects.set(p.id, { project: p, checklist, riskVerdict, daysSinceActivity, daysToGoLive, teamDone, lastAct });
@@ -349,304 +368,53 @@ async function handler(req: Request): Promise<Response> {
     // (switch/case removed — LLM reasoning handles all trigger logic below)
   }
 
-  // ── Phase 2: Load enrichment data for flagged projects ──
+  // ── Phase 2: Filter projects per agent trigger ──
   const flaggedIds = [...flaggedProjects.keys()];
-  type JiraSummary = { project_id: string; jira_key: string; summary: string; status: string; priority: string; assignee_name: string | null };
-  type MeetingRow = { project_id: string; title: string; scheduled_at: string; status: string; transcript: string | null };
-  type PortalComment = { project_id: string; author_name: string; content: string; created_at: string };
-  type PortalVisitRow = { project_id: string; visited_at: string };
-  type ChecklistCommentRow = { checklist_item_id: string; user_name: string; comment: string; created_at: string };
-  type TaskRow = { project_id: string; title: string; status: string; priority: string; due_date: string | null; assigned_to: string | null };
-  type FormResponseRow = { project_id: string; value: string | null; field_id: string };
-  type ActivityRow = { entity_id: string; user_name: string | null; action_type: string; category: string; description: string; created_at: string };
 
-  let jiraRows: JiraSummary[] = [];
-  let meetingRows: MeetingRow[] = [];
-  let portalCommentRows: PortalComment[] = [];
-  let portalVisitRows: PortalVisitRow[] = [];
-  let checklistCommentRows: (ChecklistCommentRow & { project_id: string })[] = [];
-  let taskRows: TaskRow[] = [];
-  let formResponseRows: FormResponseRow[] = [];
-  let formFieldMap = new Map<string, string>();
-  let activityRows: ActivityRow[] = [];
-
-  if (flaggedIds.length > 0) {
-    const [jiraRes, meetingRes, portalCommentRes, portalVisitRes, checklistCommentRes, taskRes, formRes, activityRes] = await Promise.all([
-      c.from("project_jira_tickets")
-        .select("project_id, jira_key, summary, status, priority, assignee_name")
-        .eq("tenant_id", caller.tenantId)
-        .in("project_id", flaggedIds)
-        .limit(500),
-      c.from("checklist_meetings")
-        .select("project_id, title, scheduled_at, status, transcript")
-        .eq("tenant_id", caller.tenantId)
-        .in("project_id", flaggedIds)
-        .order("scheduled_at", { ascending: false })
-        .limit(500),
-      c.from("project_comment_logs")
-        .select("project_id, author_name, content, created_at")
-        .eq("tenant_id", caller.tenantId)
-        .in("project_id", flaggedIds)
-        .order("created_at", { ascending: false })
-        .limit(500),
-      c.from("merchant_portal_visits")
-        .select("project_id, visited_at")
-        .eq("tenant_id", caller.tenantId)
-        .in("project_id", flaggedIds)
-        .order("visited_at", { ascending: false })
-        .limit(1000),
-      c.from("checklist_comments")
-        .select("checklist_item_id, user_name, comment, created_at, checklist_items!inner(project_id)")
-        .eq("tenant_id", caller.tenantId)
-        .order("created_at", { ascending: false })
-        .limit(500),
-      c.from("checklist_tasks")
-        .select("project_id, title, status, priority, due_date, assigned_to")
-        .eq("tenant_id", caller.tenantId)
-        .in("project_id", flaggedIds)
-        .in("status", ["open", "in_progress", "blocked"])
-        .limit(500),
-      c.from("checklist_form_responses")
-        .select("project_id, field_id, value")
-        .eq("tenant_id", caller.tenantId)
-        .in("project_id", flaggedIds)
-        .limit(1000),
-      c.from("activity_logs")
-        .select("entity_id, user_name, action_type, category, description, created_at")
-        .eq("tenant_id", caller.tenantId)
-        .eq("entity_type", "project")
-        .in("entity_id", flaggedIds)
-        .order("created_at", { ascending: false })
-        .limit(500),
-    ]);
-    jiraRows = (jiraRes.data || []) as JiraSummary[];
-    meetingRows = (meetingRes.data || []) as MeetingRow[];
-    portalCommentRows = (portalCommentRes.data || []) as PortalComment[];
-    portalVisitRows = (portalVisitRes.data || []) as PortalVisitRow[];
-    // Flatten checklist comments — project_id comes from the joined checklist_items
-    checklistCommentRows = ((checklistCommentRes.data || []) as any[])
-      .map((r: any) => ({
-        checklist_item_id: r.checklist_item_id,
-        user_name: r.user_name,
-        comment: r.comment,
-        created_at: r.created_at,
-        project_id: r.checklist_items?.project_id || "",
-      }))
-      .filter((r) => flaggedIds.includes(r.project_id));
-    taskRows = (taskRes.data || []) as TaskRow[];
-    formResponseRows = (formRes.data || []) as FormResponseRow[];
-    activityRows = (activityRes.data || []) as ActivityRow[];
-
-    // Load form field labels so we can show question text, not just field IDs
-    const fieldIds = [...new Set(formResponseRows.map((r) => r.field_id))];
-    if (fieldIds.length > 0) {
-      const { data: fields } = await c.from("checklist_form_fields")
-        .select("id, question")
-        .in("id", fieldIds)
-        .limit(500);
-      for (const f of (fields || []) as { id: string; question: string }[]) {
-        formFieldMap.set(f.id, f.question);
-      }
-    }
-  }
-
-  // Index enrichment data by project
-  const jiraByProject = new Map<string, JiraSummary[]>();
-  for (const r of jiraRows) {
-    const list = jiraByProject.get(r.project_id) || [];
-    list.push(r);
-    jiraByProject.set(r.project_id, list);
-  }
-  const meetingsByProject = new Map<string, MeetingRow[]>();
-  for (const r of meetingRows) {
-    const list = meetingsByProject.get(r.project_id) || [];
-    list.push(r);
-    meetingsByProject.set(r.project_id, list);
-  }
-  const portalCommentsByProject = new Map<string, PortalComment[]>();
-  for (const r of portalCommentRows) {
-    const list = portalCommentsByProject.get(r.project_id) || [];
-    list.push(r);
-    portalCommentsByProject.set(r.project_id, list);
-  }
-  const portalVisitsByProject = new Map<string, PortalVisitRow[]>();
-  for (const r of portalVisitRows) {
-    const list = portalVisitsByProject.get(r.project_id) || [];
-    list.push(r);
-    portalVisitsByProject.set(r.project_id, list);
-  }
-  const checklistCommentsByProject = new Map<string, typeof checklistCommentRows>();
-  for (const r of checklistCommentRows) {
-    const list = checklistCommentsByProject.get(r.project_id) || [];
-    list.push(r);
-    checklistCommentsByProject.set(r.project_id, list);
-  }
-  const tasksByProject = new Map<string, TaskRow[]>();
-  for (const r of taskRows) {
-    const list = tasksByProject.get(r.project_id) || [];
-    list.push(r);
-    tasksByProject.set(r.project_id, list);
-  }
-  const formByProject = new Map<string, { question: string; answer: string }[]>();
-  for (const r of formResponseRows) {
-    if (!r.value) continue;
-    const question = formFieldMap.get(r.field_id) || "Unknown field";
-    const list = formByProject.get(r.project_id) || [];
-    list.push({ question, answer: r.value });
-    formByProject.set(r.project_id, list);
-  }
-  const activityByProject = new Map<string, ActivityRow[]>();
-  for (const r of activityRows) {
-    const list = activityByProject.get(r.entity_id) || [];
-    list.push(r);
-    activityByProject.set(r.entity_id, list);
-  }
-
-  // ── Phase 3: Build ProjectContext for LLM ──
-  const projectContexts: ProjectContext[] = [];
-  for (const [pid, { project: p, checklist, riskVerdict, daysSinceActivity, daysToGoLive, teamDone, lastAct }] of flaggedProjects) {
-    const teamItems = checklist.filter((i: any) => i.ownerTeam === (p.current_owner_team || "").toLowerCase());
-    const overdue = checklist.filter((i: any) => !i.completed && i.dueDate && i.dueDate < today);
-    const ownerProfile = teamMembers.find((m) => m.id === p.assigned_owner);
-    const nextTeam = nextTeamMap[p.current_owner_team] || null;
-    const suggested = pickLeastLoadedMember(teamMembers, p.current_owner_team || "", ownerProjectCounts);
-
-    const jira = (jiraByProject.get(pid) || []).map((t) => ({
-      key: t.jira_key,
-      summary: t.summary || "",
-      status: t.status || "Unknown",
-      priority: t.priority || "Medium",
-      assignee: t.assignee_name || null,
-    }));
-
-    const meetings = (meetingsByProject.get(pid) || []).map((m) => ({
-      title: m.title || "Meeting",
-      scheduledAt: m.scheduled_at ? new Date(m.scheduled_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "",
-      status: m.status || "scheduled",
-      hasTranscript: !!m.transcript,
-    }));
-
-    const pComments = portalCommentsByProject.get(pid) || [];
-    const pVisits = portalVisitsByProject.get(pid) || [];
-    const portal = (pComments.length > 0 || pVisits.length > 0) ? {
-      recentComments: pComments.slice(0, 5).map((c2) => ({
-        author: c2.author_name,
-        content: c2.content,
-        date: new Date(c2.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-      })),
-      lastVisitAt: pVisits.length > 0
-        ? new Date(pVisits[0].visited_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-        : null,
-      visitCount: pVisits.length,
-    } : null;
-
-    projectContexts.push({
-      id: p.id,
-      name: p.merchant_name,
-      state: STATE_LABELS[p.project_state as keyof typeof STATE_LABELS] || p.project_state || "unknown",
-      team: p.current_owner_team || "",
-      teamLabel: teamNames[p.current_owner_team] || p.current_owner_team || "Unknown",
-      ownerName: ownerProfile?.name || null,
-      ownerId: p.assigned_owner || null,
-      arr: p.arr || 0,
-      expectedGoLive: p.expected_go_live_date || null,
-      daysToGoLive,
-      daysSinceActivity,
-      lastActivityDate: lastAct || null,
-      checklistTotal: checklist.filter((i: any) => !i.isTask).length,
-      checklistDone: checklist.filter((i: any) => !i.isTask && i.completed).length,
-      teamChecklistTotal: teamItems.length,
-      teamChecklistDone: teamItems.filter((i: any) => i.completed).length,
-      overdueItems: overdue.length,
-      riskLevel: riskVerdict.level,
-      riskFindings: riskVerdict.findings.map((f: any) => f.detail || f.label || ""),
-      nextTeam,
-      nextTeamLabel: nextTeam ? (teamNames[nextTeam] || nextTeam) : null,
-      suggestedOwnerId: suggested?.id || null,
-      suggestedOwnerName: suggested?.name || null,
-      jiraTickets: jira,
-      meetings,
-      portal,
-      checklistComments: (checklistCommentsByProject.get(pid) || []).slice(0, 10).map((cc) => ({
-        author: cc.user_name,
-        comment: cc.comment,
-        date: new Date(cc.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-      })),
-      openTasks: (tasksByProject.get(pid) || []).map((t) => ({
-        title: t.title,
-        status: t.status,
-        priority: t.priority,
-        dueDate: t.due_date,
-      })),
-      projectNotes: p.project_notes || null,
-      formResponses: formByProject.get(pid) || [],
-      recentActivity: (activityByProject.get(pid) || []).slice(0, 10).map((a) => ({
-        who: a.user_name || "System",
-        action: `${a.action_type}/${a.category}`,
-        description: a.description,
-        date: new Date(a.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-      })),
-    });
-  }
-
-  // ── Load recently dismissed proposals for feedback ──
-  const { data: dismissedRows } = await c.from("buddy_proposals" as any)
+  // Load recently dismissed proposals for feedback
+  const { data: dismissedRows } = await c.from("proposals_v" as any)
     .select("project_id, action_name, title, resolved_at, execution_result")
     .eq("tenant_id", caller.tenantId)
     .eq("status", "dismissed")
     .order("resolved_at", { ascending: false })
     .limit(100);
-  const dismissed: DismissedProposal[] = ((dismissedRows || []) as any[]).map((r: any) => ({
-    projectId: r.project_id,
-    actionName: r.action_name,
-    title: r.title,
-    dismissedAt: r.resolved_at || "",
-    reason: (r.execution_result as any)?.dismiss_reason || (r.execution_result as any)?.review_note || undefined,
-  }));
 
-  // ── Phase 4: LLM reasoning per agent ──
   const candidates: ProposalCandidate[] = [];
   const BATCH_SIZE = 25;
 
   for (const agent of enabledAgents) {
-    const agentDismissed = dismissed.filter((d) =>
-      agent.allowed_actions.includes(d.actionName),
-    );
-
     // Filter to projects relevant to this agent's triggers
-    const relevantContexts = projectContexts.filter((ctx) => {
-      const hasExisting = agent.allowed_actions.some((a) =>
-        existingKeys.has(`${agent.slug}:${ctx.id}:${a}`),
+    const relevantIds = flaggedIds.filter((pid) => {
+      const hasExisting = agent.allowed_actions.some((a: string) =>
+        existingKeys.has(`${agent.slug}:${pid}:${a}`),
       );
       if (hasExisting) return false;
 
+      const f = flaggedProjects.get(pid)!;
       for (const trigger of agent.triggers) {
         switch (trigger.type) {
-          case "checklist_complete": {
-            const f = flaggedProjects.get(ctx.id);
-            if (f?.teamDone && ctx.nextTeam) return true;
+          case "checklist_complete":
+            if (f.teamDone && nextTeamMap[f.project.current_owner_team]) return true;
             break;
-          }
           case "risk_detected":
-            if (ctx.riskLevel === "high") return true;
+            if (f.riskVerdict.level === "high") return true;
             break;
           case "go_live_approaching": {
             const days = Number(trigger.config.days) || 7;
-            if (ctx.daysToGoLive !== null && ctx.daysToGoLive <= days) return true;
+            if (f.daysToGoLive !== null && f.daysToGoLive <= days) return true;
             break;
           }
           case "no_activity": {
             const days = Number(trigger.config.days) || 3;
-            if (ctx.daysSinceActivity >= days && ctx.state !== "On hold") return true;
+            if (f.daysSinceActivity >= days && f.project.project_state !== "on_hold") return true;
             break;
           }
           case "field_missing":
-            if (!ctx.ownerId || !ctx.expectedGoLive) return true;
+            if (!f.project.assigned_owner || !f.project.expected_go_live_date) return true;
             break;
           case "state_change": {
             const states = (trigger.config.states as string[]) || [];
-            const rawState = flaggedProjects.get(ctx.id)?.project?.project_state;
-            if (rawState && states.includes(rawState)) return true;
+            if (f.project.project_state && states.includes(f.project.project_state)) return true;
             break;
           }
         }
@@ -654,12 +422,25 @@ async function handler(req: Request): Promise<Response> {
       return false;
     });
 
-    if (relevantContexts.length === 0) continue;
+    if (relevantIds.length === 0) continue;
 
-    for (let i = 0; i < relevantContexts.length; i += BATCH_SIZE) {
-      const batch = relevantContexts.slice(i, i + BATCH_SIZE);
+    // Build dismissed context for this agent
+    const agentDismissed = ((dismissedRows || []) as any[])
+      .filter((r: any) => agent.allowed_actions.includes(r.action_name))
+      .map((r: any) => {
+        const reason = (r.execution_result as any)?.dismiss_reason || (r.execution_result as any)?.review_note || "";
+        return `- ${r.project_id}: "${r.title}" (${r.action_name}) dismissed ${r.resolved_at || ""}${reason ? ` — reason: ${reason}` : ""}`;
+      });
+    const dismissedContext = agentDismissed.length > 0
+      ? `RECENTLY DISMISSED (do not repeat unless circumstances changed):\n${agentDismissed.join("\n")}`
+      : "";
+
+    // ── Phase 3: Headless agent gathers its own context via read tools ──
+    for (let i = 0; i < relevantIds.length; i += BATCH_SIZE) {
+      const batch = relevantIds.slice(i, i + BATCH_SIZE);
       try {
-        const proposals = await reasonAboutProjects(
+        const proposals = await runProposalAgent(
+          caller,
           {
             slug: agent.slug,
             name: agent.name,
@@ -667,7 +448,7 @@ async function handler(req: Request): Promise<Response> {
             allowedActions: agent.allowed_actions,
           },
           batch,
-          agentDismissed,
+          dismissedContext,
         );
 
         for (const rp of proposals) {
@@ -685,13 +466,42 @@ async function handler(req: Request): Promise<Response> {
           });
         }
       } catch (err) {
-        console.error(`Agent ${agent.slug} reasoning failed for batch:`, err);
+        console.error(`Agent ${agent.slug} headless run failed for batch:`, err);
       }
     }
   }
 
   // Insert proposals
   if (candidates.length > 0) {
+    // Primary store: chat_messages with full proposal metadata
+    const SYSTEM_UUID = "00000000-0000-0000-0000-000000000000";
+    const chatRows = candidates.map((c) => ({
+      user_id: SYSTEM_UUID,
+      conversation_id: crypto.randomUUID(),
+      role: "assistant",
+      content: `**${c.title}**\n${c.detail || ""}\n\nAction: ${c.action_name} on project ${c.project_id}\nBefore: ${c.before_label} → After: ${c.after_label}`,
+      tenant_id: caller.tenantId,
+      metadata: {
+        agent: c.agent_name,
+        headless: true,
+        proposal: true,
+        status: "open",
+        title: c.title,
+        detail: c.detail || null,
+        action_name: c.action_name,
+        action_params: {
+          ...c.action_params,
+          ...(c.actions ? { _actions: c.actions } : {}),
+        },
+        project_id: c.project_id,
+        before_label: c.before_label,
+        after_label: c.after_label,
+        checks: c.checks,
+      },
+    }));
+    await caller.client.from("chat_messages").insert(chatRows as any);
+
+    // Backward-compat: buddy_proposals (reads still query this table)
     const rows = candidates.map((c) => ({
       tenant_id: caller.tenantId,
       project_id: c.project_id,
@@ -708,25 +518,7 @@ async function handler(req: Request): Promise<Response> {
       checks: c.checks,
       status: "open",
     }));
-    await caller.client.from("buddy_proposals" as any).insert(rows as any);
-
-    // Mirror proposals to chat_messages for unification (P3 bridge)
-    const chatRows = candidates.map((c) => ({
-      user_id: "system",
-      conversation_id: `agent:${c.agent_name}:${today}`,
-      role: "assistant",
-      content: `**${c.title}**\n${c.detail || ""}\n\nAction: ${c.action_name} on project ${c.project_id}\nBefore: ${c.before_label} → After: ${c.after_label}`,
-      tenant_id: caller.tenantId,
-      metadata: {
-        agent: c.agent_name,
-        headless: true,
-        proposal: true,
-        action_name: c.action_name,
-        action_params: c.action_params,
-        project_id: c.project_id,
-      },
-    }));
-    void caller.client.from("chat_messages").insert(chatRows as any);
+    void caller.client.from("buddy_proposals" as any).insert(rows as any);
 
     // Notify project owners about new proposals
     const projectLookup = new Map(projects.map((p: any) => [p.id, p]));
@@ -773,7 +565,7 @@ async function handler(req: Request): Promise<Response> {
   const hitRates: Record<string, { approved: number; dismissed: number; rate: number }> = {};
   const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
   const { data: recentResolved } = await caller.client
-    .from("buddy_proposals" as any)
+    .from("proposals_v" as any)
     .select("agent_name, status")
     .eq("tenant_id", caller.tenantId)
     .in("status", ["applied", "dismissed"])

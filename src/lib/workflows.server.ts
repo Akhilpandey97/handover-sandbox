@@ -186,6 +186,26 @@ async function runAction(
     return `Notified ${userIds.length} recipient${userIds.length === 1 ? "" : "s"}`;
   }
 
+  if (wf.action_type === "agent_analyze") {
+    const agentSlug = typeof cfg.agent === "string" ? cfg.agent : "delivery";
+    const origin = new URL(req.url).origin;
+    const cronToken = req.headers.get("x-cron-token") || "";
+    const res = await fetch(`${origin}/api/public/buddy-propose`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-cron-token": cronToken,
+      },
+      body: JSON.stringify({
+        tenant_id: tenantId,
+        project_ids: [projectId],
+        agent_filter: agentSlug,
+      }),
+    });
+    const result = await res.json().catch(() => ({}));
+    return `Agent ${agentSlug} analyzed: ${(result as any)?.message || "done"}`;
+  }
+
   throw new Error(`Unsupported action: ${wf.action_type}`);
 }
 

@@ -8,7 +8,7 @@ async function POST({ request, params }: { request: Request; params: { id: strin
 
   const admin = adminClient();
   const { data: proposal } = await admin
-    .from("buddy_proposals" as any)
+    .from("proposals_v" as any)
     .select("*")
     .eq("id", params.id)
     .eq("tenant_id", auth.tenantId)
@@ -17,14 +17,11 @@ async function POST({ request, params }: { request: Request; params: { id: strin
 
   if (!proposal) return apiJson({ error: "Proposal not found or already resolved" }, 404);
 
-  const { error } = await admin
-    .from("buddy_proposals" as any)
-    .update({
-      status: "applied",
-      resolved_by: "api",
-      resolved_at: new Date().toISOString(),
-    } as any)
-    .eq("id", params.id);
+  const { error } = await admin.rpc("resolve_proposal" as any, {
+    p_id: params.id,
+    p_status: "applied",
+    p_resolved_by: "api",
+  });
 
   if (error) return apiJson({ error: error.message }, 500);
 

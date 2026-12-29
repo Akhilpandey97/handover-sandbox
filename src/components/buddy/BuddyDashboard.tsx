@@ -132,7 +132,7 @@ export const BuddyDashboard = ({
     staleTime: 30_000,
     queryFn: async () => {
       const { data } = await supabase
-        .from("buddy_proposals" as any)
+        .from("proposals_v" as any)
         .select("*")
         .eq("tenant_id", currentUser!.tenantId)
         .order("created_at", { ascending: false })
@@ -143,14 +143,11 @@ export const BuddyDashboard = ({
 
   const resolveProposal = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: "approved" | "dismissed" }) => {
-      await supabase
-        .from("buddy_proposals" as any)
-        .update({
-          status,
-          resolved_by: currentUser!.id,
-          resolved_at: new Date().toISOString(),
-        } as any)
-        .eq("id", id);
+      await supabase.rpc("resolve_proposal" as any, {
+        p_id: id,
+        p_status: status,
+        p_resolved_by: currentUser!.id,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["buddy-proposals"] });

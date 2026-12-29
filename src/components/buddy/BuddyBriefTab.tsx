@@ -158,15 +158,12 @@ export const BuddyBriefTab = ({
         results.push(await res.json());
       }
 
-      await supabase
-        .from("buddy_proposals" as any)
-        .update({
-          status: "applied",
-          resolved_by: currentUser!.id,
-          resolved_at: new Date().toISOString(),
-          execution_result: results.length === 1 ? results[0] : { actions: results },
-        } as any)
-        .eq("id", proposal.id);
+      await supabase.rpc("resolve_proposal" as any, {
+        p_id: proposal.id,
+        p_status: "applied",
+        p_resolved_by: currentUser!.id,
+        p_execution_result: results.length === 1 ? results[0] : { actions: results },
+      });
 
       return results;
     },
@@ -182,14 +179,11 @@ export const BuddyBriefTab = ({
 
   const dismiss = useMutation({
     mutationFn: async (proposal: Proposal) => {
-      await supabase
-        .from("buddy_proposals" as any)
-        .update({
-          status: "dismissed",
-          resolved_by: currentUser!.id,
-          resolved_at: new Date().toISOString(),
-        } as any)
-        .eq("id", proposal.id);
+      await supabase.rpc("resolve_proposal" as any, {
+        p_id: proposal.id,
+        p_status: "dismissed",
+        p_resolved_by: currentUser!.id,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["buddy-brief-tab"] });

@@ -700,7 +700,7 @@ async function listProposals(
   const status = args.status || "open";
 
   let q = caller.client
-    .from("buddy_proposals" as any)
+    .from("proposals_v" as any)
     .select("id, project_id, agent_name, title, detail, action_name, action_params, before_label, after_label, checks, status, resolved_by, resolved_at, created_at")
     .eq("tenant_id", caller.tenantId)
     .eq("status", status)

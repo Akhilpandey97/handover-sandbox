@@ -494,13 +494,11 @@ Attached spreadsheets (a user message containing "[Attached spreadsheet …]" wi
                   await drainQueue(req, caller.tenantId).catch(() => {});
                   const projectId = c.args?.project_id;
                   if (projectId) {
-                    void caller.client
-                      .from("buddy_proposals" as any)
-                      .update({ status: "applied" } as any)
-                      .eq("tenant_id", caller.tenantId)
-                      .eq("action_name", c.name)
-                      .eq("project_id", projectId)
-                      .eq("status", "open");
+                    void caller.client.rpc("resolve_proposals_by_action" as any, {
+                      p_tenant_id: caller.tenantId,
+                      p_action_name: c.name,
+                      p_project_id: String(projectId),
+                    });
                   }
                 } catch (e) {
                   autoResults.push({

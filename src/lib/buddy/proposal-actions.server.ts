@@ -10,7 +10,7 @@ import type { BuddyCaller } from "@/lib/buddy/scope.server";
 async function loadProposal(c: BuddyCaller, id: string) {
   if (!id) fail("No proposal id was given.");
   const { data, error } = await c.client
-    .from("buddy_proposals" as any)
+    .from("proposals_v" as any)
     .select("id, tenant_id, project_id, agent_name, title, detail, action_name, action_params, before_label, after_label, checks, status")
     .eq("tenant_id", c.tenantId)
     .eq("id", id)
@@ -75,15 +75,12 @@ const PROPOSAL_ACTIONS: Record<string, ActionDef> = {
         executionResult = { error: String(err) };
       }
 
-      await c.client
-        .from("buddy_proposals" as any)
-        .update({
-          status: "applied",
-          resolved_by: c.userId,
-          resolved_at: new Date().toISOString(),
-          execution_result: executionResult,
-        } as any)
-        .eq("id", proposal.id);
+      await c.client.rpc("resolve_proposal" as any, {
+        p_id: proposal.id,
+        p_status: "applied",
+        p_resolved_by: c.userId,
+        p_execution_result: executionResult,
+      });
 
       return {
         message: `Approved and executed: "${proposal.title}"`,
@@ -132,15 +129,12 @@ const PROPOSAL_ACTIONS: Record<string, ActionDef> = {
 
       const reason = p.reason ? String(p.reason) : null;
 
-      await c.client
-        .from("buddy_proposals" as any)
-        .update({
-          status: "dismissed",
-          resolved_by: c.userId,
-          resolved_at: new Date().toISOString(),
-          execution_result: reason ? { dismiss_reason: reason } : null,
-        } as any)
-        .eq("id", proposal.id);
+      await c.client.rpc("resolve_proposal" as any, {
+        p_id: proposal.id,
+        p_status: "dismissed",
+        p_resolved_by: c.userId,
+        p_execution_result: reason ? { dismiss_reason: reason } : null,
+      });
 
       return {
         message: `Dismissed: "${proposal.title}"${reason ? ` — ${reason}` : ""}`,

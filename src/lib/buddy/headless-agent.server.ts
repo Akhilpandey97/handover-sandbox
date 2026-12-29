@@ -11,6 +11,8 @@
  */
 
 import { aiClient, BACKGROUND_MODEL } from "@/lib/ai-gateway.server";
+
+const SYSTEM_UUID = "00000000-0000-0000-0000-000000000000";
 import type Anthropic from "@anthropic-ai/sdk";
 import { buildReadToolDefs, runReadTool, READ_TOOL_NAMES } from "@/lib/buddy/read-tools.server";
 import {
@@ -107,13 +109,11 @@ async function executeAction(
     // Mark matching open proposals as resolved
     const projectId = params?.project_id;
     if (projectId) {
-      void caller.client
-        .from("buddy_proposals" as any)
-        .update({ status: "applied" } as any)
-        .eq("tenant_id", caller.tenantId)
-        .eq("action_name", actionName)
-        .eq("project_id", projectId)
-        .eq("status", "open");
+      void caller.client.rpc("resolve_proposals_by_action" as any, {
+        p_tenant_id: caller.tenantId,
+        p_action_name: actionName,
+        p_project_id: String(projectId),
+      });
     }
 
     // Drain workflow queue so downstream automations fire
@@ -218,7 +218,7 @@ export async function runHeadlessAgent(
   let summary = "";
 
   void admin.from("chat_messages").insert({
-    user_id: "system",
+    user_id: SYSTEM_UUID,
     conversation_id: conversationId,
     role: "user",
     content: userPrompt,
@@ -248,7 +248,7 @@ export async function runHeadlessAgent(
     }
 
     void admin.from("chat_messages").insert({
-      user_id: "system",
+      user_id: SYSTEM_UUID,
       conversation_id: conversationId,
       role: "assistant",
       content: summary || "(tool calls)",
@@ -290,7 +290,7 @@ export async function runHeadlessAgent(
   }
 
   void admin.from("chat_messages").insert({
-    user_id: "system",
+    user_id: SYSTEM_UUID,
     conversation_id: conversationId,
     role: "assistant",
     content: `[Agent run complete] ${summary}`,
@@ -305,4 +305,192 @@ export async function runHeadlessAgent(
   });
 
   return { conversationId, actions: executedActions, summary };
+}
+
+// ── Proposal mode ─────────────────────────────────────────────────────────
+
+export interface ProposalFromAgent {
+  projectId: string;
+  title: string;
+  detail: string;
+  actionName: string;
+  actionParams: Record<string, unknown>;
+  beforeLabel: string;
+  afterLabel: string;
+  autoExecute: boolean;
+}
+
+const PROPOSE_TOOL: Anthropic.Tool = {
+  name: "propose_action",
+  description:
+    "Propose an action for a project. Call once per distinct action. " +
+    "For multi-step interventions (e.g. assign owner AND notify), call multiple times.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      project_id: { type: "string", description: "The project ID" },
+      title: { type: "string", description: "Specific, actionable title" },
+      detail: { type: "string", description: "2-3 sentences: what's wrong, why it matters, what this does" },
+      action_name: { type: "string" },
+      action_params: { type: "object", description: "Parameters for the action" },
+      before_label: { type: "string", description: "Current state label" },
+      after_label: { type: "string", description: "What it looks like after" },
+      auto_execute: { type: "boolean", description: "true for low-risk notifications, false for state changes" },
+    },
+    required: ["project_id", "title", "detail", "action_name", "action_params", "before_label", "after_label", "auto_execute"],
+  },
+};
+
+/**
+ * Run an agent that uses read tools to gather live data and outputs structured
+ * proposals via the propose_action tool. This replaces the old agent-reason.server.ts
+ * pipeline — same reasoning quality, but the agent gathers its own context instead
+ * of receiving pre-assembled blocks.
+ */
+export async function runProposalAgent(
+  caller: BuddyCaller,
+  agent: { slug: string; name: string; instructions: string; allowedActions: string[] },
+  projectIds: string[],
+  dismissedContext: string,
+): Promise<ProposalFromAgent[]> {
+  const admin = adminClient();
+  const conversationId = crypto.randomUUID();
+
+  const teamNames = await teamNameMap(caller).catch(() => ({} as Record<string, string>));
+  const stageSlugs = [...Object.keys(teamNames), "completed"];
+  const readTools = buildReadToolDefs(stageSlugs);
+
+  const anthropicTools: Anthropic.Tool[] = [
+    ...readTools.map((t) => ({
+      name: t.function.name as string,
+      description: t.function.description as string,
+      input_schema: t.function.parameters as Anthropic.Tool.InputSchema,
+    })),
+    PROPOSE_TOOL,
+  ];
+
+  const system = [
+    `You are ${agent.name}, an AI agent that monitors projects and proposes real actions. Today is ${todayIso()}.`,
+    `YOUR ROLE: Look at projects that might need attention and decide what, if anything, should be done.`,
+    `You propose concrete actions — not observations, not summaries. Every proposal must do something.`,
+    ``,
+    `RULES:`,
+    `1. First, use get_project to read the full details of each project. Don't propose based on the ID alone.`,
+    `2. Be specific. Never say "issues found" — name them. Never say "action needed" — say what action.`,
+    `3. Reference actual data: names, dates, numbers, days overdue, checklist counts.`,
+    `4. Only propose actions from your allowed list: ${agent.allowedActions.join(", ")}.`,
+    `5. Don't propose actions for projects that don't need them. Silence is fine.`,
+    `6. Set auto_execute: true only for notification-type actions (status check pings). Everything else is false.`,
+    `7. When a project has an owner, prefer notifying them. When it has no owner, propose assigning one first.`,
+    agent.instructions ? `\nWORKSPACE-SPECIFIC INSTRUCTIONS:\n${agent.instructions}` : "",
+  ].filter(Boolean).join("\n");
+
+  const userMessage = [
+    `Analyze these ${projectIds.length} project(s) that may need attention. Use get_project to read each one, then call propose_action for any actions needed.`,
+    `Project IDs: ${projectIds.join(", ")}`,
+    dismissedContext,
+  ].filter(Boolean).join("\n\n");
+
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: userMessage }];
+  const proposals: ProposalFromAgent[] = [];
+
+  void admin.from("chat_messages").insert({
+    user_id: SYSTEM_UUID,
+    conversation_id: conversationId,
+    role: "user",
+    content: userMessage,
+    tenant_id: caller.tenantId,
+    metadata: { agent: agent.slug, headless: true },
+  });
+
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const response = await aiClient().messages.create({
+      model: BACKGROUND_MODEL,
+      max_tokens: 8192,
+      system,
+      messages,
+      tools: anthropicTools,
+      tool_choice: { type: "auto" },
+    });
+
+    const toolCalls = response.content.filter(
+      (b): b is Anthropic.ToolUseBlock => b.type === "tool_use",
+    );
+
+    if (toolCalls.length === 0 || response.stop_reason === "end_turn") {
+      const text = response.content
+        .filter((b): b is Anthropic.TextBlock => b.type === "text")
+        .map((b) => b.text).join("\n");
+      if (text) {
+        void admin.from("chat_messages").insert({
+          user_id: SYSTEM_UUID,
+          conversation_id: conversationId,
+          role: "assistant",
+          content: text,
+          tenant_id: caller.tenantId,
+          metadata: { agent: agent.slug, headless: true, final: true },
+        });
+      }
+      break;
+    }
+
+    const toolResults: Anthropic.ToolResultBlockParam[] = [];
+    for (const tc of toolCalls) {
+      const args = tc.input as Record<string, any>;
+
+      if (tc.name === "propose_action") {
+        if (!agent.allowedActions.includes(String(args.action_name))) {
+          toolResults.push({
+            type: "tool_result", tool_use_id: tc.id,
+            content: JSON.stringify({ error: `Action ${args.action_name} is not in your allowed list.` }),
+          });
+          continue;
+        }
+        proposals.push({
+          projectId: String(args.project_id || ""),
+          title: String(args.title || ""),
+          detail: String(args.detail || ""),
+          actionName: String(args.action_name || ""),
+          actionParams: (args.action_params as Record<string, unknown>) || {},
+          beforeLabel: String(args.before_label || ""),
+          afterLabel: String(args.after_label || ""),
+          autoExecute: !!args.auto_execute,
+        });
+        toolResults.push({
+          type: "tool_result", tool_use_id: tc.id,
+          content: JSON.stringify({ recorded: true, title: args.title }),
+        });
+      } else if (READ_TOOL_NAMES.has(tc.name)) {
+        const readResult = await runReadTool(caller, tc.name, args);
+        toolResults.push({
+          type: "tool_result", tool_use_id: tc.id,
+          content: JSON.stringify(readResult.data),
+        });
+      } else {
+        toolResults.push({
+          type: "tool_result", tool_use_id: tc.id,
+          content: JSON.stringify({ error: `Unknown tool: ${tc.name}` }),
+        });
+      }
+    }
+
+    // Save conversation turn
+    void admin.from("chat_messages").insert({
+      user_id: SYSTEM_UUID,
+      conversation_id: conversationId,
+      role: "assistant",
+      content: `(${toolCalls.length} tool calls, ${proposals.length} proposals so far)`,
+      tenant_id: caller.tenantId,
+      metadata: {
+        agent: agent.slug,
+        headless: true,
+        tool_calls: toolCalls.map((tc) => ({ name: tc.name, id: tc.id })),
+      },
+    });
+
+    messages.push({ role: "assistant", content: response.content });
+    messages.push({ role: "user", content: toolResults });
+  }
+
+  return proposals;
 }

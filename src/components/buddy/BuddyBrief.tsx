@@ -355,7 +355,7 @@ const ProposalsSummary = () => {
     staleTime: 30_000,
     queryFn: async () => {
       const { count } = await supabase
-        .from("buddy_proposals" as any)
+        .from("proposals_v" as any)
         .select("id", { count: "exact", head: true })
         .eq("tenant_id", currentUser!.tenantId)
         .eq("status", "open");
@@ -499,7 +499,7 @@ export const ProposalsList = () => {
     staleTime: 30_000,
     queryFn: async () => {
       const { data } = await supabase
-        .from("buddy_proposals" as any)
+        .from("proposals_v" as any)
         .select("*")
         .eq("tenant_id", currentUser!.tenantId)
         .order("created_at", { ascending: false })
