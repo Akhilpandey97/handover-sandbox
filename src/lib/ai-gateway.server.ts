@@ -51,7 +51,6 @@ export async function aiText(opts: {
   system?: string;
   model?: string;
   maxTokens?: number;
-  temperature?: number;
   json?: boolean;
   signal?: AbortSignal;
 }): Promise<string> {
@@ -67,7 +66,6 @@ export async function aiText(opts: {
       model: opts.model || BACKGROUND_MODEL,
       max_tokens: opts.maxTokens ?? 4096,
       ...(system ? { system } : {}),
-      ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
       messages: opts.messages ?? [{ role: "user", content: opts.prompt ?? "" }],
     },
     opts.signal ? { signal: opts.signal } : undefined,
@@ -96,7 +94,6 @@ export async function aiStructured<T = Record<string, unknown>>(opts: {
   schema: Record<string, unknown>;
   model?: string;
   maxTokens?: number;
-  temperature?: number;
   signal?: AbortSignal;
 }): Promise<T | null> {
   const message = await aiClient().messages.create(
@@ -104,7 +101,6 @@ export async function aiStructured<T = Record<string, unknown>>(opts: {
       model: opts.model || BACKGROUND_MODEL,
       max_tokens: opts.maxTokens ?? 4096,
       ...(opts.system ? { system: opts.system } : {}),
-      ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
       messages: opts.messages ?? [{ role: "user", content: opts.prompt ?? "" }],
       tools: [
         {
@@ -152,14 +148,12 @@ export async function* aiStream(opts: {
   tools?: Anthropic.Tool[];
   model?: string;
   maxTokens?: number;
-  temperature?: number;
   signal?: AbortSignal;
 }): AsyncGenerator<AiStreamEvent, Anthropic.Message, void> {
   const stream = aiClient().messages.stream(
     {
       model: opts.model || BUDDY_MODEL,
       max_tokens: opts.maxTokens ?? 16000,
-      temperature: opts.temperature ?? 0,
       ...(opts.system ? { system: opts.system } : {}),
       ...(opts.tools?.length ? { tools: opts.tools, tool_choice: { type: "auto" as const } } : {}),
       messages: opts.messages,

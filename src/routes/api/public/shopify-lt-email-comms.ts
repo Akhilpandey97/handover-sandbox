@@ -231,7 +231,6 @@ async function handler(req: Request): Promise<Response> {
         content = await aiText({
           system: "You are a precise entity-matching assistant. Return only valid JSON.",
           prompt,
-          temperature: 0,
           json: true,
         });
       } catch (e) {

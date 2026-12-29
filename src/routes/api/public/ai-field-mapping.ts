@@ -70,7 +70,6 @@ Example output:
     let content = await aiText({
       system: "You are a precise data mapping assistant. Return only valid JSON.",
       prompt,
-      temperature: 0.1,
       maxTokens: 1000,
       json: true,
     });
