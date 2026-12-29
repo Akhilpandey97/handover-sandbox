@@ -1676,20 +1676,6 @@ export const ManagerDashboard = () => {
                 <div className="flex shrink-0 items-center gap-0.5 [&_button]:text-sidebar-foreground/70 [&_button:hover]:text-sidebar-foreground">
                   <button
                     type="button"
-                    onClick={() => setSearchOpen(true)}
-                    title="Search (⌘K)"
-                    aria-label="Search projects"
-                    aria-expanded={searchOpen}
-                    className={cn(
-                      "rounded-md p-1.5 transition-colors hover:bg-sidebar-accent/60",
-                      searchOpen || searchQuery ? "!text-primary" : "",
-                    )}
-                  >
-                    <Search className="h-4 w-4" />
-                  </button>
-                  <NotificationCenter />
-                  <button
-                    type="button"
                     onClick={() => setSidebarCollapsed(true)}
                     title="Collapse sidebar"
                     aria-label="Collapse sidebar"
@@ -1702,20 +1688,8 @@ export const ManagerDashboard = () => {
             )}
           </div>
 
-          {/* Collapsed rail: the same three, stacked, since 16 columns cannot
-              hold them in a row. */}
           {sidebarCollapsed && (
             <div className="mt-3 flex flex-col items-center gap-1 [&_button]:text-sidebar-foreground/70 [&_button:hover]:text-sidebar-foreground">
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                title="Search (⌘K)"
-                aria-label="Search projects"
-                className="rounded-md p-2 transition-colors hover:bg-sidebar-accent/60"
-              >
-                <Search className="h-4 w-4" />
-              </button>
-              <NotificationCenter />
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(false)}
