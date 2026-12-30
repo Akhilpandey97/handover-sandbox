@@ -525,7 +525,7 @@ export const MonthlyGoLiveTracker = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {toolbarContainer ? createPortal(toolbar, toolbarContainer) : toolbar}
-      <Card className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           <div className="min-h-0 flex-1 overflow-auto">
             <Table
@@ -870,7 +870,7 @@ export const MonthlyGoLiveTracker = ({
             </Table>
           </div>
         </CardContent>
-      </Card>
+      </div>
 
       {editingProject && (
         <EditProjectDialog

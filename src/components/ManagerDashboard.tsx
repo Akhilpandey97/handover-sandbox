@@ -431,6 +431,19 @@ export const ManagerDashboard = () => {
   const [lvGoLiveFrom, setLvGoLiveFrom] = useState<string>("");
   const [lvGoLiveTo, setLvGoLiveTo] = useState<string>("");
   const [lvExpectedGoLiveNone, setLvExpectedGoLiveNone] = useState(false);
+  const [lvVisibleAdvanced, setLvVisibleAdvanced] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("lv_visible_advanced_filters");
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const toggleAdvancedFilter = (key: string) => {
+    setLvVisibleAdvanced((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      try { localStorage.setItem("lv_visible_advanced_filters", JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   // Sidebar expand state for sub-menus
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -1910,10 +1923,10 @@ export const ManagerDashboard = () => {
                   type="button"
                   onClick={() => setLvNeedsAttentionOnly((v) => !v)}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
+                    "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
                     lvNeedsAttentionOnly
                       ? "bg-destructive/10 text-destructive border-destructive/30"
-                      : "bg-background text-muted-foreground border-border hover:bg-muted",
+                      : "bg-background text-foreground border-border hover:bg-muted",
                   )}
                 >
                   <Eye className="h-3 w-3" />
@@ -2000,10 +2013,10 @@ export const ManagerDashboard = () => {
                       <button
                         type="button"
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
+                          "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
                           values.length > 0
-                            ? "bg-primary/10 text-primary border-primary/30"
-                            : "bg-background text-muted-foreground border-border hover:bg-muted",
+                            ? "bg-primary/10 text-foreground border-primary/30"
+                            : "bg-background text-foreground border-border hover:bg-muted",
                         )}
                       >
                         {values.length > 0 ? `${label}: ${values.length}` : label}
@@ -2075,7 +2088,7 @@ export const ManagerDashboard = () => {
                 ].map(({ label, clear }) => (
                   <span
                     key={label}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium bg-primary/10 text-primary border border-primary/30"
+                    className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium bg-primary/10 text-foreground border border-primary/30"
                   >
                     {label}
                     <button
@@ -2088,74 +2101,143 @@ export const ManagerDashboard = () => {
                   </span>
                 ))}
 
-                {/* Add filter popover for advanced filters */}
+                {/* Advanced filter pills — shown when toggled on via "+ Add filter" */}
+                {lvVisibleAdvanced.includes("arr") && (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
+                          lvArrMin || lvArrMax
+                            ? "bg-primary/10 text-foreground border-primary/30"
+                            : "bg-background text-foreground border-border hover:bg-muted",
+                        )}
+                      >
+                        {lvArrMin || lvArrMax ? `ARR: ${lvArrMin || "0"}–${lvArrMax || "∞"}` : "ARR"}
+                        <ChevronDown className="h-2.5 w-2.5 opacity-50" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-56 p-3 space-y-2">
+                      <label className="block text-xs text-foreground font-medium">ARR range (Cr)</label>
+                      <div className="flex items-center gap-1.5">
+                        <input type="number" placeholder="Min" value={lvArrMin} onChange={(e) => setLvArrMin(e.target.value)} className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary" />
+                        <span className="text-xs text-muted-foreground">&ndash;</span>
+                        <input type="number" placeholder="Max" value={lvArrMax} onChange={(e) => setLvArrMax(e.target.value)} className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary" />
+                      </div>
+                      {(lvArrMin || lvArrMax) && (
+                        <Button variant="ghost" size="sm" className="w-full mt-1 h-7 text-xs" onClick={() => { setLvArrMin(""); setLvArrMax(""); }}>Clear</Button>
+                      )}
+                    </PopoverContent>
+                  </Popover>
+                )}
+                {lvVisibleAdvanced.includes("kickoff") && (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
+                          lvKickOffFrom || lvKickOffTo
+                            ? "bg-primary/10 text-foreground border-primary/30"
+                            : "bg-background text-foreground border-border hover:bg-muted",
+                        )}
+                      >
+                        {lvKickOffFrom || lvKickOffTo ? `Kick-off: ${lvKickOffFrom || "…"}–${lvKickOffTo || "…"}` : "Kick-off Date"}
+                        <ChevronDown className="h-2.5 w-2.5 opacity-50" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-56 p-3 space-y-2">
+                      <label className="block text-xs text-foreground font-medium">Kick-off date range</label>
+                      <div className="flex items-center gap-1.5">
+                        <input type="date" value={lvKickOffFrom} onChange={(e) => setLvKickOffFrom(e.target.value)} className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary" />
+                        <span className="text-xs text-muted-foreground">&ndash;</span>
+                        <input type="date" value={lvKickOffTo} onChange={(e) => setLvKickOffTo(e.target.value)} className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary" />
+                      </div>
+                      {(lvKickOffFrom || lvKickOffTo) && (
+                        <Button variant="ghost" size="sm" className="w-full mt-1 h-7 text-xs" onClick={() => { setLvKickOffFrom(""); setLvKickOffTo(""); }}>Clear</Button>
+                      )}
+                    </PopoverContent>
+                  </Popover>
+                )}
+                {lvVisibleAdvanced.includes("golive") && (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
+                          lvGoLiveFrom || lvGoLiveTo
+                            ? "bg-primary/10 text-foreground border-primary/30"
+                            : "bg-background text-foreground border-border hover:bg-muted",
+                        )}
+                      >
+                        {lvGoLiveFrom || lvGoLiveTo ? `Go-live: ${lvGoLiveFrom || "…"}–${lvGoLiveTo || "…"}` : "Go-live Date"}
+                        <ChevronDown className="h-2.5 w-2.5 opacity-50" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-56 p-3 space-y-2">
+                      <label className="block text-xs text-foreground font-medium">Go-live date range</label>
+                      <div className="flex items-center gap-1.5">
+                        <input type="date" value={lvGoLiveFrom} onChange={(e) => setLvGoLiveFrom(e.target.value)} className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary" />
+                        <span className="text-xs text-muted-foreground">&ndash;</span>
+                        <input type="date" value={lvGoLiveTo} onChange={(e) => setLvGoLiveTo(e.target.value)} className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary" />
+                      </div>
+                      {(lvGoLiveFrom || lvGoLiveTo) && (
+                        <Button variant="ghost" size="sm" className="w-full mt-1 h-7 text-xs" onClick={() => { setLvGoLiveFrom(""); setLvGoLiveTo(""); }}>Clear</Button>
+                      )}
+                    </PopoverContent>
+                  </Popover>
+                )}
+                {lvVisibleAdvanced.includes("noExpectedGoLive") && (
+                  <button
+                    type="button"
+                    onClick={() => setLvExpectedGoLiveNone((v) => !v)}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
+                      lvExpectedGoLiveNone
+                        ? "bg-primary/10 text-foreground border-primary/30"
+                        : "bg-background text-foreground border-border hover:bg-muted",
+                    )}
+                  >
+                    No Expected Go-live
+                    {lvExpectedGoLiveNone && (
+                      <X className="h-2.5 w-2.5 ml-0.5 opacity-70" onClick={(e) => { e.stopPropagation(); setLvExpectedGoLiveNone(false); }} />
+                    )}
+                  </button>
+                )}
+
+                {/* Add filter — shows available fields to toggle on */}
                 <Popover>
                   <PopoverTrigger asChild>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border bg-background text-muted-foreground border-border hover:bg-muted border-dashed"
+                      className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border bg-background text-foreground border-border hover:bg-muted border-dashed"
                     >
                       <Plus className="h-2.5 w-2.5" />
                       Add filter
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-64 p-3 space-y-3">
-                    <p className="text-xs font-semibold text-muted-foreground">Advanced filters</p>
-                    <div className="space-y-2">
-                      <label className="block text-xs text-foreground font-medium">ARR range (Cr)</label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          placeholder="Min"
-                          value={lvArrMin}
-                          onChange={(e) => setLvArrMin(e.target.value)}
-                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
-                        />
-                        <span className="text-xs text-muted-foreground">&ndash;</span>
-                        <input
-                          type="number"
-                          placeholder="Max"
-                          value={lvArrMax}
-                          onChange={(e) => setLvArrMax(e.target.value)}
-                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="block text-xs text-foreground font-medium">Kick-off date</label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="date"
-                          value={lvKickOffFrom}
-                          onChange={(e) => setLvKickOffFrom(e.target.value)}
-                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
-                        />
-                        <span className="text-xs text-muted-foreground">&ndash;</span>
-                        <input
-                          type="date"
-                          value={lvKickOffTo}
-                          onChange={(e) => setLvKickOffTo(e.target.value)}
-                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="block text-xs text-foreground font-medium">Go-live date</label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="date"
-                          value={lvGoLiveFrom}
-                          onChange={(e) => setLvGoLiveFrom(e.target.value)}
-                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
-                        />
-                        <span className="text-xs text-muted-foreground">&ndash;</span>
-                        <input
-                          type="date"
-                          value={lvGoLiveTo}
-                          onChange={(e) => setLvGoLiveTo(e.target.value)}
-                          className="flex-1 rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
-                        />
-                      </div>
+                  <PopoverContent align="start" className="w-52 p-2">
+                    <p className="text-xs font-semibold text-muted-foreground px-2 py-1.5">Add a filter</p>
+                    <div className="max-h-56 overflow-y-auto space-y-0.5">
+                      {[
+                        { key: "arr", label: "ARR Range" },
+                        { key: "kickoff", label: "Kick-off Date" },
+                        { key: "golive", label: "Go-live Date" },
+                        { key: "noExpectedGoLive", label: "No Expected Go-live" },
+                      ].map((f) => (
+                        <label
+                          key={f.key}
+                          className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-xs"
+                        >
+                          <Checkbox
+                            checked={lvVisibleAdvanced.includes(f.key)}
+                            onCheckedChange={() => toggleAdvancedFilter(f.key)}
+                          />
+                          <span>{f.label}</span>
+                        </label>
+                      ))}
                     </div>
                   </PopoverContent>
                 </Popover>
@@ -2164,7 +2246,7 @@ export const ManagerDashboard = () => {
                   <button
                     type="button"
                     onClick={clearLvFilters}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                    className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium text-foreground hover:text-foreground transition-colors"
                   >
                     <X className="h-2.5 w-2.5" />
                     Clear all
@@ -2719,7 +2801,7 @@ export const ManagerDashboard = () => {
             {/* ========= LIST VIEW TAB ========= */}
             {activeTab === "projects" && projectView === "list" && (
               <div className="flex min-h-0 flex-1 flex-col">
-                <Card className="flex min-h-0 flex-1 flex-col overflow-hidden shadow-sm border-border">
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   {projectToolbarHost
                     ? createPortal(
                         <CardHeader className="w-full border-0 bg-transparent p-0">
@@ -3318,7 +3400,7 @@ export const ManagerDashboard = () => {
                       </div>
                     )}
                   </CardContent>
-                </Card>
+                </div>
                 <EditProjectDialog
                   project={listEditProject}
                   open={listEditOpen}

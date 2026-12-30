@@ -393,7 +393,7 @@ export const KanbanBoard = ({
           >
             <div
               className={cn(
-                "rounded-lg border bg-card shadow-sm flex flex-col h-full overflow-hidden ring-1",
+                "rounded-lg bg-card flex flex-col h-full overflow-hidden",
                 col.ring,
               )}
             >
