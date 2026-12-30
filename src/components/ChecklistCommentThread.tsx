@@ -203,7 +203,7 @@ export const ChecklistCommentThread = ({
   const knownNames = useMemo(() => profiles.map((p) => p.name), [profiles]);
 
   return (
-    <div className="overflow-hidden">
+    <div>
       {/* Discussion header */}
       <div className="flex items-center justify-between py-2">
         <span className="text-xs font-bold text-foreground">Discussion</span>
