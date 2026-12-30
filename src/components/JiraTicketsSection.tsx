@@ -388,7 +388,7 @@ const CreateTicketButton = ({ merchantName }: { merchantName?: string }) => {
   return (
     <Button
       size="sm"
-      className="h-9 gap-2 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+      className="h-9 gap-2 rounded-md px-3 text-sm font-semibold"
       onClick={handleClick}
       disabled={loading}
     >

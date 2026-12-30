@@ -51,7 +51,7 @@ export const DashletBuilder = ({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+        <Button size="sm" className="h-8 gap-1.5 text-xs">
           <LayoutGrid className="h-3.5 w-3.5" />
           Edit dashboard
         </Button>

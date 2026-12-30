@@ -419,7 +419,7 @@ export const ProjectWorkspaceView = ({
                   <>
                     <Button
                       size="sm"
-                      className="h-8 gap-1.5 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+                      className="h-8 gap-1.5 rounded-md px-3 text-sm font-semibold"
                       disabled={!isTransferReady}
                       title={transferBlockedReason || undefined}
                       onClick={() => isTransferReady && setTransferOpen(true)}
@@ -499,7 +499,7 @@ export const ProjectWorkspaceView = ({
                     )}
                     <Button
                       size="sm"
-                      className="h-8 gap-1.5 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+                      className="h-8 gap-1.5 rounded-md px-3 text-sm font-semibold"
                       disabled={!isTransferReady}
                       title={transferBlockedReason || undefined}
                       onClick={() => isTransferReady && setTransferOpen(true)}

@@ -3394,10 +3394,11 @@ export const ManagerDashboard = () => {
                       <p className="text-sm text-muted-foreground mt-0.5">Start from a ready-made report or build your own.</p>
                     </div>
                     <Button
+                      size="sm"
                       onClick={() => navigate({ to: pathForTab("reports", { reportSubTab: "builder", reportType }) })}
-                      className="gap-1.5 bg-navy text-primary-foreground hover:bg-navy/90"
+                      className="h-8 gap-1.5 text-xs"
                     >
-                      <Plus className="h-4 w-4" />
+                      <Plus className="h-3.5 w-3.5" />
                       Build a report
                     </Button>
                   </div>
