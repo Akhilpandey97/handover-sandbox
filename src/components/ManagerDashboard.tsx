@@ -509,8 +509,6 @@ export const ManagerDashboard = () => {
       ];
     }
   });
-  const [listViewPage, setListViewPage] = useState(1);
-  const [listViewPageSize, setListViewPageSize] = useState(25);
 
   // Nav visibility from labels
   const getNavVisibility = (): Record<string, boolean> => {
@@ -2973,22 +2971,6 @@ export const ManagerDashboard = () => {
                                 </PopoverContent>
                               </Popover>
 
-                              <Select
-                                value={String(listViewPageSize)}
-                                onValueChange={(v) => {
-                                  setListViewPageSize(Number(v));
-                                  setListViewPage(1);
-                                }}
-                              >
-                                <SelectTrigger className="w-[100px] h-8 text-xs">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="10">10 / Page</SelectItem>
-                                  <SelectItem value="25">25 / Page</SelectItem>
-                                  <SelectItem value="50">50 / Page</SelectItem>
-                                </SelectContent>
-                              </Select>
                             </div>
                           </div>
                         </CardHeader>,
@@ -3114,11 +3096,7 @@ export const ManagerDashboard = () => {
                                   : vb.localeCompare(va);
                               });
                             }
-                            const paged = sorted.slice(
-                              (listViewPage - 1) * listViewPageSize,
-                              listViewPage * listViewPageSize,
-                            );
-                            return paged.map((project) => {
+                            return sorted.map((project) => {
                               const getColValue = (key: string) => {
                                 switch (key) {
                                   case "merchantName":
@@ -3369,49 +3347,6 @@ export const ManagerDashboard = () => {
                         </TableBody>
                       </Table>
                     </div>
-                    {lvFilteredProjects.length > listViewPageSize && (
-                      <div className="flex items-center justify-between px-4 py-3 border-t">
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={listViewPage <= 1}
-                            onClick={() => setListViewPage((p) => p - 1)}
-                            className="h-8 w-8 p-0"
-                          >
-                            <ChevronLeft className="h-4 w-4" />
-                          </Button>
-                          {Array.from(
-                            { length: Math.ceil(lvFilteredProjects.length / listViewPageSize) },
-                            (_, i) => i + 1,
-                          )
-                            .slice(0, 5)
-                            .map((page) => (
-                              <Button
-                                key={page}
-                                variant={listViewPage === page ? "default" : "outline"}
-                                size="sm"
-                                onClick={() => setListViewPage(page)}
-                                className="h-8 w-8 p-0 text-xs"
-                              >
-                                {page}
-                              </Button>
-                            ))}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={
-                              listViewPage >=
-                              Math.ceil(lvFilteredProjects.length / listViewPageSize)
-                            }
-                            onClick={() => setListViewPage((p) => p + 1)}
-                            className="h-8 w-8 p-0"
-                          >
-                            <ChevronRight className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    )}
                   </CardContent>
                 </div>
                 <EditProjectDialog
