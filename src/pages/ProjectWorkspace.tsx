@@ -60,6 +60,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  Check,
   ChevronRight,
   Link2,
   Mail,
@@ -624,28 +625,32 @@ export const ProjectWorkspaceView = ({
               const currentStageId = getProjectFunnelStage(project);
               const currentIdx = stages.findIndex((s) => s.id === currentStageId);
               return (
-                <div className="flex items-center gap-0 px-1 py-1.5 my-1">
+                <div className="flex items-center gap-0 rounded-lg bg-muted/40 px-1 py-2 my-1">
                   {stages.map((s, i) => {
                     const isActive = i === currentIdx;
                     const isPast = currentIdx >= 0 && i < currentIdx;
                     return (
                       <div key={s.id} className="flex items-center gap-2 px-3 py-1 flex-1 min-w-0">
-                        <span
-                          className={cn(
-                            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                            isActive
-                              ? "bg-primary text-primary-foreground"
-                              : isPast
-                                ? "bg-primary/20 text-primary"
+                        {isPast ? (
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                          </span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                              isActive
+                                ? "bg-primary text-primary-foreground"
                                 : "bg-muted text-muted-foreground",
-                          )}
-                        >
-                          {i + 1}
-                        </span>
+                            )}
+                          >
+                            {i + 1}
+                          </span>
+                        )}
                         <span
                           className={cn(
                             "truncate text-sm",
-                            isActive ? "font-semibold text-foreground" : "text-muted-foreground",
+                            isActive ? "font-semibold text-foreground" : isPast ? "text-foreground" : "text-muted-foreground",
                           )}
                         >
                           {s.label}

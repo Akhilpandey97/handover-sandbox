@@ -241,7 +241,7 @@ export const RiskDashboard = () => {
   };
 
   return (
-    <div className="mx-auto max-w-[1500px] space-y-4">
+    <div className="mx-auto max-w-[1500px] space-y-2">
       {/* Filters + Add */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg bg-card p-2.5">
         {[
