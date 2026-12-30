@@ -1534,26 +1534,26 @@ function SidebarItem({
       data-tour={dataTour}
       title={label}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition-all duration-200",
+        "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-all duration-200 group",
         collapsed && "justify-center px-0",
         active
-          ? "gradient-primary text-primary-foreground shadow-[var(--shadow-soft)]"
-          : "text-sidebar-foreground hover:bg-sidebar-accent/60",
+          ? "bg-primary/10 text-primary font-semibold"
+          : "text-sidebar-foreground hover:bg-muted/60",
       )}
     >
       <span
         className={cn(
-          "flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors",
+          "flex items-center justify-center h-5 w-5 shrink-0 transition-colors",
           active
-            ? "bg-primary-foreground/20 text-primary-foreground"
-            : "bg-sidebar-accent text-sidebar-foreground",
+            ? "text-primary"
+            : "text-sidebar-foreground/70 group-hover:text-sidebar-foreground",
         )}
       >
         <Icon className="h-4 w-4" />
       </span>
-      {!collapsed && <span className="flex-1 text-sm font-medium">{label}</span>}
+      {!collapsed && <span className="flex-1 text-sm font-semibold">{label}</span>}
       {!collapsed && badge !== undefined && (
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary-foreground/20 text-2xs font-bold">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-2xs font-bold text-primary">
           {badge}
         </span>
       )}
