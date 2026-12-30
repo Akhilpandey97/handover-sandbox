@@ -163,7 +163,7 @@ export const WorkspaceMeetingsPanel = ({ project }: { project: Project }) => {
           </div>
         ) : (
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-white dark:bg-background">
+            <thead className="sticky top-0 z-10 table-header-tint">
               <tr className="border-b border-border/50">
                 <th className="px-5 py-2 text-left text-xs font-medium text-muted-foreground">
                   Meeting

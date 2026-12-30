@@ -108,7 +108,7 @@ const TicketCard = ({ ticket }: { ticket: JiraTicket }) => {
   };
 
   return (
-    <Card className="overflow-hidden">
+    <div className="overflow-hidden">
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger className="w-full text-left">
           <div className="flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors">
@@ -285,7 +285,7 @@ const TicketCard = ({ ticket }: { ticket: JiraTicket }) => {
           </div>
         </CollapsibleContent>
       </Collapsible>
-    </Card>
+    </div>
   );
 };
 

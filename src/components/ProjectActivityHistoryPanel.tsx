@@ -389,7 +389,7 @@ export const ProjectActivityHistoryPanel = ({ projectId }: ProjectActivityHistor
                   type="button"
                   onClick={() => setActiveFilter(f.key)}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                    "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     activeFilter === f.key
                       ? "bg-primary text-primary-foreground"
                       : "bg-transparent text-muted-foreground hover:bg-muted/50",

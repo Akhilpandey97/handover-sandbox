@@ -209,7 +209,7 @@ export const WorkspaceTasksPanel = ({ project }: { project: Project }) => {
             </div>
           ) : (
             <table className="w-full min-w-[1100px] text-sm">
-              <thead className="sticky top-0 z-10 bg-white dark:bg-background">
+              <thead className="sticky top-0 z-10 table-header-tint">
                 <tr className="border-b border-border/50">
                   <th className="w-10 px-4 py-2" />
                   <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Task</th>
