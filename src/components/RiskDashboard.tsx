@@ -243,7 +243,7 @@ export const RiskDashboard = () => {
   return (
     <div className="mx-auto max-w-[1500px] space-y-4">
       {/* Filters + Add */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2.5 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-card p-2.5">
         {[
           {
             label: "Category",
@@ -353,7 +353,7 @@ export const RiskDashboard = () => {
       </div>
 
       {/* Risk Table */}
-      <Card className="shadow-sm">
+      <div>
         <CardContent className="p-0">
           <Table wrapperClassName="rounded-none border-0 bg-transparent shadow-none">
             <TableHeader className="table-header-tint">
@@ -530,10 +530,10 @@ export const RiskDashboard = () => {
             </TableBody>
           </Table>
         </CardContent>
-      </Card>
+      </div>
 
       {/* Risk engine verdicts — deterministic, with AI prose layered on top */}
-      <Card className="shadow-sm border-border">
+      <div>
         <CardHeader className="border-b bg-muted/30">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
@@ -672,7 +672,7 @@ export const RiskDashboard = () => {
             </div>
           )}
         </CardContent>
-      </Card>
+      </div>
 
       {/* Add/Edit Risk Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

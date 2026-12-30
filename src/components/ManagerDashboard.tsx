@@ -4093,7 +4093,7 @@ export const ManagerDashboard = () => {
                   : all;
                 return (
                   <div className="space-y-4">
-                    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden shadow-sm border-border">
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                       <CardHeader className="border-b bg-muted/30 py-3">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <CardTitle className="portal-heading flex items-center gap-2">
@@ -4195,7 +4195,7 @@ export const ManagerDashboard = () => {
                           </div>
                         )}
                       </CardContent>
-                    </Card>
+                    </div>
                   </div>
                 );
               })()}
