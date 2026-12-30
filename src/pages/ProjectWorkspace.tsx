@@ -350,7 +350,7 @@ export const ProjectWorkspaceView = ({
         <div className="shrink-0 border-b border-border bg-card">
           <div className="mx-auto max-w-[1680px] px-5">
             {/* Row 1: breadcrumb + name + actions */}
-            <div className="flex items-start justify-between gap-3 pt-3 pb-1">
+            <div className="flex items-start justify-between gap-3 pt-3 pb-0">
               <div className="min-w-0 flex-1">
                 {/* Breadcrumb */}
                 <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
@@ -573,7 +573,7 @@ export const ProjectWorkspaceView = ({
             </div>
 
             {/* Row 2: metadata strip + progress */}
-            <div className="flex items-center gap-x-4 gap-y-0.5 py-1.5 text-sm flex-wrap">
+            <div className="flex items-center gap-x-4 gap-y-0.5 py-0.5 text-sm flex-wrap">
               {/* State — click to change */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

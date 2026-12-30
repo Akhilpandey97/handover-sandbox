@@ -36,7 +36,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { ShieldAlert, Plus, Zap, Trash2, Pencil, X } from "lucide-react";
+import { ShieldAlert, Plus, Zap, Trash2, Pencil, X, ClipboardList } from "lucide-react";
 import { Project, projectStateLabels } from "@/data/projectsData";
 import { ProjectActivityHistory } from "./ProjectActivityHistory";
 import { useProjectRiskVerdicts } from "@/hooks/useProjectRiskVerdicts";
@@ -354,7 +354,22 @@ export const RiskDashboard = () => {
 
       {/* Risk Table */}
       <div>
-        <p className="px-1 pb-1.5 text-sm font-semibold text-foreground">Manual</p>
+        <CardHeader className="border-b bg-muted/30">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <CardTitle className="portal-heading flex items-center gap-2">
+                <ClipboardList className="h-5 w-5 text-primary" />
+                Manual
+                <Badge variant="secondary" className="text-xs">
+                  {filteredRisks.length}
+                </Badge>
+              </CardTitle>
+              <CardDescription>
+                Risks added manually by team members. Track and mitigate known issues.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
         <CardContent className="p-0">
           <div className="max-h-[520px] overflow-y-auto">
           <Table wrapperClassName="rounded-none border-0 bg-transparent shadow-none">
