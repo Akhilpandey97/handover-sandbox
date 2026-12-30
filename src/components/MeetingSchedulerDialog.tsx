@@ -221,7 +221,7 @@ export const MeetingSchedulerDialog = ({
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-3">
           <div className="space-y-3">
-            <div className="space-y-3 rounded-lg border border-border p-3">
+            <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Title</Label>
                 <Input
