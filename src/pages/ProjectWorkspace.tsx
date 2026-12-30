@@ -625,7 +625,7 @@ export const ProjectWorkspaceView = ({
               const currentStageId = getProjectFunnelStage(project);
               const currentIdx = stages.findIndex((s) => s.id === currentStageId);
               return (
-                <div className="flex items-center gap-0 rounded-lg bg-muted/40 px-1 py-2 my-1">
+                <div className="flex items-center gap-0 rounded-lg bg-muted/70 px-1 py-2 my-1">
                   {stages.map((s, i) => {
                     const isActive = i === currentIdx;
                     const isPast = currentIdx >= 0 && i < currentIdx;
