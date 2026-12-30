@@ -44,59 +44,59 @@ const FUNNEL_STAGE_STYLES: Record<
   FunnelStage,
   { text: string; bar: string; bg: string; ring: string }
 > = {
-  sales: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
+  sales: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
   pre_integration: {
     text: "text-foreground",
     bar: "bg-border",
-    bg: "bg-muted/30",
+    bg: "bg-muted/50",
     ring: "ring-border",
   },
   under_integration: {
     text: "text-foreground",
     bar: "bg-border",
-    bg: "bg-muted/30",
+    bg: "bg-muted/50",
     ring: "ring-border",
   },
-  live: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
-  none: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
+  live: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
+  none: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
 };
 
 const STATE_STYLES: Record<string, { text: string; bar: string; bg: string; ring: string }> = {
   not_started: {
     text: "text-foreground",
     bar: "bg-border",
-    bg: "bg-muted/30",
+    bg: "bg-muted/50",
     ring: "ring-border",
   },
   in_progress: {
     text: "text-foreground",
     bar: "bg-border",
-    bg: "bg-muted/30",
+    bg: "bg-muted/50",
     ring: "ring-border",
   },
-  on_hold: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
-  blocked: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
-  live: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
+  on_hold: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
+  blocked: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
+  live: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
 };
 
 const STAGE_STYLES: Record<string, { text: string; bar: string; bg: string; ring: string }> = {
-  mint: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
+  mint: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
   integration: {
     text: "text-foreground",
     bar: "bg-border",
-    bg: "bg-muted/30",
+    bg: "bg-muted/50",
     ring: "ring-border",
   },
-  ms: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
-  completed: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
+  ms: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
+  completed: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
 };
 
 const FALLBACK_STYLES = [
-  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
-  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
-  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
-  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
-  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
+  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
+  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
+  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
+  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
+  { text: "text-foreground", bar: "bg-border", bg: "bg-muted/50", ring: "ring-border" },
 ];
 
 function getFieldValue(
