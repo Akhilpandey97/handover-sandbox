@@ -22,7 +22,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Sparkles, RefreshCw, ExternalLink, ListChecks } from "lucide-react";
+import { Sparkles, RefreshCw, ExternalLink, ListChecks, ChevronDown } from "lucide-react";
 import { SortableHeader } from "@/components/filters/SortableHeader";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -96,6 +96,42 @@ function dateLabel(dateStr: string | null) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} · W${weekOfMonth(dateStr).replace(/[^\d]/g, "")}`;
 }
 
+function getTimeGroup(dateStr: string | null): string {
+  if (!dateStr) return "No Date";
+  const now = new Date();
+  const d = new Date(dateStr);
+
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayOfWeek = startOfToday.getDay();
+  const startOfThisWeek = new Date(startOfToday);
+  startOfThisWeek.setDate(startOfToday.getDate() - ((dayOfWeek + 6) % 7));
+  const startOfNextWeek = new Date(startOfThisWeek);
+  startOfNextWeek.setDate(startOfThisWeek.getDate() + 7);
+  const endOfNextWeek = new Date(startOfNextWeek);
+  endOfNextWeek.setDate(startOfNextWeek.getDate() + 7);
+
+  const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const endOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 2, 1);
+
+  if (d < startOfThisWeek) return "Past";
+  if (d < startOfNextWeek) return "This Week";
+  if (d < endOfNextWeek) return "Next Week";
+  if (d < startOfNextMonth) return "This Month";
+  if (d < endOfNextMonth) return "Next Month";
+  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+const GROUP_ORDER = ["Past", "This Week", "Next Week", "This Month", "Next Month"];
+function groupSortKey(group: string): string {
+  const idx = GROUP_ORDER.indexOf(group);
+  if (idx >= 0) return String(idx).padStart(2, "0");
+  if (group === "No Date") return "99";
+  const parts = group.split(" ");
+  const monthIdx = MONTHS.indexOf(parts[0]);
+  return `${parts[1]}-${String(monthIdx).padStart(2, "0")}`;
+}
+
 export const MonthlyGoLiveTracker = ({
   toolbarContainer,
   searchQuery = "",
@@ -108,10 +144,6 @@ export const MonthlyGoLiveTracker = ({
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { getLabel } = useLabels();
-  const now = new Date();
-  const defaultYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-
-  const [month, setMonth] = useState(defaultYm);
   const [projects, setProjects] = useState<Project[]>([]);
   const [insights, setInsights] = useState<Record<string, Insight>>({});
   const [owners, setOwners] = useState<Record<string, string>>({});
@@ -276,8 +308,6 @@ export const MonthlyGoLiveTracker = ({
   const load = async () => {
     setLoading(true);
     try {
-      const [from, to] = monthBounds(month);
-      // Projects whose expected_go_live in the month OR tagged tracker_month = month
       if (allowedProjectIds && allowedProjectIds.length === 0) {
         setProjects([]);
         setInsights({});
@@ -291,9 +321,7 @@ export const MonthlyGoLiveTracker = ({
         )
         .eq("tenant_id", tenantScope(currentUser?.tenantId))
         .eq("archived", false)
-        .or(
-          `tracker_month.eq.${month},and(expected_go_live_date.gte.${from},expected_go_live_date.lte.${to})`,
-        );
+        .not("expected_go_live_date", "is", null);
       if (allowedProjectIds) projectQuery = projectQuery.in("id", allowedProjectIds);
       const { data: pData } = await projectQuery;
       const list = (pData || []) as Project[];
@@ -301,8 +329,10 @@ export const MonthlyGoLiveTracker = ({
 
       const ids = list.map((p) => p.id);
       if (ids.length > 0) {
+        const now = new Date();
+        const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
         const [{ data: iData }, { data: profData }] = await Promise.all([
-          supabase.from("project_ai_insights").select("*").eq("month", month).in("project_id", ids),
+          supabase.from("project_ai_insights").select("*").eq("month", currentMonth).in("project_id", ids),
           supabase
             .from("profiles")
             .select("id, name")
@@ -329,14 +359,7 @@ export const MonthlyGoLiveTracker = ({
 
   useEffect(() => {
     load(); /* eslint-disable-next-line */
-  }, [month, allowedProjectIds?.join(",")]);
-
-  const monthBounds = (ym: string): [string, string] => {
-    const [y, m] = ym.split("-").map(Number);
-    const start = `${ym}-01`;
-    const end = new Date(y, m, 0).toISOString().slice(0, 10);
-    return [start, end];
-  };
+  }, [allowedProjectIds?.join(",")]);
 
   const runAiRefresh = async () => {
     if (projects.length === 0) return;
@@ -352,7 +375,7 @@ export const MonthlyGoLiveTracker = ({
           "Content-Type": "application/json",
           Authorization: `Bearer ${session?.access_token || ""}`,
         },
-        body: JSON.stringify({ projectIds: projects.map((p) => p.id), month }),
+        body: JSON.stringify({ projectIds: projects.map((p) => p.id), month: (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`; })() }),
       });
       if (!r.ok) throw new Error(await r.text());
       toast.success("AI insights refreshed");
@@ -367,9 +390,11 @@ export const MonthlyGoLiveTracker = ({
   const updateInsight = async (projectId: string, field: keyof Insight, value: string) => {
     const existing = insights[projectId];
     const overrides = { ...(existing?.manual_overrides || {}), [field]: value };
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     const payload: any = {
       project_id: projectId,
-      month,
+      month: currentMonth,
       [field]: value,
       manual_overrides: overrides,
     };
@@ -444,20 +469,29 @@ export const MonthlyGoLiveTracker = ({
     funnelStages,
   ]);
 
-  const monthOptions = useMemo(() => {
-    const opts: string[] = [];
-    const base = new Date();
-    base.setDate(1);
-    for (let i = -6; i <= 6; i++) {
-      const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
-      opts.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-    }
-    return opts;
-  }, []);
-
   // Count only columns that still exist: "csm" was removed and may linger in a
   // saved arrangement, which would widen the empty-state colspan.
   const visibleColCount = 1 + ALL_COLUMNS.filter((c) => visibleColumns.includes(c.key)).length;
+
+  const grouped = useMemo(() => {
+    const groups = new Map<string, typeof sortedRows>();
+    for (const row of sortedRows) {
+      const group = getTimeGroup(row.expected_go_live_date);
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group)!.push(row);
+    }
+    return [...groups.entries()].sort((a, b) => groupSortKey(a[0]).localeCompare(groupSortKey(b[0])));
+  }, [sortedRows]);
+
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const toggleGroupCollapse = (group: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
+      return next;
+    });
+  };
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2">
@@ -494,18 +528,6 @@ export const MonthlyGoLiveTracker = ({
       </div>
 
       <div className="flex items-center gap-2">
-        <Select value={month} onValueChange={setMonth}>
-          <SelectTrigger className="h-8 w-36 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {monthOptions.map((m) => (
-              <SelectItem key={m} value={m}>
-                {ymToLabel(m)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <ToolbarIconButton
           icon={
             aiLoading ? (
@@ -618,11 +640,27 @@ export const MonthlyGoLiveTracker = ({
                       colSpan={visibleColCount}
                       className="text-center text-muted-foreground py-8"
                     >
-                      No projects for {ymToLabel(month)}.
+                      No projects with expected go-live dates.
                     </TableCell>
                   </TableRow>
                 )}
-                {sortedRows.map((p) => {
+                {grouped.map(([group, rows]) => {
+                  const isGroupCollapsed = collapsedGroups.has(group);
+                  return (
+                    <React.Fragment key={group}>
+                      <TableRow
+                        className="cursor-pointer hover:bg-muted/20 border-b border-border/30"
+                        onClick={() => toggleGroupCollapse(group)}
+                      >
+                        <TableCell colSpan={visibleColCount} className="px-4 py-2">
+                          <div className="flex items-center gap-2">
+                            <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", isGroupCollapsed && "-rotate-90")} />
+                            <span className="text-sm font-semibold text-foreground">{group}</span>
+                            <span className="text-xs text-muted-foreground">{rows.length} project{rows.length !== 1 ? "s" : ""}</span>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                      {!isGroupCollapsed && rows.map((p) => {
                   const i = insights[p.id];
                   const isBlocked =
                     p.project_state === "blocked" || i?.confidence?.toLowerCase() === "low";
@@ -864,6 +902,9 @@ export const MonthlyGoLiveTracker = ({
                         }
                       })}
                     </TableRow>
+                  );
+                })}
+                    </React.Fragment>
                   );
                 })}
               </TableBody>

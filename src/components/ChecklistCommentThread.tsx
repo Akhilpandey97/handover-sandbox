@@ -203,13 +203,10 @@ export const ChecklistCommentThread = ({
   const knownNames = useMemo(() => profiles.map((p) => p.name), [profiles]);
 
   return (
-    <div className="rounded-lg border border-border/40 bg-background overflow-hidden">
+    <div className="overflow-hidden">
       {/* Discussion header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border/40">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4 text-foreground" />
-          <span className="text-sm font-bold text-foreground">Discussion</span>
-        </div>
+      <div className="flex items-center justify-between py-2">
+        <span className="text-sm font-bold text-foreground">Discussion</span>
         {commentCount > 0 && (
           <button
             onClick={() => setIsExpanded(!isExpanded)}
@@ -226,7 +223,7 @@ export const ChecklistCommentThread = ({
         <ScrollArea className="max-h-[300px] overflow-y-auto">
           <div className="space-y-0 divide-y divide-border/30">
             {comments.map((c) => (
-              <div key={c.id} className="px-4 py-3">
+              <div key={c.id} className="py-3">
                 {c.checklist_task_id && taskTitleMap?.[c.checklist_task_id] && (
                   <p className="mb-1 flex items-center gap-1 text-2xs text-muted-foreground">
                     <span className="inline-block h-3 w-0.5 rounded-full bg-muted-foreground/40" />
@@ -247,7 +244,7 @@ export const ChecklistCommentThread = ({
       )}
 
       {/* Add comment form */}
-      <div className="px-4 py-3 flex gap-2">
+      <div className="py-3 flex gap-2">
         <div className="relative flex-1 space-y-2">
           <Textarea
             ref={textareaRef}

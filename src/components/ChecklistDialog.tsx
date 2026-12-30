@@ -1595,7 +1595,7 @@ export const ChecklistDialog = ({
                     {/* Expanded detail row */}
                     {isExpanded && (
                       <tr>
-                        <td colSpan={7} className="px-4 py-3 border-b border-border/30 bg-muted/20 rounded-b-lg">
+                        <td colSpan={7} className="px-4 py-3 border-b border-border/30 bg-muted/40 rounded-b-lg">
                           <div className="space-y-3">
                             {/* Metadata bar: Waiting on | Due | With us/client */}
                             <div className="flex items-center gap-4 text-xs">
