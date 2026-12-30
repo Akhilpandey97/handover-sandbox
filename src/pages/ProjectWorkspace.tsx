@@ -61,7 +61,6 @@ import {
   ArrowRight,
   CalendarDays,
   ChevronRight,
-  IndianRupee,
   Link2,
   Mail,
   MoreHorizontal,
@@ -71,7 +70,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatArrCr } from "@/lib/arr";
+
 
 type WorkspaceTab = "activity" | "checklists" | "jira" | "tasks" | "meetings" | "portal_chat";
 type ActivityKind = "user" | "system" | "handoff" | "milestone";
@@ -278,12 +277,6 @@ export const ProjectWorkspaceView = ({
     },
     {} as Record<string, typeof checklistItems>,
   );
-  const totalGroups = Object.keys(groupedForProgress).length;
-  const completedGroups = Object.values(groupedForProgress).filter((items) =>
-    items.every((i) => i.completed),
-  ).length;
-  const progressPct = totalGroups > 0 ? Math.round((completedGroups / totalGroups) * 100) : 0;
-
   const goLiveText = formatGoLiveDate(project, friendlyDate, "Not set");
   const goLiveDays = relativeDay(project.dates.expectedGoLiveDate);
 
@@ -624,32 +617,6 @@ export const ProjectWorkspaceView = ({
                   )}
                 </span>
               )}
-              {/* Revenue */}
-              <span className="flex items-center gap-1 text-muted-foreground">
-                <IndianRupee className="h-3.5 w-3.5" />
-                Revenue: <span className="text-foreground">₹{formatArrCr(project.arr)}</span>
-              </span>
-              {/* Owner */}
-              <span className="flex items-center gap-1 text-muted-foreground">
-                <UserRound className="h-3.5 w-3.5" />
-                Owner:{" "}
-                <span className="text-foreground">{project.assignedOwnerName || "Unassigned"}</span>
-              </span>
-
-              {/* Progress — pushed to the right */}
-              <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-                <span>Project progress</span>
-                <span className="font-medium text-foreground tabular-nums">
-                  {completedGroups}/{totalGroups} stages
-                </span>
-                <div className="w-28 h-1.5 rounded-full bg-muted overflow-hidden">
-                  <div
-                    className="h-full bg-primary rounded-full transition-all"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
-                <span className="font-medium text-foreground tabular-nums">{progressPct}%</span>
-              </div>
             </div>
 
             {/* Row 2.5: funnel stage stepper */}
