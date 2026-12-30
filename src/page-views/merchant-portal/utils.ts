@@ -46,7 +46,7 @@ export function darkMode_bg() {
 }
 
 export function generateIcsContent(meeting: NonNullable<PortalData["meetings"]>[0], projectName: string): string {
-  const start = new Date(`${meeting.meeting_date}T${meeting.meeting_time || "09:00"}:00`);
+  const start = new Date(meeting.scheduled_at);
   const end = new Date(start.getTime() + (meeting.duration_minutes || 60) * 60000);
   const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   return [
@@ -57,10 +57,8 @@ export function generateIcsContent(meeting: NonNullable<PortalData["meetings"]>[
     `DTSTART:${fmt(start)}`,
     `DTEND:${fmt(end)}`,
     `SUMMARY:${meeting.title}`,
-    `DESCRIPTION:${meeting.description || ""} — ${projectName}`,
-    meeting.location ? `LOCATION:${meeting.location}` : "",
-    meeting.meeting_link ? `URL:${meeting.meeting_link}` : "",
-    `ORGANIZER;CN=${meeting.organizer_name || "Handover"}:MAILTO:noreply@handover.city`,
+    `DESCRIPTION:${meeting.agenda || ""} — ${projectName}`,
+    meeting.join_url ? `URL:${meeting.join_url}` : "",
     "END:VEVENT",
     "END:VCALENDAR",
   ].filter(Boolean).join("\r\n");

@@ -421,85 +421,163 @@ export const ProjectWorkspaceView = ({
 
               {/* Right actions */}
               <div className="flex items-center gap-1.5 shrink-0 pt-4">
-                <NotificationCenter />
-                {inModal && (
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={onClose}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
+                {project.projectState === "not_started" ? (
+                  <>
                     <Button
                       size="sm"
-                      className="h-8 gap-1.5 bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+                      className="h-8 gap-1.5 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+                      disabled={!isTransferReady}
+                      title={transferBlockedReason || undefined}
+                      onClick={() => isTransferReady && setTransferOpen(true)}
                     >
-                      <Share2 className="h-3.5 w-3.5" />
-                      Customer access
+                      <ArrowRight className="h-3.5 w-3.5" />
+                      Hand over to Onboarding
                     </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuItem
-                      onSelect={() => void handleSendMagicLink()}
-                      disabled={sendingMagic}
-                    >
-                      <Mail className="mr-2 h-3.5 w-3.5" />
-                      {sendingMagic ? "Sending…" : "Email a sign-in link"}
-                    </DropdownMenuItem>
-                    <PortalLinkButton
-                      projectId={project.id}
-                      renderTrigger={(open, isWorking) => (
-                        <DropdownMenuItem
-                          disabled={isWorking}
-                          onSelect={(e) => {
-                            e.preventDefault();
-                            open();
-                          }}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 gap-1.5 rounded-md px-3 text-sm"
                         >
-                          <Link2 className="mr-2 h-3.5 w-3.5" />
-                          Copy portal link
+                          <Share2 className="h-3.5 w-3.5" />
+                          Share with client
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuItem
+                          onSelect={() => void handleSendMagicLink()}
+                          disabled={sendingMagic}
+                        >
+                          <Mail className="mr-2 h-3.5 w-3.5" />
+                          {sendingMagic ? "Sending…" : "Email a sign-in link"}
                         </DropdownMenuItem>
-                      )}
-                    />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button
-                  size="sm"
-                  className="h-8 gap-1.5 bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
-                  onClick={() => setEditOpen(true)}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit project
-                </Button>
-                {canAssignOwner && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 px-3 text-sm"
-                    onClick={() => setAssignOpen(true)}
-                  >
-                    <UserRound className="h-3.5 w-3.5" />
-                    Assign owner
-                  </Button>
+                        <PortalLinkButton
+                          projectId={project.id}
+                          renderTrigger={(open, isWorking) => (
+                            <DropdownMenuItem
+                              disabled={isWorking}
+                              onSelect={(e) => {
+                                e.preventDefault();
+                                open();
+                              }}
+                            >
+                              <Link2 className="mr-2 h-3.5 w-3.5" />
+                              Copy portal link
+                            </DropdownMenuItem>
+                          )}
+                        />
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-8 w-8 rounded-md p-0">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                          <Pencil className="mr-2 h-3.5 w-3.5" />
+                          Edit project
+                        </DropdownMenuItem>
+                        {canAssignOwner && (
+                          <DropdownMenuItem onSelect={() => setAssignOpen(true)}>
+                            <UserRound className="mr-2 h-3.5 w-3.5" />
+                            Assign owner
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onSelect={() => setDeleteConfirmOpen(true)}
+                        >
+                          Delete project
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </>
+                ) : (
+                  <>
+                    <NotificationCenter />
+                    {inModal && (
+                      <Button variant="ghost" size="sm" className="h-8 w-8 rounded-md p-0" onClick={onClose}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="sm"
+                          className="h-8 gap-1.5 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+                        >
+                          <Share2 className="h-3.5 w-3.5" />
+                          Customer access
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuItem
+                          onSelect={() => void handleSendMagicLink()}
+                          disabled={sendingMagic}
+                        >
+                          <Mail className="mr-2 h-3.5 w-3.5" />
+                          {sendingMagic ? "Sending…" : "Email a sign-in link"}
+                        </DropdownMenuItem>
+                        <PortalLinkButton
+                          projectId={project.id}
+                          renderTrigger={(open, isWorking) => (
+                            <DropdownMenuItem
+                              disabled={isWorking}
+                              onSelect={(e) => {
+                                e.preventDefault();
+                                open();
+                              }}
+                            >
+                              <Link2 className="mr-2 h-3.5 w-3.5" />
+                              Copy portal link
+                            </DropdownMenuItem>
+                          )}
+                        />
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <Button
+                      size="sm"
+                      className="h-8 gap-1.5 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+                      onClick={() => setEditOpen(true)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit project
+                    </Button>
+                    {canAssignOwner && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 gap-1.5 rounded-md px-3 text-sm"
+                        onClick={() => setAssignOpen(true)}
+                      >
+                        <UserRound className="h-3.5 w-3.5" />
+                        Assign owner
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 rounded-md px-3 text-sm"
+                      disabled={!isTransferReady}
+                      title={transferBlockedReason || undefined}
+                      onClick={() => isTransferReady && setTransferOpen(true)}
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                      Transfer project
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 rounded-md px-3 text-sm text-destructive border-destructive/40 hover:bg-destructive/10"
+                      onClick={() => setDeleteConfirmOpen(true)}
+                    >
+                      Delete project
+                    </Button>
+                  </>
                 )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 gap-1.5 px-3 text-sm"
-                  disabled={!isTransferReady}
-                  title={transferBlockedReason || undefined}
-                  onClick={() => isTransferReady && setTransferOpen(true)}
-                >
-                  <ArrowRight className="h-3.5 w-3.5" />
-                  Transfer project
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 gap-1.5 px-3 text-sm text-destructive border-destructive/40 hover:bg-destructive/10"
-                  onClick={() => setDeleteConfirmOpen(true)}
-                >
-                  Delete project
-                </Button>
               </div>
             </div>
 
@@ -508,11 +586,19 @@ export const ProjectWorkspaceView = ({
               {/* State — click to change */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-1.5 rounded px-1 -mx-1 hover:bg-accent transition-colors">
-                    <span className={cn("h-2 w-2 rounded-full", stateDotClass[project.projectState])} />
-                    <span className="text-foreground font-medium text-sm">
-                      {stateLabels?.[project.projectState] || projectStateLabels[project.projectState]}
-                    </span>
+                  <button className="flex items-center gap-1.5 rounded-md px-1.5 py-0.5 -mx-1 hover:bg-accent transition-colors">
+                    {project.projectState === "not_started" ? (
+                      <span className="inline-flex items-center rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium text-foreground">
+                        {stateLabels?.[project.projectState] || projectStateLabels[project.projectState]}
+                      </span>
+                    ) : (
+                      <>
+                        <span className={cn("h-2 w-2 rounded-full", stateDotClass[project.projectState])} />
+                        <span className="text-foreground font-medium text-sm">
+                          {stateLabels?.[project.projectState] || projectStateLabels[project.projectState]}
+                        </span>
+                      </>
+                    )}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-40">
