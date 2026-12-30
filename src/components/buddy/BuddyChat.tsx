@@ -411,7 +411,7 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
   };
 
   return (
-    <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="grid min-h-0 flex-1 overflow-hidden bg-card md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="hidden min-h-0 flex-col border-r border-border bg-muted/30 md:flex">
         {briefTabEnabled && (
           <div className="flex border-b border-border">
