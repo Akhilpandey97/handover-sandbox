@@ -312,6 +312,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           await denyAccess();
           return { success: false, error: NO_ACCOUNT_MESSAGE };
         }
+        if (lookup.status === "unavailable") {
+          return { success: false, error: "Could not load your profile. Please try again." };
+        }
         if (lookup.status === "ok") {
           setCurrentUser(lookup.user);
           await recordLogin(data.user.id, email);
