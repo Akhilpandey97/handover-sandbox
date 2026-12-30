@@ -397,14 +397,13 @@ export const KanbanBoard = ({
                 col.ring,
               )}
             >
-              <div className={cn("h-1 w-full", col.bar)} />
               <div
                 draggable
                 onDragStart={() => handleColumnDragStart(col.key)}
                 onDragEnd={handleColumnDragEnd}
                 title="Drag to reorder columns"
                 className={cn(
-                  "flex items-center justify-between gap-2 px-3 py-2.5 border-b cursor-grab active:cursor-grabbing",
+                  "flex items-center justify-between gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing",
                   col.bg,
                 )}
               >

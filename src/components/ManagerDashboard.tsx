@@ -1946,7 +1946,7 @@ export const ManagerDashboard = () => {
               </div>
 
               {/* Shared filter bar across all project views */}
-              <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b bg-muted/30 rounded-md mb-2">
+              <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 bg-muted/30 rounded-md mb-2">
                 {/* Needs Attention toggle */}
                 <button
                   type="button"
