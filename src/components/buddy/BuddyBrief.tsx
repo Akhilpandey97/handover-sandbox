@@ -95,6 +95,10 @@ export const DailyBrief = ({ onPick }: { onPick: (prompt: string, draft?: boolea
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => setDismissed(storage.get(dismissKey) === "1"), [dismissKey]);
 
+  const setupDismissKey = `buddy:setup-hidden:${currentUser?.id}`;
+  const [setupHidden, setSetupHidden] = useState(false);
+  useEffect(() => setSetupHidden(storage.get(setupDismissKey) === "1"), [setupDismissKey]);
+
   const { data, isLoading } = useQuery({
     queryKey: ["buddy-brief", currentUser?.id, currentUser?.tenantId, today],
     enabled: !!currentUser,
@@ -142,8 +146,19 @@ export const DailyBrief = ({ onPick }: { onPick: (prompt: string, draft?: boolea
     );
 
   const setupNudge =
-    (isSuperAdmin || isTenantAdmin) && data?.setup && data.setup.set_up < data.setup.total ? (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary-soft px-4 py-3">
+    (isSuperAdmin || isTenantAdmin) && !setupHidden && data?.setup && data.setup.set_up < data.setup.total ? (
+      <div className="relative flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary-soft px-4 py-3">
+        <button
+          type="button"
+          onClick={() => {
+            setSetupHidden(true);
+            storage.set(setupDismissKey, "1");
+          }}
+          className="absolute right-2 top-2 rounded-md p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          title="Hide setup card"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">Set up this workspace</p>
           <p className="text-xs text-muted-foreground">

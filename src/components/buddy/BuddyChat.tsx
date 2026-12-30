@@ -326,7 +326,11 @@ export const BuddyChat = ({ variant, page, onClose }: Props) => {
             <div className="flex min-h-[50%] flex-col items-center justify-center gap-6 py-8">
               <div className="text-center">
                 <p className="text-lg font-semibold text-foreground">
-                  {pageProject ? pageProject.merchantName : "Buddy"}
+                  {pageProject
+                    ? pageProject.merchantName
+                    : currentUser?.name
+                      ? `Hi, ${currentUser.name.split(" ")[0]}`
+                      : "Buddy"}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {pageProject
