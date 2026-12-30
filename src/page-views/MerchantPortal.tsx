@@ -3583,237 +3583,261 @@ function SowPage({
     }
   };
 
-  const totalDocs = allUploads.length + (sowLink ? 1 : 0);
-  const signedCount = (sowLink && isDocSigned("sow_link") ? 1 : 0) + allUploads.filter((u) => isDocSigned(u.id)).length;
+  const allDocs: { id: string; name: string; url: string | null; type: string; date: string }[] = [];
+  if (sowLink) allDocs.push({ id: "sow_link", name: "SOW / Merchant Playbook", url: sowLink, type: "sow", date: "" });
+  for (const u of allUploads) allDocs.push({ id: u.id, name: u.file_name, url: u.file_url, type: u.upload_type, date: u.created_at });
+  const unsignedDocs = allDocs.filter((d) => !isDocSigned(d.id));
+  const signedDocs = allDocs.filter((d) => isDocSigned(d.id));
+  const signedCount = signedDocs.length;
+  const totalDocs = allDocs.length;
+
+  const selectedDoc = activeDocId ? allDocs.find((d) => d.id === activeDocId) : unsignedDocs[0] || allDocs[0];
+  useEffect(() => {
+    if (!activeDocId && selectedDoc) {
+      setActiveDocId(selectedDoc.id);
+      setPreviewUrl(selectedDoc.url);
+      setPreviewName(selectedDoc.name);
+    }
+  }, [activeDocId, selectedDoc]);
+
+  const [agreed, setAgreed] = useState(false);
+
+  const DocListItem = ({ doc }: { doc: typeof allDocs[0] }) => {
+    const signed = isDocSigned(doc.id);
+    const active = activeDocId === doc.id;
+    const signLog = getDocSignLog(doc.id);
+    return (
+      <button
+        type="button"
+        onClick={() => openPreview(doc.url, doc.name, doc.id)}
+        className={cn(
+          "w-full text-left px-4 py-3 transition-colors",
+          active ? "bg-primary/[0.06] border-l-2 border-primary" : "hover:bg-muted/30 border-l-2 border-transparent",
+        )}
+      >
+        <p className="text-sm font-medium text-foreground truncate">{doc.name}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          {signed
+            ? `Signed ${signLog ? new Date(signLog.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}`
+            : doc.date
+              ? `${uploadTypeLabel(doc.type)} · ${new Date(doc.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+              : "Shared by your onboarding team"}
+        </p>
+      </button>
+    );
+  };
 
   return (
-    <div className="px-8 py-7 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="heading-page text-foreground">Document Sign Off</h1>
-          <p className="text-sm text-muted-foreground">View, upload, and sign off on documents shared by your team.</p>
-          {totalDocs > 0 && (
-            <p className="text-xs text-muted-foreground mt-1">
-              {signedCount} of {totalDocs} document{totalDocs !== 1 ? "s" : ""} signed
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <div className="px-8 py-5 border-b border-border shrink-0">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="heading-page text-foreground">Document Sign Off</h1>
+            <p className="text-sm text-muted-foreground">
+              {totalDocs > 0
+                ? `${signedCount} of ${totalDocs} document${totalDocs !== 1 ? "s" : ""} signed`
+                : "View, upload, and sign off on documents shared by your team."}
             </p>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60"
-          >
-            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            {uploading ? "Uploading…" : "Upload Document"}
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            className="hidden"
-            accept=".pdf,.doc,.docx,.xlsx,.xls,.png,.jpg,.jpeg"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) { handleUpload(f); e.target.value = ""; }
-            }}
-          />
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60"
+            >
+              {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+              {uploading ? "Uploading…" : "Upload Document"}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              accept=".pdf,.doc,.docx,.xlsx,.xls,.png,.jpg,.jpeg"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) { handleUpload(f); e.target.value = ""; }
+              }}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Signer info — shared across all documents */}
-      <Card className="p-4">
-        <p className="text-xs font-medium text-muted-foreground mb-2">Your details (used for sign-off)</p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Full Name *</label>
-            <input
-              type="text"
-              value={signerName}
-              onChange={(e) => setSignerName(e.target.value)}
-              placeholder="Your full name"
-              className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1 block">Email</label>
-            <input
-              type="email"
-              value={signerEmail}
-              onChange={(e) => setSignerEmail(e.target.value)}
-              placeholder="Your email"
-              className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
-            />
-          </div>
-        </div>
-      </Card>
-
-      {/* Document list */}
-      <Card className="divide-y divide-border">
-        {sowLink && (
-          <button
-            type="button"
-            onClick={() => openPreview(sowLink, "SOW / Merchant Playbook", "sow_link")}
-            className={cn(
-              "w-full flex items-center gap-4 px-5 py-3.5 text-left hover:bg-muted/30 transition-colors",
-              previewUrl === sowLink && "bg-primary/[0.06]",
-            )}
-          >
-            <div className="w-9 h-9 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
-              <BookOpen className="w-4 h-4" style={{ color: BRAND.primary }} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground">SOW / Merchant Playbook</p>
-              <p className="text-xs text-muted-foreground">Shared by your onboarding team</p>
-            </div>
-            {isDocSigned("sow_link") ? (
-              <CheckCircle2 className="w-5 h-5 text-success-strong flex-shrink-0" />
-            ) : (
-              <Eye className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-            )}
-          </button>
-        )}
-        {allUploads.map((u) => (
-          <button
-            key={u.id}
-            type="button"
-            onClick={() => openPreview(u.file_url, u.file_name, u.id)}
-            className={cn(
-              "w-full flex items-center gap-4 px-5 py-3.5 text-left hover:bg-muted/30 transition-colors",
-              previewUrl === u.file_url && "bg-primary/[0.06]",
-            )}
-          >
-            <div className="w-9 h-9 rounded-lg bg-muted/40 flex items-center justify-center flex-shrink-0">
-              <FileText className="w-4 h-4 text-muted-foreground" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground truncate">{u.file_name}</p>
-              <p className="text-xs text-muted-foreground">
-                {uploadTypeLabel(u.upload_type)} · {new Date(u.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-              </p>
-            </div>
-            {isDocSigned(u.id) ? (
-              <CheckCircle2 className="w-5 h-5 text-success-strong flex-shrink-0" />
-            ) : (
-              <Eye className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-            )}
-          </button>
-        ))}
-        {!sowLink && allUploads.length === 0 && (
-          <div className="px-5 py-10 text-center">
-            <FilePen className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
+      {/* Split layout: sidebar + viewer */}
+      {allDocs.length === 0 ? (
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <FilePen className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
             <p className="text-sm text-muted-foreground">No documents yet.</p>
             <p className="text-xs text-muted-foreground mt-1">Upload a document or ask your onboarding team to share one.</p>
           </div>
-        )}
-      </Card>
-
-      {/* Document preview + per-doc sign-off */}
-      {previewUrl && activeDocId && (
-        <Card className="overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-muted/30">
-            <div className="flex items-center gap-2 min-w-0">
-              <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-              <span className="text-sm font-medium text-foreground truncate">{previewName}</span>
-              {isDocSigned(activeDocId) && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-success-soft text-success-strong">
-                  <CheckCircle2 className="w-3 h-3" /> Signed
-                </span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <a
-                href={previewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium border border-border text-muted-foreground hover:bg-muted transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" /> Download
-              </a>
-              <button
-                onClick={() => { setPreviewUrl(null); setActiveDocId(null); }}
-                className="text-muted-foreground hover:text-foreground p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-          <iframe
-            src={previewUrl}
-            title="Document Preview"
-            className="w-full border-0"
-            style={{ height: "50vh", minHeight: "350px" }}
-          />
-          <div className="px-5 py-4 border-t border-border bg-muted/10">
-            {isDocSigned(activeDocId) ? (
-              <div className="flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-success-strong" />
-                <div className="flex-1">
-                  <p className="text-sm font-semibold text-success-strong">Signed Off</p>
-                  <p className="text-xs text-success-strong/70">
-                    {(() => {
-                      const log = getDocSignLog(activeDocId);
-                      return log
-                        ? `Signed by ${log.user_name} · ${new Date(log.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
-                        : "Signed off successfully";
-                    })()}
-                  </p>
+        </div>
+      ) : (
+        <div className="flex flex-1 min-h-0">
+          {/* Left sidebar — document list */}
+          <nav className="w-72 shrink-0 border-r border-border overflow-y-auto bg-card">
+            {unsignedDocs.length > 0 && (
+              <div>
+                <h2 className="px-4 pt-4 pb-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">To sign</h2>
+                <div className="divide-y divide-border/50">
+                  {unsignedDocs.map((d) => <DocListItem key={d.id} doc={d} />)}
                 </div>
-                <button
-                  onClick={() => downloadCertificate(activeDocId, previewName)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-success-strong/30 text-success-strong hover:bg-success-soft/60 transition-colors"
-                >
-                  <Download className="w-4 h-4" /> Download Certificate
-                </button>
               </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <p className="text-sm text-muted-foreground flex-1">
-                    Sign off on <span className="font-medium text-foreground">{previewName}</span>
-                  </p>
-                  <button
-                    onClick={() => setShowChangeForm(!showChangeForm)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  >
-                    <Pencil className="w-4 h-4" />
-                    Ask for a change
-                  </button>
-                  <button
-                    onClick={() => handleSign(activeDocId, previewName)}
-                    disabled={signing || !signerName.trim()}
-                    className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-50 transition-opacity"
-                    style={{ background: BRAND.primary }}
-                  >
-                    {signing ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
-                    {signing ? "Signing…" : "Sign Off"}
-                  </button>
+            )}
+            {signedDocs.length > 0 && (
+              <div>
+                <h2 className="px-4 pt-4 pb-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Signed</h2>
+                <div className="divide-y divide-border/50">
+                  {signedDocs.map((d) => <DocListItem key={d.id} doc={d} />)}
                 </div>
-                {showChangeForm && (
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={changeRequest}
-                      onChange={(e) => setChangeRequest(e.target.value)}
-                      placeholder="Describe the change you need…"
-                      className="flex-1 px-3 py-2 rounded-lg border border-border text-sm bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                      onKeyDown={(e) => e.key === "Enter" && handleAskForChange()}
-                    />
-                    <button
-                      onClick={handleAskForChange}
-                      disabled={askingChange || !changeRequest.trim()}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-50"
-                      style={{ background: BRAND.primary }}
+              </div>
+            )}
+          </nav>
+
+          {/* Right — document viewer + sign form */}
+          {selectedDoc && (
+            <div className="flex-1 flex flex-col min-w-0">
+              {/* Viewer header */}
+              <div className="flex items-center justify-between px-5 py-2.5 border-b border-border bg-muted/20 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span className="text-sm font-medium text-foreground truncate">{previewName}</span>
+                  {isDocSigned(selectedDoc.id) && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-medium bg-success-soft text-success-strong">
+                      <CheckCircle2 className="w-3 h-3" /> Signed
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  {previewUrl && (
+                    <a
+                      href={previewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium border border-border text-muted-foreground hover:bg-muted transition-colors"
                     >
-                      {askingChange ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                      Submit
-                    </button>
+                      <Download className="w-3.5 h-3.5" /> Download
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Document iframe */}
+              <div className="flex-1 min-h-0 bg-muted/10">
+                {previewUrl ? (
+                  <iframe
+                    src={previewUrl}
+                    title="Document Preview"
+                    className="w-full h-full border-0"
+                  />
+                ) : (
+                  <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
+                    No preview available for this document.
                   </div>
                 )}
               </div>
-            )}
-          </div>
-        </Card>
+
+              {/* Sign form at bottom */}
+              <div className="shrink-0 border-t border-border bg-card px-5 py-4">
+                {isDocSigned(selectedDoc.id) ? (
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-success-strong" />
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-success-strong">Signed Off</p>
+                      <p className="text-xs text-success-strong/70">
+                        {(() => {
+                          const log = getDocSignLog(selectedDoc.id);
+                          return log
+                            ? `Signed by ${log.user_name} · ${new Date(log.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+                            : "Signed off successfully";
+                        })()}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => downloadCertificate(selectedDoc.id, previewName)}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-success-strong/30 text-success-strong hover:bg-success-soft/60 transition-colors"
+                    >
+                      <Download className="w-4 h-4" /> Download Certificate
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {/* Agreement checkbox */}
+                    <label className="flex items-start gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={agreed}
+                        onChange={(e) => setAgreed(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary/30"
+                      />
+                      <span className="text-sm text-foreground">
+                        I've read <span className="font-medium">{previewName}</span> and I agree with it
+                      </span>
+                    </label>
+                    {/* Name input + buttons */}
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1">
+                        <label className="text-2xs text-muted-foreground">Type your full name to sign</label>
+                        <input
+                          type="text"
+                          value={signerName}
+                          onChange={(e) => setSignerName(e.target.value)}
+                          placeholder="Your full name"
+                          className="w-full text-sm border border-border rounded-md px-3 py-1.5 bg-background focus:outline-none focus:ring-2 focus:ring-ring/30 mt-0.5"
+                        />
+                      </div>
+                      <div className="flex gap-2 pt-3.5">
+                        <button
+                          onClick={() => {
+                            if (!agreed) { toast.error("Please confirm you've read the document"); return; }
+                            handleSign(selectedDoc.id, previewName);
+                          }}
+                          disabled={signing || !signerName.trim() || !agreed}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-white disabled:opacity-50 transition-opacity"
+                          style={{ background: BRAND.primary }}
+                        >
+                          {signing ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
+                          {signing ? "Signing…" : "Sign document"}
+                        </button>
+                        <button
+                          onClick={() => setShowChangeForm(!showChangeForm)}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                        >
+                          Ask for a change
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-2xs text-muted-foreground">
+                      We record your name, {signerEmail || merchantEmail || "your email"} and today's date.
+                    </p>
+                    {showChangeForm && (
+                      <div className="flex gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={changeRequest}
+                          onChange={(e) => setChangeRequest(e.target.value)}
+                          placeholder="What should change?"
+                          className="flex-1 px-3 py-2 rounded-md border border-border text-sm bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                          onKeyDown={(e) => e.key === "Enter" && handleAskForChange()}
+                        />
+                        <button
+                          onClick={handleAskForChange}
+                          disabled={askingChange || !changeRequest.trim()}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-white disabled:opacity-50"
+                          style={{ background: BRAND.primary }}
+                        >
+                          {askingChange ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                          Send
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
