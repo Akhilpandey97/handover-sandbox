@@ -257,14 +257,14 @@
 
   --radius: 0.55rem;
 
-  --sidebar-background: 212 100% 49%;
-  --sidebar-foreground: 0 0% 100%;
-  --sidebar-primary: 0 0% 100%;
-  --sidebar-primary-foreground: 212 100% 40%;
-  --sidebar-accent: 212 100% 42%;
-  --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-border: 212 100% 42%;
-  --sidebar-ring: 0 0% 100%;
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 0 0% 0%;
+  --sidebar-primary: 212 100% 49%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 212 100% 96%;
+  --sidebar-accent-foreground: 0 0% 0%;
+  --sidebar-border: 0 0% 90%;
+  --sidebar-ring: 212 100% 49%;
 
   --surface: 205 42% 99%;
   --surface-2: 202 34% 96%;
@@ -361,14 +361,14 @@
   --input: 208 24% 22%;
   --ring: 212 100% 62%;
 
-  --sidebar-background: 212 45% 18%;
-  --sidebar-foreground: 195 25% 92%;
+  --sidebar-background: 210 15% 12%;
+  --sidebar-foreground: 0 0% 95%;
   --sidebar-primary: 212 100% 60%;
-  --sidebar-primary-foreground: 212 55% 10%;
-  --sidebar-accent: 208 30% 24%;
-  --sidebar-accent-foreground: 195 30% 93%;
-  --sidebar-border: 208 26% 28%;
-  --sidebar-ring: 190 56% 52%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 210 15% 18%;
+  --sidebar-accent-foreground: 0 0% 95%;
+  --sidebar-border: 210 15% 20%;
+  --sidebar-ring: 212 100% 60%;
 
   --surface: 212 40% 9%;
   --surface-2: 210 30% 13%;

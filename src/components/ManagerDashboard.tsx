@@ -1561,24 +1561,24 @@ export const ManagerDashboard = () => {
           onDragOver={(e) => handleTabDragOver(e, tab)}
           onDragEnd={handleTabDragEnd}
           className={cn(
-            "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition-all duration-200 text-left group",
+            "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all duration-200 text-left group",
             isActive
-              ? "gradient-primary text-primary-foreground shadow-[var(--shadow-soft)]"
-              : "hover:bg-sidebar-accent/60 text-sidebar-foreground",
+              ? "bg-primary/10 text-primary font-semibold"
+              : "hover:bg-muted/60 text-sidebar-foreground",
             draggedTab === tab ? "opacity-50" : "",
           )}
         >
           <span
             className={cn(
-              "flex items-center justify-center h-7 w-7 rounded-md shrink-0 transition-colors",
+              "flex items-center justify-center h-7 w-7 shrink-0 transition-colors",
               isActive
-                ? "bg-primary-foreground/20 text-primary-foreground"
-                : "bg-sidebar-accent text-sidebar-foreground group-hover:text-sidebar-foreground",
+                ? "text-primary"
+                : "text-sidebar-foreground/70 group-hover:text-sidebar-foreground",
             )}
           >
             {TAB_CONFIG[tab].icon}
           </span>
-          <span className="font-medium text-sm flex-1">{TAB_CONFIG[tab].label}</span>
+          <span className="text-sm flex-1">{TAB_CONFIG[tab].label}</span>
         </button>
       </div>
     );
@@ -1589,7 +1589,7 @@ export const ManagerDashboard = () => {
       {/* Left Sidebar — collapsible */}
       <aside
         className={cn(
-          "bg-sidebar text-sidebar-foreground flex flex-col shrink-0 transition-all duration-300 relative",
+          "bg-sidebar text-sidebar-foreground flex flex-col shrink-0 transition-all duration-300 relative border-r border-sidebar-border",
           sidebarCollapsed ? "w-16" : "w-[212px]",
         )}
       >
@@ -1701,8 +1701,8 @@ export const ManagerDashboard = () => {
                   className={cn(
                     "w-full flex items-center justify-center p-2.5 rounded-lg transition-all duration-200",
                     activeTab === tab
-                      ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25"
-                      : "hover:bg-sidebar-accent/60 text-sidebar-foreground",
+                      ? "bg-primary/10 text-primary"
+                      : "hover:bg-muted/60 text-sidebar-foreground",
                   )}
                   title={TAB_CONFIG[tab]?.label}
                 >
@@ -1713,6 +1713,35 @@ export const ManagerDashboard = () => {
               ),
             )}
           </div>
+
+          {/* Recent projects */}
+          {!sidebarCollapsed && projects.length > 0 && (
+            <div className="mt-4 px-1">
+              <p className="px-2 pb-1.5 text-xs font-semibold text-sidebar-foreground/50">Recent projects</p>
+              <div className="space-y-0.5">
+                {[...projects]
+                  .filter((p) => !p.archived)
+                  .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))
+                  .slice(0, 5)
+                  .map((p, i) => {
+                    const colors = ["bg-indigo-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-purple-500"];
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => navigate({ to: "/projects/$projectId", params: { projectId: p.id } })}
+                        className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-muted/60 transition-colors"
+                      >
+                        <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white", colors[i % colors.length])}>
+                          {p.merchantName.charAt(0).toUpperCase()}
+                        </span>
+                        <span className="text-sm text-sidebar-foreground truncate">{p.merchantName}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
         </nav>
 
         {/* Account — who you are, and the two things you do from here, as icons
