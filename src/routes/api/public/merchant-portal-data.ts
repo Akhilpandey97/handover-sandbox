@@ -1142,6 +1142,15 @@ async function handler(req: Request): Promise<Response> {
           .order("created_at", { ascending: true }),
       ]);
 
+    // Fetch client-visible meetings
+    const { data: meetingsData } = await supabase
+      .from("checklist_meetings")
+      .select("id, title, agenda, provider, join_url, scheduled_at, duration_minutes, attendees, status, created_at")
+      .eq("project_id", projectId)
+      .eq("is_client_visible", true)
+      .order("scheduled_at", { ascending: false })
+      .limit(50);
+
     // Fetch chat messages (project_comment_logs used as the chat channel)
     // Only include merchant messages and internal replies, not field-change logs
     const { data: chatMessages } = await supabase
@@ -1398,6 +1407,18 @@ async function handler(req: Request): Promise<Response> {
         author_name: m.author_name,
         author_type: m.author_type,
         content: m.content,
+        created_at: m.created_at,
+      })),
+      meetings: (meetingsData ?? []).map((m: any) => ({
+        id: m.id,
+        title: m.title,
+        agenda: m.agenda,
+        provider: m.provider,
+        join_url: m.join_url,
+        scheduled_at: m.scheduled_at,
+        duration_minutes: m.duration_minutes,
+        attendees: m.attendees,
+        status: m.status,
         created_at: m.created_at,
       })),
     });

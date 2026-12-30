@@ -46,6 +46,12 @@ import {
   FilePen,
   Plus,
   PenLine,
+  Home,
+  Calendar,
+  Video,
+  ArrowRight,
+  CircleDot,
+  CalendarPlus,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -189,6 +195,18 @@ interface PortalData {
     content: string;
     created_at: string;
   }[];
+  meetings?: {
+    id: string;
+    title: string;
+    agenda: string | null;
+    provider: string | null;
+    join_url: string | null;
+    scheduled_at: string;
+    duration_minutes: number | null;
+    attendees: { name?: string; email?: string }[] | null;
+    status: string;
+    created_at: string;
+  }[];
 }
 
 // STAGES are dynamically derived from the checklist items (MINT checklist)
@@ -234,7 +252,7 @@ function deriveCurrentStage(data: PortalData): number {
 }
 
 type NavPage =
-  "integration" | "credentials" | "tasks" | "chat" | "documents" | "sow" | "faq" | "simulator" | "brd";
+  "home" | "integration" | "credentials" | "tasks" | "chat" | "documents" | "sow" | "meetings" | "faq" | "simulator" | "brd";
 
 // ========== COPY BUTTON ==========
 function CopyButton({ text }: { text: string }) {
@@ -516,7 +534,7 @@ export default function MerchantPortal() {
   const [data, setData] = useState<PortalData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [activePage, setActivePage] = useState<NavPage>("integration");
+  const [activePage, setActivePage] = useState<NavPage>("home");
   const [darkMode, setDarkMode] = useState(false);
 
   // Notes with timestamps
@@ -1117,19 +1135,20 @@ export default function MerchantPortal() {
   const unreadNotifCount = pendingItems.filter((t) => !readNotifIds.has(t.id)).length;
 
   const navItems = ([
+    { key: "home", label: "Home", icon: Home, tour: "tour-home" },
     {
       key: "integration",
       label: "My Integration",
       icon: LayoutDashboard,
       tour: "tour-integration",
     },
-    { key: "credentials", label: "Credentials", icon: Lock, tour: "tour-credentials" },
     { key: "tasks", label: "Tasks", icon: ListTodo, tour: "tour-tasks" },
     { key: "chat", label: "Chat", icon: MessageSquare, tour: "tour-chat" },
     { key: "documents", label: "Documents", icon: FileBox, tour: "tour-documents" },
     { key: "sow", label: "Document Sign Off", icon: FilePen, tour: "tour-sow" },
-    // Offered only when this tenant has a BRD form. It used to be listed
-    // unconditionally, so merchants saw a form nobody had set up for them.
+    ...((data.meetings ?? []).length > 0
+      ? [{ key: "meetings" as NavPage, label: "Meetings", icon: Calendar, tour: "tour-meetings" }]
+      : []),
     ...(data.brd_configured
       ? [
           {
@@ -1141,6 +1160,8 @@ export default function MerchantPortal() {
         ]
       : []),
     { key: "faq", label: "FAQ & Help", icon: HelpCircle, tour: "tour-faq" },
+    // Legacy: credentials and simulator still work if tab visibility enables them
+    { key: "credentials", label: "Credentials", icon: Lock, tour: "tour-credentials" },
     ...(project.payment_simulator_link
       ? [
           {
@@ -1152,7 +1173,18 @@ export default function MerchantPortal() {
         ]
       : []),
   ] as { key: NavPage; label: string; icon: any; tour: string }[]).filter((item) => {
-    if (item.key === "integration") return true;
+    if (item.key === "home" || item.key === "integration") return true;
+    // Credentials and simulator hidden by default unless explicitly enabled
+    if (item.key === "credentials" || item.key === "simulator") {
+      try {
+        const saved = data?.labels?.portal_tab_visibility;
+        if (saved) {
+          const vis = JSON.parse(saved) as Record<string, boolean>;
+          return vis[item.key] === true;
+        }
+      } catch {}
+      return false;
+    }
     try {
       const saved = data?.labels?.portal_tab_visibility;
       if (saved) {
@@ -1381,6 +1413,15 @@ export default function MerchantPortal() {
       {/* MAIN */}
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto app-shell-surface">
+          {activePage === "home" && (
+            <HomePage
+              data={data}
+              project={project}
+              owner={owner}
+              checklist_progress={checklist_progress}
+              onNavigate={setActivePage}
+            />
+          )}
           {activePage === "integration" && (
             <IntegrationPage
               data={data}
@@ -1437,7 +1478,9 @@ export default function MerchantPortal() {
             />
           )}
           {activePage === "brd" && <BrdPage token={token!} onProgress={refreshData} />}
-
+          {activePage === "meetings" && (
+            <MeetingsPage meetings={data.meetings ?? []} projectName={project.merchant_name} />
+          )}
           {activePage === "faq" && <FAQPage faqs={project.faq_help} />}
           {activePage === "simulator" && project.payment_simulator_link && (
             <PaymentSimulatorPage link={project.payment_simulator_link} />
@@ -3179,6 +3222,8 @@ function DocumentsPage({
   onUploaded: () => void;
 }) {
   const [uploading, setUploading] = useState(false);
+  const [docFilter, setDocFilter] = useState<"all" | "team" | "mine">("all");
+  const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const teamDocs: { icon: React.ReactNode; title: string; desc: string; link?: string | null }[] = [];
@@ -3224,8 +3269,20 @@ function DocumentsPage({
     }
   };
 
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file) handleFileUpload(file);
+  };
+
   return (
-    <div className="px-8 py-7 space-y-6">
+    <div
+      className="px-8 py-7 space-y-6"
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
+    >
       <div className="flex items-center justify-between">
         <div>
           <h1 className="heading-page text-foreground">Documents</h1>
@@ -3252,8 +3309,34 @@ function DocumentsPage({
         />
       </div>
 
+      {/* Drag-and-drop overlay */}
+      {dragging && (
+        <div className="border-2 border-dashed border-primary/40 rounded-xl p-8 text-center bg-primary/5 transition-colors">
+          <Upload className="w-8 h-8 text-primary/60 mx-auto mb-2" />
+          <p className="text-sm font-medium text-primary">Drop file here to upload</p>
+        </div>
+      )}
+
+      {/* Filter segments */}
+      <div className="flex gap-1 p-1 rounded-lg bg-muted/50 w-fit">
+        {([["all", "All"], ["team", "From us"], ["mine", "From you"]] as const).map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setDocFilter(key)}
+            className={cn(
+              "px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+              docFilter === key
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* Team Documents & Resources */}
-      {(teamDocs.length > 0 || teamUploads.length > 0) && (
+      {(docFilter === "all" || docFilter === "team") && (teamDocs.length > 0 || teamUploads.length > 0) && (
         <div>
           <h2 className="text-base font-semibold text-foreground mb-3">From Your Onboarding Team</h2>
           <div className="space-y-3">
@@ -3293,7 +3376,7 @@ function DocumentsPage({
       )}
 
       {/* Your Documents */}
-      <div>
+      {(docFilter === "all" || docFilter === "mine") && <div>
         <h2 className="text-base font-semibold text-foreground mb-3">Your Documents</h2>
         {customerUploads.length > 0 ? (
           <div className="space-y-3">
@@ -3320,7 +3403,7 @@ function DocumentsPage({
             <p className="text-sm text-muted-foreground">No documents uploaded yet. Use the button above to share files with your team.</p>
           </Card>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -3345,6 +3428,9 @@ function SowPage({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState<string>("Document");
   const [activeDocId, setActiveDocId] = useState<string | null>(null);
+  const [changeRequest, setChangeRequest] = useState("");
+  const [askingChange, setAskingChange] = useState(false);
+  const [showChangeForm, setShowChangeForm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const allUploads = data.uploads || [];
@@ -3409,6 +3495,31 @@ function SowPage({
       toast.error(err.message || "Sign-off failed");
     } finally {
       setSigning(false);
+    }
+  };
+
+  const handleAskForChange = async () => {
+    if (!changeRequest.trim()) { toast.error("Please describe the change you need"); return; }
+    setAskingChange(true);
+    try {
+      const res = await fetch(`${API_URL}/add-note`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          note: `[Change Request — ${previewName}] ${changeRequest.trim()}`,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || "Failed to submit");
+      toast.success("Change request submitted — your team has been notified");
+      setChangeRequest("");
+      setShowChangeForm(false);
+      onUploaded();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to submit change request");
+    } finally {
+      setAskingChange(false);
     }
   };
 
@@ -3656,19 +3767,49 @@ function SowPage({
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-3">
-                <p className="text-sm text-muted-foreground flex-1">
-                  Sign off on <span className="font-medium text-foreground">{previewName}</span>
-                </p>
-                <button
-                  onClick={() => handleSign(activeDocId, previewName)}
-                  disabled={signing || !signerName.trim()}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-50 transition-opacity"
-                  style={{ background: BRAND.primary }}
-                >
-                  {signing ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
-                  {signing ? "Signing…" : "Sign Off"}
-                </button>
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <p className="text-sm text-muted-foreground flex-1">
+                    Sign off on <span className="font-medium text-foreground">{previewName}</span>
+                  </p>
+                  <button
+                    onClick={() => setShowChangeForm(!showChangeForm)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  >
+                    <Pencil className="w-4 h-4" />
+                    Ask for a change
+                  </button>
+                  <button
+                    onClick={() => handleSign(activeDocId, previewName)}
+                    disabled={signing || !signerName.trim()}
+                    className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-50 transition-opacity"
+                    style={{ background: BRAND.primary }}
+                  >
+                    {signing ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />}
+                    {signing ? "Signing…" : "Sign Off"}
+                  </button>
+                </div>
+                {showChangeForm && (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={changeRequest}
+                      onChange={(e) => setChangeRequest(e.target.value)}
+                      placeholder="Describe the change you need…"
+                      className="flex-1 px-3 py-2 rounded-lg border border-border text-sm bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      onKeyDown={(e) => e.key === "Enter" && handleAskForChange()}
+                    />
+                    <button
+                      onClick={handleAskForChange}
+                      disabled={askingChange || !changeRequest.trim()}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-50"
+                      style={{ background: BRAND.primary }}
+                    >
+                      {askingChange ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                      Submit
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -3777,6 +3918,363 @@ function FAQPage({ faqs: managedFaqs = [] }: { faqs?: PortalFaq[] }) {
           </Card>
         ))}
       </div>
+    </div>
+  );
+}
+
+/* ===================== HOME PAGE ===================== */
+function HomePage({
+  data,
+  project,
+  owner,
+  checklist_progress,
+  onNavigate,
+}: {
+  data: PortalData;
+  project: PortalData["project"];
+  owner: PortalData["owner"];
+  checklist_progress: PortalData["checklist_progress"];
+  onNavigate: (p: NavPage) => void;
+}) {
+  const pendingTasks = (data.tasks || []).filter((t) => t.status !== "done");
+  const latestMessage = (data.chat_messages || []).slice(-1)[0];
+  const meetings = data.meetings ?? [];
+  const nextMeeting = meetings
+    .filter((m) => m.status === "scheduled" && new Date(m.scheduled_at) > new Date())
+    .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())[0];
+
+  const checklist = data.checklist || [];
+  const phases = new Map<string, typeof checklist>();
+  for (const item of checklist) {
+    const phase = item.owner_team || "other";
+    if (!phases.has(phase)) phases.set(phase, []);
+    phases.get(phase)!.push(item);
+  }
+
+  const [expandedPhases, setExpandedPhases] = useState<Set<string>>(() => {
+    const first = [...phases.keys()].find((k) => phases.get(k)!.some((i) => !i.completed));
+    return first ? new Set([first]) : new Set();
+  });
+  const togglePhase = (key: string) => setExpandedPhases((prev) => {
+    const next = new Set(prev);
+    next.has(key) ? next.delete(key) : next.add(key);
+    return next;
+  });
+
+  const downloadIcs = (m: NonNullable<PortalData["meetings"]>[0]) => {
+    const start = new Date(m.scheduled_at);
+    const end = new Date(start.getTime() + (m.duration_minutes || 60) * 60000);
+    const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const ics = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Handover//Portal//EN",
+      "BEGIN:VEVENT", `DTSTART:${fmt(start)}`, `DTEND:${fmt(end)}`,
+      `SUMMARY:${m.title}`, m.agenda ? `DESCRIPTION:${m.agenda}` : "",
+      m.join_url ? `URL:${m.join_url}` : "", "END:VEVENT", "END:VCALENDAR",
+    ].filter(Boolean).join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${m.title.replace(/[^a-zA-Z0-9]/g, "_")}.ics`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const goLiveDate = project.expected_go_live_date || project.go_live_date;
+
+  return (
+    <div className="px-8 py-7 space-y-6">
+      {/* Hero */}
+      <div>
+        <h1 className="heading-page text-foreground">Welcome, {project.merchant_name}</h1>
+        {goLiveDate && (
+          <p className="text-sm text-muted-foreground mt-1">
+            You go live on{" "}
+            <span className="font-semibold text-foreground">
+              {new Date(goLiveDate).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+            </span>
+          </p>
+        )}
+      </div>
+
+      {/* Waiting on you */}
+      {pendingTasks.length > 0 && (
+        <Card className="p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-warning-strong" />
+            <h2 className="text-sm font-semibold text-foreground">Waiting on you</h2>
+            <Badge variant="secondary" className="ml-auto">{pendingTasks.length}</Badge>
+          </div>
+          <div className="space-y-2">
+            {pendingTasks.slice(0, 5).map((t) => (
+              <button
+                key={t.id}
+                onClick={() => onNavigate("tasks")}
+                className="w-full flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted/50 transition-colors"
+              >
+                <CircleDot className="w-4 h-4 text-primary shrink-0" />
+                <span className="flex-1 truncate text-foreground">{t.title}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+              </button>
+            ))}
+            {pendingTasks.length > 5 && (
+              <button
+                onClick={() => onNavigate("tasks")}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                +{pendingTasks.length - 5} more
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* Two-column: Steps + Contact/Meeting */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Steps to go-live */}
+        <div className="lg:col-span-2 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">Your steps to go-live</h2>
+            <span className="text-xs font-medium text-muted-foreground">
+              {checklist_progress.completed}/{checklist_progress.total} complete
+            </span>
+          </div>
+          {/* Progress bar */}
+          <div className="h-2 rounded-full bg-muted overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{
+                width: `${checklist_progress.percent}%`,
+                background: BRAND.primary,
+              }}
+            />
+          </div>
+          {/* Phase groups */}
+          <div className="space-y-2">
+            {[...phases.entries()].map(([phase, items]) => {
+              const done = items.filter((i) => i.completed).length;
+              const total = items.length;
+              const allDone = done === total;
+              const expanded = expandedPhases.has(phase);
+              return (
+                <Card key={phase} className="overflow-hidden">
+                  <button
+                    onClick={() => togglePhase(phase)}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/30 transition-colors"
+                  >
+                    <ChevronRight className={cn("w-4 h-4 text-muted-foreground transition-transform", expanded && "rotate-90")} />
+                    {allDone ? (
+                      <CheckCircle2 className="w-4 h-4 text-success-strong shrink-0" />
+                    ) : (
+                      <div className="w-4 h-4 rounded-full border-2 border-muted-foreground/40 shrink-0" />
+                    )}
+                    <span className="flex-1 text-sm font-medium text-foreground capitalize">{phase.replace(/_/g, " ")}</span>
+                    <span className="text-xs text-muted-foreground">{done}/{total}</span>
+                  </button>
+                  {expanded && (
+                    <div className="border-t border-border">
+                      {items.map((item, idx) => (
+                        <div key={idx} className="flex items-center gap-3 px-4 py-2.5 text-sm border-b border-border/50 last:border-0">
+                          {item.completed ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-success-strong shrink-0" />
+                          ) : (
+                            <div className="w-3.5 h-3.5 rounded-full border-[1.5px] border-muted-foreground/40 shrink-0" />
+                          )}
+                          <span className={cn("flex-1", item.completed && "text-muted-foreground line-through")}>{item.title}</span>
+                          {item.current_responsibility && (
+                            <span className="text-2xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{item.current_responsibility}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right column: Contact + Next Meeting + Latest Message */}
+        <div className="space-y-4">
+          {/* Contact card */}
+          {owner && (
+            <Card className="p-4 space-y-2">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Your contact</h3>
+              <p className="text-sm font-medium text-foreground">{owner.name}</p>
+              {owner.email && (
+                <a href={`mailto:${owner.email}`} className="text-sm text-primary hover:underline break-all">{owner.email}</a>
+              )}
+              <button
+                onClick={() => onNavigate("chat")}
+                className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+              >
+                <MessageCircle className="w-3.5 h-3.5" /> Send a message
+              </button>
+            </Card>
+          )}
+
+          {/* Next meeting */}
+          {nextMeeting && (
+            <Card className="p-4 space-y-2">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Next meeting</h3>
+              <p className="text-sm font-medium text-foreground">{nextMeeting.title}</p>
+              <p className="text-xs text-muted-foreground">
+                {new Date(nextMeeting.scheduled_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+                {" at "}
+                {new Date(nextMeeting.scheduled_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                {nextMeeting.duration_minutes && ` · ${nextMeeting.duration_minutes} min`}
+              </p>
+              <div className="flex items-center gap-2 mt-1">
+                {nextMeeting.join_url && (
+                  <a
+                    href={nextMeeting.join_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white"
+                    style={{ background: BRAND.primary }}
+                  >
+                    <Video className="w-3.5 h-3.5" /> Join
+                  </a>
+                )}
+                <button
+                  onClick={() => downloadIcs(nextMeeting)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5" /> Add to calendar
+                </button>
+              </div>
+            </Card>
+          )}
+
+          {/* Latest message */}
+          {latestMessage && (
+            <Card className="p-4 space-y-2">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Latest message</h3>
+              <p className="text-sm text-foreground line-clamp-3">{latestMessage.content}</p>
+              <p className="text-xs text-muted-foreground">
+                {latestMessage.author_name} · {timeAgo(latestMessage.created_at)}
+              </p>
+              <button
+                onClick={() => onNavigate("chat")}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View conversation →
+              </button>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ===================== MEETINGS PAGE ===================== */
+function MeetingsPage({
+  meetings,
+  projectName,
+}: {
+  meetings: NonNullable<PortalData["meetings"]>;
+  projectName: string;
+}) {
+  const upcoming = meetings.filter((m) => m.status === "scheduled" && new Date(m.scheduled_at) > new Date())
+    .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime());
+  const past = meetings.filter((m) => m.status !== "scheduled" || new Date(m.scheduled_at) <= new Date())
+    .sort((a, b) => new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime());
+
+  const downloadIcs = (m: NonNullable<PortalData["meetings"]>[0]) => {
+    const start = new Date(m.scheduled_at);
+    const end = new Date(start.getTime() + (m.duration_minutes || 60) * 60000);
+    const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const ics = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Handover//Portal//EN",
+      "BEGIN:VEVENT", `DTSTART:${fmt(start)}`, `DTEND:${fmt(end)}`,
+      `SUMMARY:${m.title}`, m.agenda ? `DESCRIPTION:${m.agenda}` : "",
+      m.join_url ? `URL:${m.join_url}` : "", "END:VEVENT", "END:VCALENDAR",
+    ].filter(Boolean).join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${m.title.replace(/[^a-zA-Z0-9]/g, "_")}.ics`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const MeetingCard = ({ m }: { m: NonNullable<PortalData["meetings"]>[0] }) => {
+    const isPast = new Date(m.scheduled_at) <= new Date();
+    return (
+      <Card className="p-4 flex items-start gap-4">
+        <div className={cn(
+          "w-10 h-10 rounded-lg flex items-center justify-center shrink-0",
+          isPast ? "bg-muted" : "bg-primary/10",
+        )}>
+          <Calendar className={cn("w-5 h-5", isPast ? "text-muted-foreground" : "text-primary")} />
+        </div>
+        <div className="flex-1 min-w-0 space-y-1">
+          <p className="text-sm font-medium text-foreground">{m.title}</p>
+          <p className="text-xs text-muted-foreground">
+            {new Date(m.scheduled_at).toLocaleDateString("en-GB", {
+              weekday: "short", day: "numeric", month: "short", year: "numeric",
+            })}
+            {" at "}
+            {new Date(m.scheduled_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+            {m.duration_minutes && ` · ${m.duration_minutes} min`}
+          </p>
+          {m.agenda && <p className="text-xs text-muted-foreground line-clamp-2">{m.agenda}</p>}
+          <div className="flex items-center gap-2 pt-1">
+            {m.join_url && !isPast && (
+              <a
+                href={m.join_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white"
+                style={{ background: BRAND.primary }}
+              >
+                <Video className="w-3.5 h-3.5" /> Join
+              </a>
+            )}
+            {!isPast && (
+              <button
+                onClick={() => downloadIcs(m)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
+                <CalendarPlus className="w-3.5 h-3.5" /> Add to calendar
+              </button>
+            )}
+            {m.provider && (
+              <span className="text-2xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground capitalize">{m.provider.replace(/_/g, " ")}</span>
+            )}
+          </div>
+        </div>
+      </Card>
+    );
+  };
+
+  return (
+    <div className="px-8 py-7 space-y-6">
+      <div>
+        <h1 className="heading-page text-foreground">Meetings</h1>
+        <p className="text-sm text-muted-foreground">Scheduled calls and meetings for {projectName}.</p>
+      </div>
+
+      {meetings.length === 0 && (
+        <Card className="p-8 text-center">
+          <Calendar className="w-8 h-8 text-muted-foreground/40 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">No meetings scheduled yet.</p>
+        </Card>
+      )}
+
+      {upcoming.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-foreground">Upcoming</h2>
+          {upcoming.map((m) => <MeetingCard key={m.id} m={m} />)}
+        </div>
+      )}
+
+      {past.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-foreground">Past</h2>
+          {past.map((m) => <MeetingCard key={m.id} m={m} />)}
+        </div>
+      )}
     </div>
   );
 }
