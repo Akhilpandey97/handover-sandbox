@@ -104,7 +104,7 @@ export function applyBrandColor(hex: string, isDark = false): void {
     set("--primary-light", triplet({ ...primary, l: clamp(primary.l + 10) }));
     set("--primary-soft", triplet({ h: base.h, s: clamp(base.s - 40, 20, 70), l: 20 }));
     set("--ring", triplet(primary));
-    set("--sidebar-primary", triplet({ ...primary, l: clamp(primary.l - 2) }));
+    set("--sidebar-primary", triplet(primary));
     return;
   }
 
@@ -117,16 +117,8 @@ export function applyBrandColor(hex: string, isDark = false): void {
 
   // The nav is the brand surface: the colour itself, with a darker step for hover and
   // borders so the active item still reads.
-  // The nav is a brand surface too, so its text follows the same rule.
-  const onBrand = readableOn(hex) === INK ? "222 47% 11%" : "0 0% 100%";
-  set("--sidebar-background", triplet(base));
-  set("--sidebar-foreground", onBrand);
-  set("--sidebar-primary", onBrand);
-  set("--sidebar-primary-foreground", triplet({ ...base, l: clamp(base.l - 9, 15, 45) }));
-  set("--sidebar-accent", triplet({ ...base, l: clamp(base.l - 7, 12, 60) }));
-  set("--sidebar-accent-foreground", onBrand);
-  set("--sidebar-border", triplet({ ...base, l: clamp(base.l - 7, 12, 60) }));
-  set("--sidebar-ring", onBrand);
+  // Sidebar stays neutral (white/dark) — brand colour is not applied to it.
+  set("--sidebar-primary", triplet(base));
 }
 
 /**
