@@ -79,22 +79,6 @@ const STATE_STYLES: Record<string, { text: string; bar: string; bg: string; ring
   live: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
 };
 
-const STATE_ARR_STYLES: Record<string, { text: string; bg: string; ring: string }> = {
-  not_started: {
-    text: "text-slate-700 dark:text-slate-300",
-    bg: "bg-slate-100 dark:bg-slate-800",
-    ring: "ring-slate-300 dark:ring-slate-600",
-  },
-  in_progress: { text: "text-info-strong", bg: "bg-info-soft", ring: "ring-info/30" },
-  on_hold: { text: "text-warning-strong", bg: "bg-warning-soft", ring: "ring-warning/30" },
-  blocked: {
-    text: "text-destructive-strong",
-    bg: "bg-destructive-soft",
-    ring: "ring-destructive/30",
-  },
-  live: { text: "text-success-strong", bg: "bg-success-soft", ring: "ring-success/30" },
-};
-
 const STAGE_STYLES: Record<string, { text: string; bar: string; bg: string; ring: string }> = {
   mint: { text: "text-foreground", bar: "bg-border", bg: "bg-muted/30", ring: "ring-border" },
   integration: {
@@ -327,15 +311,6 @@ export const KanbanBoard = ({
   const standardOptions = allFieldOptions.filter((o) => !o.key.startsWith("custom_field_"));
   const customOptions = allFieldOptions.filter((o) => o.key.startsWith("custom_field_"));
 
-  const labelize = (val: string, kind: "team" | "stage" | "state" | "responsibility") => {
-    if (kind === "team") return labels.teamLabels[val] || val;
-    if (kind === "stage") return labels.stageLabels[val] || val;
-    if (kind === "state")
-      return labels.stateLabels[val] || projectStateLabels[val as ProjectState] || val;
-    if (kind === "responsibility") return labels.responsibilityLabels[val] || val;
-    return val;
-  };
-
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex items-center gap-1.5">
@@ -433,31 +408,13 @@ export const KanbanBoard = ({
                     </label>
                   )}
                 </div>
-                <div className="flex items-center gap-1 flex-nowrap justify-end shrink-0">
-                  {(["in_progress", "on_hold", "blocked", "not_started", "live"] as const).map(
-                    (st) => {
-                      const amt = col.arrByState[st];
-                      if (!amt) return null;
-                      const s = STATE_ARR_STYLES[st];
-                      return (
-                        <span
-                          key={st}
-                          title={`${labelize(st, "state")} ${labels.getLabel("field_arr")}`}
-                          className={cn(
-                            "text-2xs font-semibold px-1.5 py-0.5 rounded ring-1 whitespace-nowrap",
-                            s.bg,
-                            s.text,
-                            s.ring,
-                          )}
-                        >
-                          {formatArr(amt)}
-                        </span>
-                      );
-                    },
-                  )}
-                  <Badge variant="secondary" className="font-bold text-2xs h-5 ml-1">
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge variant="secondary" className="font-bold text-2xs h-5">
                     {col.projects.length}
                   </Badge>
+                  <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                    {formatArrCr(Object.values(col.arrByState).reduce((a, b) => a + b, 0))}
+                  </span>
                 </div>
               </div>
               <ScrollArea className="flex-1">
