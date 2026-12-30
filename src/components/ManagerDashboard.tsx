@@ -1561,7 +1561,7 @@ export const ManagerDashboard = () => {
           onDragOver={(e) => handleTabDragOver(e, tab)}
           onDragEnd={handleTabDragEnd}
           className={cn(
-            "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all duration-200 text-left group",
+            "w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition-all duration-200 text-left group",
             isActive
               ? "bg-primary/10 text-primary font-semibold"
               : "hover:bg-muted/60 text-sidebar-foreground",
@@ -1570,7 +1570,7 @@ export const ManagerDashboard = () => {
         >
           <span
             className={cn(
-              "flex items-center justify-center h-7 w-7 shrink-0 transition-colors",
+              "flex items-center justify-center h-5 w-5 shrink-0 transition-colors",
               isActive
                 ? "text-primary"
                 : "text-sidebar-foreground/70 group-hover:text-sidebar-foreground",
@@ -1691,7 +1691,7 @@ export const ManagerDashboard = () => {
         />
 
         {/* Navigation */}
-        <nav className="flex-1 px-2 pb-2 pt-8 overflow-y-auto">
+        <nav className="flex-1 px-2 pb-2 pt-2 overflow-y-auto">
           <div className="space-y-0.5">
             {sidebarTabs.map((tab) =>
               sidebarCollapsed ? (
