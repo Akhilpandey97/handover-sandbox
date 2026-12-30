@@ -2996,19 +2996,10 @@ export const ManagerDashboard = () => {
                       )
                     : null}
                   <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-                    {/* rounded + clipping so the accent bar and header follow the card's corners */}
-                    <div className="h-px w-full shrink-0 bg-border" />
                     <div className="min-h-0 flex-1 overflow-auto">
                       <Table wrapperClassName="rounded-none border-0 bg-transparent backdrop-blur-none overflow-visible">
                         <TableHeader className="sticky top-0 z-10 bg-card table-header-tint">
                           <TableRow className="hover:bg-muted/40 border-b">
-                            <TableHead className="w-10 h-auto py-2 text-foreground">
-                              <Checkbox
-                                checked={allLvFilteredSelected}
-                                onCheckedChange={() => toggleSelectAll(lvFilteredProjectIds)}
-                                aria-label="Select all visible projects"
-                              />
-                            </TableHead>
                             {listViewColumns.map((colKey) => {
                               const col = LIST_VIEW_COLUMNS.find((c) => c.key === colKey);
                               let label = col?.label;
@@ -3225,13 +3216,6 @@ export const ManagerDashboard = () => {
                                   className="group cursor-pointer hover:bg-muted/50"
                                   onClick={() => openProjectInNewTab(project.id, "list")}
                                 >
-                                  <TableCell onClick={(event) => event.stopPropagation()}>
-                                    <Checkbox
-                                      checked={selectedProjects.has(project.id)}
-                                      onCheckedChange={() => toggleProjectSelection(project.id)}
-                                      aria-label={`Select ${project.merchantName}`}
-                                    />
-                                  </TableCell>
                                   {listViewColumns.map((colKey) => (
                                     <TableCell
                                       key={colKey}
