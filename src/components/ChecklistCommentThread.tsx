@@ -206,7 +206,7 @@ export const ChecklistCommentThread = ({
     <div className="overflow-hidden">
       {/* Discussion header */}
       <div className="flex items-center justify-between py-2">
-        <span className="text-sm font-bold text-foreground">Discussion</span>
+        <span className="text-xs font-bold text-foreground">Discussion</span>
         {commentCount > 0 && (
           <button
             onClick={() => setIsExpanded(!isExpanded)}
@@ -255,7 +255,7 @@ export const ChecklistCommentThread = ({
             }}
             onKeyDown={handleKeyDown}
             placeholder="Add a comment... Use @ to tag a teammate (Ctrl+Enter to send)"
-            className="min-h-[38px] resize-none text-sm"
+            className="min-h-[38px] resize-none text-xs"
             rows={1}
           />
 

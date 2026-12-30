@@ -1595,7 +1595,7 @@ export const ChecklistDialog = ({
                     {/* Expanded detail row */}
                     {isExpanded && (
                       <tr>
-                        <td colSpan={7} className="px-4 py-3 border-b border-border/30 bg-muted/40 rounded-b-lg">
+                        <td colSpan={7} className="px-4 py-3 border-b border-border/30 table-header-tint rounded-b-lg">
                           <div className="space-y-3">
                             {/* Metadata bar: Waiting on | Due | With us/client */}
                             <div className="flex items-center gap-4 text-xs">
@@ -1666,66 +1666,71 @@ export const ChecklistDialog = ({
                                     <MoreHorizontal className="h-4 w-4" />
                                   </button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-60 p-2 space-y-1">
-                                  {/* Start date */}
-                                  <div className="flex items-center gap-2 px-1 py-1">
-                                    <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                    <span className="text-xs text-muted-foreground whitespace-nowrap">Start</span>
-                                    {canEdit && !item.completed ? (
-                                      <Input
-                                        type="date"
-                                        defaultValue={item.startDate || ""}
-                                        className="h-6 flex-1 text-xs px-1.5 border-border/50"
-                                        onChange={async (e) => {
-                                          const nd = e.target.value || null;
-                                          await supabase.from("checklist_items").update({ start_date: nd }).eq("id", item.id);
+                                <DropdownMenuContent align="end" className="p-2" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+                                  <div className="flex items-center gap-3">
+                                    {/* Start date */}
+                                    <div className="flex items-center gap-1.5">
+                                      <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                      <span className="text-xs text-muted-foreground whitespace-nowrap">Start</span>
+                                      {canEdit && !item.completed ? (
+                                        <Input
+                                          type="date"
+                                          defaultValue={item.startDate || ""}
+                                          className="h-6 w-[120px] text-xs px-1.5 border-border/50 cursor-pointer"
+                                          onClick={(e) => { e.stopPropagation(); (e.target as HTMLInputElement).showPicker?.(); }}
+                                          onChange={async (e) => {
+                                            const nd = e.target.value || null;
+                                            await supabase.from("checklist_items").update({ start_date: nd }).eq("id", item.id);
+                                            queryClient.invalidateQueries({ queryKey: ["projects"] });
+                                          }}
+                                        />
+                                      ) : (
+                                        <span className="text-xs font-medium">{item.startDate ? shortDate(item.startDate) : "—"}</span>
+                                      )}
+                                    </div>
+                                    {/* Stage */}
+                                    <div className="flex items-center gap-1.5">
+                                      <Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                      <span className="text-xs text-muted-foreground whitespace-nowrap">Stage</span>
+                                      {canEdit && !item.completed ? (
+                                        <Input
+                                          type="text"
+                                          defaultValue={item.stage ?? ""}
+                                          placeholder="e.g. Pre Sales"
+                                          className="h-6 w-[100px] text-xs px-1.5 border-border/50"
+                                          onClick={(e) => e.stopPropagation()}
+                                          onBlur={async (e) => {
+                                            const val = e.target.value.trim() || null;
+                                            await supabase.from("checklist_items").update({ stage: val }).eq("id", item.id);
+                                            queryClient.invalidateQueries({ queryKey: ["projects"] });
+                                          }}
+                                        />
+                                      ) : (
+                                        <span className="text-xs font-medium">{item.stage || "—"}</span>
+                                      )}
+                                    </div>
+                                    {/* Customer portal visibility */}
+                                    {canEdit && (
+                                      <button
+                                        type="button"
+                                        className="flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-muted/40 transition-colors"
+                                        onClick={async (e) => {
+                                          e.stopPropagation();
+                                          const next = item.isClientVisible === false ? null : false;
+                                          await supabase.from("checklist_items").update({ is_client_visible: next }).eq("id", item.id);
                                           queryClient.invalidateQueries({ queryKey: ["projects"] });
                                         }}
-                                      />
-                                    ) : (
-                                      <span className="text-xs font-medium">{item.startDate ? shortDate(item.startDate) : "—"}</span>
+                                      >
+                                        {item.isClientVisible === false
+                                          ? <EyeOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                          : <Eye className="h-3.5 w-3.5 text-primary shrink-0" />
+                                        }
+                                        <span className="text-xs whitespace-nowrap">
+                                          {item.isClientVisible === false ? "Hidden" : "Visible"}
+                                        </span>
+                                      </button>
                                     )}
                                   </div>
-                                  {/* Stage */}
-                                  <div className="flex items-center gap-2 px-1 py-1">
-                                    <Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                    <span className="text-xs text-muted-foreground whitespace-nowrap">Stage</span>
-                                    {canEdit && !item.completed ? (
-                                      <Input
-                                        type="text"
-                                        defaultValue={item.stage ?? ""}
-                                        placeholder="e.g. Pre Sales"
-                                        className="h-6 flex-1 text-xs px-1.5 border-border/50"
-                                        onBlur={async (e) => {
-                                          const val = e.target.value.trim() || null;
-                                          await supabase.from("checklist_items").update({ stage: val }).eq("id", item.id);
-                                          queryClient.invalidateQueries({ queryKey: ["projects"] });
-                                        }}
-                                      />
-                                    ) : (
-                                      <span className="text-xs font-medium">{item.stage || "—"}</span>
-                                    )}
-                                  </div>
-                                  {/* Customer portal visibility */}
-                                  {canEdit && (
-                                    <button
-                                      type="button"
-                                      className="flex items-center gap-2 px-1 py-1 w-full rounded hover:bg-muted/40 transition-colors"
-                                      onClick={async () => {
-                                        const next = item.isClientVisible === false ? null : false;
-                                        await supabase.from("checklist_items").update({ is_client_visible: next }).eq("id", item.id);
-                                        queryClient.invalidateQueries({ queryKey: ["projects"] });
-                                      }}
-                                    >
-                                      {item.isClientVisible === false
-                                        ? <EyeOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                        : <Eye className="h-3.5 w-3.5 text-primary shrink-0" />
-                                      }
-                                      <span className="text-xs whitespace-nowrap">
-                                        {item.isClientVisible === false ? "Hidden from portal" : "Visible in portal"}
-                                      </span>
-                                    </button>
-                                  )}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div>
