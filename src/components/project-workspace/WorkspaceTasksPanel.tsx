@@ -92,7 +92,7 @@ export const WorkspaceTasksPanel = ({ project }: { project: Project }) => {
     checklistItemTitle: string;
     task?: ChecklistTask;
   } | null>(null);
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string> | "all">("all");
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   // Track which task is awaiting a completion comment { taskId, itemId }
   const [completingTask, setCompletingTask] = useState<{ taskId: string; itemId: string } | null>(null);
@@ -127,8 +127,15 @@ export const WorkspaceTasksPanel = ({ project }: { project: Project }) => {
   const doneCount = tasks.filter((t) => t.status === "done").length;
   const openCount = tasks.length - doneCount;
 
+  const isGroupCollapsed = (id: string) => collapsedGroups === "all" || collapsedGroups.has(id);
+
   const toggleGroup = (id: string) => {
     setCollapsedGroups((prev) => {
+      if (prev === "all") {
+        const allIds = new Set(grouped.map(([gid]) => gid));
+        allIds.delete(id);
+        return allIds;
+      }
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -208,7 +215,7 @@ export const WorkspaceTasksPanel = ({ project }: { project: Project }) => {
               <p className="text-sm text-muted-foreground">All tasks completed</p>
             </div>
           ) : (
-            <table className="w-full min-w-[1100px] text-sm">
+            <table className="w-full min-w-[1100px] table-fixed text-sm">
               <thead className="sticky top-0 z-10 table-header-tint">
                 <tr className="border-b border-border/50">
                   <th className="w-10 px-4 py-2" />
@@ -224,7 +231,7 @@ export const WorkspaceTasksPanel = ({ project }: { project: Project }) => {
                 </tr>
               </thead>
               {grouped.map(([checklistItemId, list]) => {
-                const isCollapsed = collapsedGroups.has(checklistItemId);
+                const isCollapsed = isGroupCollapsed(checklistItemId);
                 const groupDone = list.filter((t) => t.status === "done").length;
                 return (
                   <tbody key={checklistItemId}>
@@ -259,7 +266,7 @@ export const WorkspaceTasksPanel = ({ project }: { project: Project }) => {
                               />
                             </td>
                             {/* Task title + description */}
-                            <td className="px-3 py-2.5 align-middle">
+                            <td className="px-3 py-2.5 align-middle max-w-0">
                               <span className={cn("block truncate font-medium", task.status === "done" ? "text-muted-foreground line-through" : "text-foreground")} title={task.title}>
                                 {task.title}
                               </span>
