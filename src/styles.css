@@ -188,7 +188,7 @@
 }
 
 :root {
-  --background: 205 38% 98%;
+  --background: 0 0% 100%;
   --foreground: 0 0% 0%;
 
   --card: 0 0% 100%;
@@ -266,8 +266,8 @@
   --sidebar-border: 0 0% 90%;
   --sidebar-ring: 212 100% 49%;
 
-  --surface: 205 42% 99%;
-  --surface-2: 202 34% 96%;
+  --surface: 0 0% 100%;
+  --surface-2: 0 0% 100%;
   --hero: 212 100% 49%;
   --hero-foreground: 190 45% 96%;
 
