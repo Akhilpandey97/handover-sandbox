@@ -354,7 +354,7 @@ export const ProjectWorkspaceView = ({
             <div className="flex items-start justify-between gap-3 pt-3 pb-0">
               <div className="min-w-0 flex-1">
                 {/* Breadcrumb */}
-                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
                   {inModal ? (
                     <button type="button" onClick={onClose} className="hover:text-foreground">
                       Projects
@@ -574,7 +574,7 @@ export const ProjectWorkspaceView = ({
             </div>
 
             {/* Row 2: metadata strip + progress */}
-            <div className="flex items-center gap-x-4 gap-y-0.5 py-0.5 text-sm flex-wrap">
+            <div className="flex items-center gap-x-4 gap-y-0.5 pt-0.5 pb-2 text-sm flex-wrap">
               {/* State — click to change */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
