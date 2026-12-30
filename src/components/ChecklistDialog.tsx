@@ -1595,10 +1595,10 @@ export const ChecklistDialog = ({
                     {/* Expanded detail row */}
                     {isExpanded && (
                       <tr>
-                        <td colSpan={7} className="px-4 py-3 border-b border-border/30 table-header-tint rounded-b-lg">
+                        <td colSpan={7} className="px-4 py-3 border-b border-border/30 bg-muted/30 rounded-b-lg">
                           <div className="space-y-3">
                             {/* Metadata bar: Waiting on | Due | With us/client */}
-                            <div className="flex items-center gap-4 text-xs">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                               {/* Waiting on */}
                               <span className="text-muted-foreground whitespace-nowrap">Waiting on</span>
                               <ToggleGroup
@@ -1659,80 +1659,66 @@ export const ChecklistDialog = ({
                                 );
                               })()}
 
-                              {/* More options (⋯) */}
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <button className="ml-auto flex items-center p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors">
-                                    <MoreHorizontal className="h-4 w-4" />
-                                  </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="p-2" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-                                  <div className="flex items-center gap-3">
-                                    {/* Start date */}
-                                    <div className="flex items-center gap-1.5">
-                                      <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                      <span className="text-xs text-muted-foreground whitespace-nowrap">Start</span>
-                                      {canEdit && !item.completed ? (
-                                        <Input
-                                          type="date"
-                                          defaultValue={item.startDate || ""}
-                                          className="h-6 w-[120px] text-xs px-1.5 border-border/50 cursor-pointer"
-                                          onClick={(e) => { e.stopPropagation(); (e.target as HTMLInputElement).showPicker?.(); }}
-                                          onChange={async (e) => {
-                                            const nd = e.target.value || null;
-                                            await supabase.from("checklist_items").update({ start_date: nd }).eq("id", item.id);
-                                            queryClient.invalidateQueries({ queryKey: ["projects"] });
-                                          }}
-                                        />
-                                      ) : (
-                                        <span className="text-xs font-medium">{item.startDate ? shortDate(item.startDate) : "—"}</span>
-                                      )}
-                                    </div>
-                                    {/* Stage */}
-                                    <div className="flex items-center gap-1.5">
-                                      <Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                      <span className="text-xs text-muted-foreground whitespace-nowrap">Stage</span>
-                                      {canEdit && !item.completed ? (
-                                        <Input
-                                          type="text"
-                                          defaultValue={item.stage ?? ""}
-                                          placeholder="e.g. Pre Sales"
-                                          className="h-6 w-[100px] text-xs px-1.5 border-border/50"
-                                          onClick={(e) => e.stopPropagation()}
-                                          onBlur={async (e) => {
-                                            const val = e.target.value.trim() || null;
-                                            await supabase.from("checklist_items").update({ stage: val }).eq("id", item.id);
-                                            queryClient.invalidateQueries({ queryKey: ["projects"] });
-                                          }}
-                                        />
-                                      ) : (
-                                        <span className="text-xs font-medium">{item.stage || "—"}</span>
-                                      )}
-                                    </div>
-                                    {/* Customer portal visibility */}
-                                    {canEdit && (
-                                      <button
-                                        type="button"
-                                        className="flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-muted/40 transition-colors"
-                                        onClick={async (e) => {
-                                          e.stopPropagation();
-                                          const next = item.isClientVisible === false ? null : false;
-                                          await supabase.from("checklist_items").update({ is_client_visible: next }).eq("id", item.id);
-                                          queryClient.invalidateQueries({ queryKey: ["projects"] });
-                                        }}
-                                      >
-                                        {item.isClientVisible === false
-                                          ? <EyeOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                          : <Eye className="h-3.5 w-3.5 text-primary shrink-0" />
-                                        }
-                                        <span className="text-xs whitespace-nowrap">
-                                          {item.isClientVisible === false ? "Hidden" : "Visible"}
-                                        </span>
-                                      </button>
-                                    )}
-                                  </div>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                              {/* Start date */}
+                              <span className="text-muted-foreground whitespace-nowrap">Start</span>
+                              {canEdit && !item.completed ? (
+                                <label className="cursor-pointer">
+                                  <span className="font-semibold text-foreground">{item.startDate ? shortDate(item.startDate) : "—"}</span>
+                                  <Input
+                                    type="date"
+                                    defaultValue={item.startDate || ""}
+                                    className="sr-only"
+                                    onChange={async (e) => {
+                                      const nd = e.target.value || null;
+                                      await supabase.from("checklist_items").update({ start_date: nd }).eq("id", item.id);
+                                      queryClient.invalidateQueries({ queryKey: ["projects"] });
+                                    }}
+                                  />
+                                </label>
+                              ) : (
+                                <span className="font-semibold text-foreground">{item.startDate ? shortDate(item.startDate) : "—"}</span>
+                              )}
+
+                              {/* Stage */}
+                              <span className="text-muted-foreground whitespace-nowrap">Stage</span>
+                              {canEdit && !item.completed ? (
+                                <Input
+                                  type="text"
+                                  defaultValue={item.stage ?? ""}
+                                  placeholder="—"
+                                  className="h-6 w-[90px] text-xs px-1.5 border-border/50 font-semibold"
+                                  onClick={(e) => e.stopPropagation()}
+                                  onBlur={async (e) => {
+                                    const val = e.target.value.trim() || null;
+                                    await supabase.from("checklist_items").update({ stage: val }).eq("id", item.id);
+                                    queryClient.invalidateQueries({ queryKey: ["projects"] });
+                                  }}
+                                />
+                              ) : (
+                                <span className="font-semibold text-foreground">{item.stage || "—"}</span>
+                              )}
+
+                              {/* Customer portal visibility */}
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-muted/40 transition-colors"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    const next = item.isClientVisible === false ? null : false;
+                                    await supabase.from("checklist_items").update({ is_client_visible: next }).eq("id", item.id);
+                                    queryClient.invalidateQueries({ queryKey: ["projects"] });
+                                  }}
+                                >
+                                  {item.isClientVisible === false
+                                    ? <EyeOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                    : <Eye className="h-3.5 w-3.5 text-primary shrink-0" />
+                                  }
+                                  <span className="whitespace-nowrap">
+                                    {item.isClientVisible === false ? "Hidden" : "Visible"}
+                                  </span>
+                                </button>
+                              )}
                             </div>
 
                             {/* Tasks + Meetings side-by-side — always shown */}
