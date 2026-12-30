@@ -1576,7 +1576,7 @@ export const ManagerDashboard = () => {
           >
             {TAB_CONFIG[tab].icon}
           </span>
-          <span className="text-sm flex-1">{TAB_CONFIG[tab].label}</span>
+          <span className="text-sm font-semibold flex-1">{TAB_CONFIG[tab].label}</span>
         </button>
       </div>
     );
@@ -1714,9 +1714,9 @@ export const ManagerDashboard = () => {
 
           {/* Recent projects */}
           {!sidebarCollapsed && projects.length > 0 && (
-            <div className="mt-4 px-1">
-              <p className="px-2 pb-1.5 text-xs font-semibold text-sidebar-foreground/50">Recent projects</p>
-              <div className="space-y-0.5">
+            <div className="mt-3 px-1">
+              <p className="px-2 pb-1 text-xs font-semibold text-sidebar-foreground/50">Recent projects</p>
+              <div>
                 {[...projects]
                   .filter((p) => !p.archived)
                   .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))
@@ -1728,12 +1728,12 @@ export const ManagerDashboard = () => {
                         key={p.id}
                         type="button"
                         onClick={() => navigate({ to: "/projects/$projectId", params: { projectId: p.id } })}
-                        className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-muted/60 transition-colors"
+                        className="w-full flex items-center gap-2 px-2 py-1 rounded-lg text-left hover:bg-muted/60 transition-colors"
                       >
-                        <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white", colors[i % colors.length])}>
+                        <span className={cn("flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded text-[10px] font-bold text-white", colors[i % colors.length])}>
                           {p.merchantName.charAt(0).toUpperCase()}
                         </span>
-                        <span className="text-sm text-sidebar-foreground truncate">{p.merchantName}</span>
+                        <span className="text-xs text-sidebar-foreground truncate">{p.merchantName}</span>
                       </button>
                     );
                   })}
@@ -4094,7 +4094,7 @@ export const ManagerDashboard = () => {
                 return (
                   <div className="space-y-4">
                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                      <CardHeader className="border-b bg-muted/30 py-3">
+                      <CardHeader className="sticky top-0 z-10 border-b bg-card table-header-tint py-3">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <CardTitle className="portal-heading flex items-center gap-2">
                             <Archive className="h-5 w-5 text-primary" />

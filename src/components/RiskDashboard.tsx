@@ -269,10 +269,10 @@ export const RiskDashboard = () => {
               <button
                 type="button"
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-medium transition-colors border",
+                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
                   values.length > 0
-                    ? "bg-primary/10 text-primary border-primary/30"
-                    : "bg-background text-muted-foreground border-border hover:bg-muted",
+                    ? "bg-primary/10 text-foreground border-primary/30"
+                    : "bg-background text-foreground border-border hover:bg-muted",
                 )}
               >
                 {values.length > 0 ? `${label}: ${values.length}` : label}
@@ -354,9 +354,11 @@ export const RiskDashboard = () => {
 
       {/* Risk Table */}
       <div>
+        <p className="px-1 pb-1.5 text-sm font-semibold text-foreground">Manual</p>
         <CardContent className="p-0">
+          <div className="max-h-[520px] overflow-y-auto">
           <Table wrapperClassName="rounded-none border-0 bg-transparent shadow-none">
-            <TableHeader className="table-header-tint">
+            <TableHeader className="sticky top-0 z-10 table-header-tint">
               <TableRow>
                 <TableHead>Project</TableHead>
                 <TableHead>Risk</TableHead>
@@ -529,6 +531,7 @@ export const RiskDashboard = () => {
               })}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </div>
 

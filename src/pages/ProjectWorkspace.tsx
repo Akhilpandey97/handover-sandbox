@@ -496,14 +496,25 @@ export const ProjectWorkspaceView = ({
                         <X className="h-4 w-4" />
                       </Button>
                     )}
+                    <Button
+                      size="sm"
+                      className="h-8 gap-1.5 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+                      disabled={!isTransferReady}
+                      title={transferBlockedReason || undefined}
+                      onClick={() => isTransferReady && setTransferOpen(true)}
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                      Transfer project
+                    </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
+                          variant="outline"
                           size="sm"
-                          className="h-8 gap-1.5 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
+                          className="h-8 gap-1.5 rounded-md px-3 text-sm"
                         >
                           <Share2 className="h-3.5 w-3.5" />
-                          Customer access
+                          Share with client
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-56">
@@ -531,44 +542,31 @@ export const ProjectWorkspaceView = ({
                         />
                       </DropdownMenuContent>
                     </DropdownMenu>
-                    <Button
-                      size="sm"
-                      className="h-8 gap-1.5 rounded-md bg-navy px-3 text-sm font-semibold text-primary-foreground hover:bg-navy/90"
-                      onClick={() => setEditOpen(true)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit project
-                    </Button>
-                    {canAssignOwner && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 gap-1.5 rounded-md px-3 text-sm"
-                        onClick={() => setAssignOpen(true)}
-                      >
-                        <UserRound className="h-3.5 w-3.5" />
-                        Assign owner
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 gap-1.5 rounded-md px-3 text-sm"
-                      disabled={!isTransferReady}
-                      title={transferBlockedReason || undefined}
-                      onClick={() => isTransferReady && setTransferOpen(true)}
-                    >
-                      <ArrowRight className="h-3.5 w-3.5" />
-                      Transfer project
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 gap-1.5 rounded-md px-3 text-sm text-destructive border-destructive/40 hover:bg-destructive/10"
-                      onClick={() => setDeleteConfirmOpen(true)}
-                    >
-                      Delete project
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-8 w-8 rounded-md p-0">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                          <Pencil className="mr-2 h-3.5 w-3.5" />
+                          Edit project
+                        </DropdownMenuItem>
+                        {canAssignOwner && (
+                          <DropdownMenuItem onSelect={() => setAssignOpen(true)}>
+                            <UserRound className="mr-2 h-3.5 w-3.5" />
+                            Assign owner
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onSelect={() => setDeleteConfirmOpen(true)}
+                        >
+                          Delete project
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </>
                 )}
               </div>

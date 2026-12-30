@@ -378,8 +378,7 @@ export const KanbanBoard = ({
                 onDragEnd={handleColumnDragEnd}
                 title="Drag to reorder columns"
                 className={cn(
-                  "flex items-center justify-between gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing",
-                  col.bg,
+                  "flex items-center justify-between gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing table-header-tint",
                 )}
               >
                 <div className="flex items-center gap-2 min-w-0">
