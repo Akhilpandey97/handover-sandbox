@@ -465,7 +465,7 @@ export const TenantManagement = () => {
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-sm">
+      <div>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
@@ -593,7 +593,7 @@ export const TenantManagement = () => {
             </Table>
           )}
         </CardContent>
-      </Card>
+      </div>
 
       {/* Create/Edit Tenant Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
