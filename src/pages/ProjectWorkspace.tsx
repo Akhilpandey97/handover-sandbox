@@ -715,7 +715,7 @@ export const ProjectWorkspaceView = ({
             </TabsContent>
 
             <TabsContent value="jira" className="m-0 h-full overflow-y-auto p-4">
-              <div className="h-full rounded-xl border border-border/60 bg-card/80 p-4">
+              <div className="h-full p-4">
                 <JiraTicketsSection projectId={project.id} merchantName={project.merchantName} />
               </div>
             </TabsContent>
