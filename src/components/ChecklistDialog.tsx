@@ -1625,19 +1625,28 @@ export const ChecklistDialog = ({
                               {/* Due date — click to edit */}
                               <span className="text-muted-foreground whitespace-nowrap">Due</span>
                               {canEdit && !item.completed ? (
-                                <label className="cursor-pointer">
-                                  <span className="font-semibold text-foreground">{item.dueDate ? shortDate(item.dueDate) : "—"}</span>
-                                  <Input
-                                    type="date"
-                                    defaultValue={item.dueDate || ""}
-                                    className="sr-only"
-                                    onChange={async (e) => {
-                                      const nd = e.target.value || null;
-                                      await supabase.from("checklist_items").update({ due_date: nd }).eq("id", item.id);
-                                      queryClient.invalidateQueries({ queryKey: ["projects"] });
-                                    }}
-                                  />
-                                </label>
+                                <>
+                                <span
+                                  className="cursor-pointer font-semibold text-foreground"
+                                  onClick={(e) => {
+                                    const input = (e.currentTarget.nextElementSibling as HTMLInputElement);
+                                    input?.showPicker?.();
+                                    input?.click();
+                                  }}
+                                >
+                                  {item.dueDate ? shortDate(item.dueDate) : "—"}
+                                </span>
+                                <Input
+                                  type="date"
+                                  defaultValue={item.dueDate || ""}
+                                  className="sr-only"
+                                  onChange={async (e) => {
+                                    const nd = e.target.value || null;
+                                    await supabase.from("checklist_items").update({ due_date: nd }).eq("id", item.id);
+                                    queryClient.invalidateQueries({ queryKey: ["projects"] });
+                                  }}
+                                />
+                                </>
                               ) : (
                                 <span className="font-semibold text-foreground">{item.dueDate ? shortDate(item.dueDate) : "—"}</span>
                               )}
@@ -1662,19 +1671,28 @@ export const ChecklistDialog = ({
                               {/* Start date */}
                               <span className="text-muted-foreground whitespace-nowrap">Start</span>
                               {canEdit && !item.completed ? (
-                                <label className="cursor-pointer">
-                                  <span className="font-semibold text-foreground">{item.startDate ? shortDate(item.startDate) : "—"}</span>
-                                  <Input
-                                    type="date"
-                                    defaultValue={item.startDate || ""}
-                                    className="sr-only"
-                                    onChange={async (e) => {
-                                      const nd = e.target.value || null;
-                                      await supabase.from("checklist_items").update({ start_date: nd }).eq("id", item.id);
-                                      queryClient.invalidateQueries({ queryKey: ["projects"] });
-                                    }}
-                                  />
-                                </label>
+                                <>
+                                <span
+                                  className="cursor-pointer font-semibold text-foreground"
+                                  onClick={(e) => {
+                                    const input = (e.currentTarget.nextElementSibling as HTMLInputElement);
+                                    input?.showPicker?.();
+                                    input?.click();
+                                  }}
+                                >
+                                  {item.startDate ? shortDate(item.startDate) : "—"}
+                                </span>
+                                <Input
+                                  type="date"
+                                  defaultValue={item.startDate || ""}
+                                  className="sr-only"
+                                  onChange={async (e) => {
+                                    const nd = e.target.value || null;
+                                    await supabase.from("checklist_items").update({ start_date: nd }).eq("id", item.id);
+                                    queryClient.invalidateQueries({ queryKey: ["projects"] });
+                                  }}
+                                />
+                                </>
                               ) : (
                                 <span className="font-semibold text-foreground">{item.startDate ? shortDate(item.startDate) : "—"}</span>
                               )}
