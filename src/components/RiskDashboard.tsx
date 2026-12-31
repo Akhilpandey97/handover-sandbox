@@ -258,6 +258,11 @@ export const RiskDashboard = () => {
                 Risks added manually by team members. Track and mitigate known issues.
               </CardDescription>
             </div>
+            {!isReadOnly && (
+              <Button onClick={() => openDialog()} size="sm" className="h-8 gap-1.5 text-xs">
+                <Plus className="h-3.5 w-3.5" /> Add Risk
+              </Button>
+            )}
           </div>
         </CardHeader>
 
@@ -360,13 +365,6 @@ export const RiskDashboard = () => {
             {filteredRisks.length}
             {activeCount > 0 ? ` of ${risks.length}` : ""} risk{filteredRisks.length === 1 ? "" : "s"}
           </span>
-
-          <div className="flex-1" />
-          {!isReadOnly && (
-            <Button onClick={() => openDialog()} size="sm" className="h-8 gap-1.5 text-xs">
-              <Plus className="h-3.5 w-3.5" /> Add Risk
-            </Button>
-          )}
         </div>
         <CardContent className="p-0">
           <div className="max-h-[520px] overflow-y-auto">
