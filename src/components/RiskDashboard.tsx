@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronDown } from "lucide-react";
 import { SortableHeader } from "@/components/filters/SortableHeader";
+import { openProjectInNewTab } from "@/lib/open-project";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -420,12 +421,7 @@ export const RiskDashboard = () => {
                     <TableCell className="font-medium max-w-[140px] truncate">
                       <button
                         className="hover:text-primary hover:underline cursor-pointer transition-colors text-left truncate w-full"
-                        onClick={() =>
-                          setActivityProject({
-                            id: risk.project_id,
-                            name: proj?.merchantName ?? risk.project_id.slice(0, 8),
-                          })
-                        }
+                        onClick={() => openProjectInNewTab(risk.project_id)}
                       >
                         {proj?.merchantName ?? risk.project_id.slice(0, 8)}
                       </button>
