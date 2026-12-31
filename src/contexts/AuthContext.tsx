@@ -73,24 +73,66 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     Promise.race([p, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
 
   // Fetch user profile and role
+  const buildProfileResult = (
+    profile: any,
+    roleRows: string[],
+    supportTenant: string | null,
+    supportRole: string | null,
+    supportExpiresAt: string | null,
+  ): ProfileLookup => {
+    const ROLE_RANK = ["super_admin", "superadmin", "admin", "manager"];
+    const topRole = ROLE_RANK.find((r) => roleRows.includes(r)) ?? roleRows[0] ?? null;
+    const team = (supportRole || topRole || profile.team) as TeamRole;
+    const homeTenantId = profile.tenant_id ?? null;
+    return {
+      status: "ok",
+      user: {
+        id: profile.id,
+        name: profile.name,
+        email: profile.email,
+        team,
+        avatarUrl: profile.avatar_url ?? null,
+        tenantId: supportTenant ?? homeTenantId,
+        homeTenantId,
+        supportTenantId: supportTenant,
+        supportExpiresAt: supportTenant ? supportExpiresAt : null,
+      },
+    };
+  };
+
+  // Server-side fallback: bypasses PostgREST JWT validation (PGRST303 clock skew)
+  const fetchProfileViaServer = async (): Promise<ProfileLookup> => {
+    try {
+      const { data: { session: s } } = await supabase.auth.getSession();
+      if (!s?.access_token) return { status: "unavailable" };
+      const res = await fetch("/api/public/me", {
+        headers: { Authorization: `Bearer ${s.access_token}` },
+      });
+      if (res.status === 404) return { status: "missing" };
+      if (!res.ok) return { status: "unavailable" };
+      const body = await res.json();
+      if (body.status !== "ok") return { status: body.status ?? "unavailable" };
+      const roleRows = (body.roles ?? []).map((r: any) => r.role);
+      return buildProfileResult(body.profile, roleRows, body.support_tenant_id, null, null);
+    } catch (e) {
+      console.error("Server profile fallback failed:", e);
+      return { status: "unavailable" };
+    }
+  };
+
   const fetchUserProfile = async (userId: string): Promise<ProfileLookup> => {
     try {
-      // Retry loop: Supabase DB clock can lag behind the auth server,
-      // rejecting a fresh JWT with PGRST303 "JWT issued at future".
-      // Back off and retry up to 4 times (~2+3+4+5 = 14s total wait).
-      let profile: any = null;
-      let profileError: any = null;
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const res = await withTimeout(
-          supabase.from("profiles").select("*").eq("id", userId).maybeSingle() as any,
-          8000,
-          { data: null, error: { message: "timeout" } } as any,
-        );
-        profile = res.data;
-        profileError = res.error;
-        if (!profileError || (profileError as any)?.code !== "PGRST303") break;
-        console.warn(`PGRST303 on attempt ${attempt + 1}, retrying...`);
-        await new Promise((r) => setTimeout(r, (attempt + 1) * 2000));
+      // Fetch profile
+      const { data: profile, error: profileError } = await withTimeout(
+        supabase.from("profiles").select("*").eq("id", userId).maybeSingle() as any,
+        8000,
+        { data: null, error: { message: "timeout" } } as any,
+      );
+
+      // PGRST303 "JWT issued at future" — DB clock skew, bypass via server route
+      if ((profileError as any)?.code === "PGRST303") {
+        console.warn("PGRST303 clock skew detected, using server fallback");
+        return fetchProfileViaServer();
       }
 
       if (profileError || !profile) {
@@ -98,7 +140,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           console.error("Error fetching profile:", profileError);
           return { status: "unavailable" };
         }
-        // The lookup worked and there is genuinely no profile for this account.
         return { status: "missing" };
       }
 
@@ -108,17 +149,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         8000,
         { data: null, error: null } as any,
       );
-      // A person can hold more than one role (say admin and super_admin).
-      // maybeSingle() errors on that and silently dropped them to profile.team,
-      // so use the highest role they hold.
-      const ROLE_RANK = ["super_admin", "superadmin", "admin", "manager"];
       const roleRows = ((roleData as { role: string }[] | null) ?? []).map((r) => r.role);
-      const topRole = ROLE_RANK.find((r) => roleRows.includes(r)) ?? roleRows[0] ?? null;
 
-      // Resolved server-side, so an expired or revoked grant simply stops
-      // working — the client is never asked to be honest about it. The session
-      // also carries the role the grant allows, which stands in for the
-      // person's own role inside that workspace (super admins keep theirs).
       const { data: session, error: sessionError } = await withTimeout(
         (supabase as any).rpc("my_support_session").maybeSingle(),
         8000,
@@ -128,7 +160,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const supportRole: string | null = (session as any)?.role ?? null;
       const supportExpiresAt: string | null = (session as any)?.expires_at ?? null;
       if (sessionError) {
-        // A database without the hardening migration yet: tenant only, own role.
         const { data } = await withTimeout(
           (supabase as any).rpc("active_support_tenant", { _user_id: userId }),
           8000,
@@ -137,23 +168,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         supportTenant = (data as string | null) ?? null;
       }
 
-      const team = (supportRole || topRole || (profile as any).team) as TeamRole;
-
-      const homeTenantId = (profile as any).tenant_id ?? null;
-      return {
-        status: "ok",
-        user: {
-          id: (profile as any).id,
-          name: (profile as any).name,
-          email: (profile as any).email,
-          team: team,
-          avatarUrl: (profile as any).avatar_url ?? null,
-          tenantId: supportTenant ?? homeTenantId,
-          homeTenantId,
-          supportTenantId: supportTenant,
-          supportExpiresAt: supportTenant ? supportExpiresAt : null,
-        },
-      };
+      return buildProfileResult(profile, roleRows, supportTenant, supportRole, supportExpiresAt);
     } catch (error) {
       console.error("Error in fetchUserProfile:", error);
       return { status: "unavailable" };
