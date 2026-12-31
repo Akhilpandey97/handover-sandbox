@@ -658,7 +658,7 @@ export const MonthlyGoLiveTracker = ({
                         className="cursor-pointer hover:bg-muted/20 border-b border-border/30"
                         onClick={() => toggleGroupCollapse(group)}
                       >
-                        <TableCell colSpan={visibleColCount} className="py-2 px-0">
+                        <TableCell colSpan={visibleColCount} className="py-2">
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-semibold text-foreground">{group}</span>
                             <span className="text-xs text-muted-foreground">
