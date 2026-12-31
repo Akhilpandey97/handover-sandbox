@@ -483,9 +483,15 @@ export const MonthlyGoLiveTracker = ({
     return [...groups.entries()].sort((a, b) => groupSortKey(a[0]).localeCompare(groupSortKey(b[0])));
   }, [sortedRows]);
 
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string> | "all">("all");
+  const isGroupCollapsed = (g: string) => collapsedGroups === "all" || collapsedGroups.has(g);
   const toggleGroupCollapse = (group: string) => {
     setCollapsedGroups((prev) => {
+      if (prev === "all") {
+        const allKeys = new Set(grouped.map(([g]) => g));
+        allKeys.delete(group);
+        return allKeys;
+      }
       const next = new Set(prev);
       if (next.has(group)) next.delete(group);
       else next.add(group);
@@ -645,22 +651,26 @@ export const MonthlyGoLiveTracker = ({
                   </TableRow>
                 )}
                 {grouped.map(([group, rows]) => {
-                  const isGroupCollapsed = collapsedGroups.has(group);
+                  const collapsed = isGroupCollapsed(group);
                   return (
                     <React.Fragment key={group}>
                       <TableRow
                         className="cursor-pointer hover:bg-muted/20 border-b border-border/30"
                         onClick={() => toggleGroupCollapse(group)}
                       >
-                        <TableCell colSpan={visibleColCount} className="px-4 py-2">
+                        <TableCell colSpan={visibleColCount} className="py-2 px-0">
                           <div className="flex items-center gap-2">
-                            <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", isGroupCollapsed && "-rotate-90")} />
                             <span className="text-sm font-semibold text-foreground">{group}</span>
-                            <span className="text-xs text-muted-foreground">{rows.length} project{rows.length !== 1 ? "s" : ""}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {rows.length} project{rows.length !== 1 ? "s" : ""}
+                              {" "}
+                              {formatArrCr(rows.reduce((sum, r) => sum + (r.arr ?? 0), 0))}
+                            </span>
+                            <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", collapsed && "-rotate-90")} />
                           </div>
                         </TableCell>
                       </TableRow>
-                      {!isGroupCollapsed && rows.map((p) => {
+                      {!collapsed && rows.map((p) => {
                   const i = insights[p.id];
                   const isBlocked =
                     p.project_state === "blocked" || i?.confidence?.toLowerCase() === "low";
