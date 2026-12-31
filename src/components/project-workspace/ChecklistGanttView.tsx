@@ -13,6 +13,7 @@ import {
   endOfWeek,
   startOfMonth,
   endOfMonth,
+  eachDayOfInterval,
   eachWeekOfInterval,
   eachMonthOfInterval,
   isBefore,
@@ -160,11 +161,14 @@ export function ChecklistGanttView({ project }: Props) {
 
   const totalChartHeight = rows.reduce((sum, r) => Math.max(sum, r.y + r.height), ROW_H);
 
-  const tickLabels = useMemo(() => {
+  const tickLabels = useMemo<{ x: number; label: string; isWeekStart?: boolean; monthLabel?: string }[]>(() => {
     if (zoom === "week") {
-      return eachWeekOfInterval({ start: rangeStart, end: rangeEnd }).map((w) => ({
-        x: xForDate(w),
-        label: format(w, "MMM d"),
+      const days = eachDayOfInterval({ start: rangeStart, end: rangeEnd });
+      return days.map((d, i) => ({
+        x: xForDate(d),
+        label: format(d, "d"),
+        isWeekStart: d.getDay() === 0 || d.getDay() === 1,
+        monthLabel: d.getDate() === 1 || i === 0 ? format(d, "MMM") : undefined,
       }));
     }
     return eachMonthOfInterval({ start: rangeStart, end: rangeEnd }).map((m) => ({
@@ -245,7 +249,7 @@ export function ChecklistGanttView({ project }: Props) {
   return (
     <div
       className="flex flex-col h-full select-none"
-      style={{ cursor: dragState ? (dragState.type === "resize" ? "col-resize" : "grabbing") : "default" }}
+      style={{ cursor: "default" }}
     >
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-3 py-2 border-b bg-background/80 backdrop-blur-sm flex-shrink-0">
@@ -269,9 +273,6 @@ export function ChecklistGanttView({ project }: Props) {
           <Layers className="h-3 w-3" />
           {showTasks ? "Milestones only" : "Show tasks"}
         </Button>
-        <span className="text-xs text-muted-foreground ml-2 italic">
-          Drag bars to reschedule · Drag right edge to resize
-        </span>
       </div>
 
       {/* Chart area */}
@@ -308,9 +309,6 @@ export function ChecklistGanttView({ project }: Props) {
         <div
           ref={scrollRef}
           className="flex-1 overflow-x-auto overflow-y-hidden"
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
         >
           <svg
             ref={svgRef}
@@ -322,8 +320,18 @@ export function ChecklistGanttView({ project }: Props) {
             <rect x={0} y={0} width={chartWidth} height={ROW_H} className="fill-muted/60" />
             {tickLabels.map((t) => (
               <g key={t.x}>
-                <line x1={t.x} y1={0} x2={t.x} y2={totalChartHeight} className="stroke-border" strokeWidth={1} />
-                <text x={t.x + 4} y={ROW_H / 2 + 4} fontSize={10} className="fill-muted-foreground">
+                <line
+                  x1={t.x} y1={0} x2={t.x} y2={totalChartHeight}
+                  className="stroke-border"
+                  strokeWidth={t.isWeekStart ? 1 : 0.3}
+                  strokeOpacity={t.isWeekStart ? 1 : 0.5}
+                />
+                {t.monthLabel ? (
+                  <text x={t.x + 2} y={10} fontSize={9} className="fill-muted-foreground" fontWeight="600">
+                    {String(t.monthLabel)}
+                  </text>
+                ) : null}
+                <text x={t.x + dayPx / 2} y={ROW_H / 2 + 8} fontSize={9} className="fill-muted-foreground" textAnchor="middle">
                   {t.label}
                 </text>
               </g>
@@ -419,29 +427,15 @@ export function ChecklistGanttView({ project }: Props) {
 
               return (
                 <g key={`bar-${item.id}`}>
-                  {/* Main bar body — drag to move */}
+                  {/* Bar */}
                   <rect
                     x={x}
                     y={y}
-                    width={Math.max(w - RESIZE_HANDLE_W, dayPx)}
+                    width={Math.max(w, dayPx)}
                     height={barH}
                     rx={4}
                     fill={color}
-                    opacity={item.completed ? 0.45 : isDraggingThis ? 1 : 0.85}
-                    style={{ cursor: "grab" }}
-                    onMouseDown={(e) => startDrag(e, item, "move")}
-                  />
-                  {/* Resize handle — right edge */}
-                  <rect
-                    x={x + w - RESIZE_HANDLE_W}
-                    y={y}
-                    width={RESIZE_HANDLE_W}
-                    height={barH}
-                    rx={4}
-                    fill={color}
-                    opacity={item.completed ? 0.45 : isDraggingThis ? 1 : 0.9}
-                    style={{ cursor: "col-resize" }}
-                    onMouseDown={(e) => startDrag(e, item, "resize")}
+                    opacity={item.completed ? 0.45 : 0.85}
                   />
                   {/* Bar label */}
                   {w > 50 && (
