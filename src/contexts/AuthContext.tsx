@@ -307,10 +307,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (data.user) {
+        // Supabase DB clock can lag behind the auth server, causing
+        // "JWT issued at future" (PGRST303). A short pause lets the
+        // DB clock catch up before the first query.
+        await new Promise((r) => setTimeout(r, 2000));
+
         let lookup = await fetchUserProfile(data.user.id);
         if (lookup.status === "unavailable") {
-          // Auth token may not have propagated yet — wait and retry once
-          await new Promise((r) => setTimeout(r, 1500));
+          await new Promise((r) => setTimeout(r, 2000));
           lookup = await fetchUserProfile(data.user.id);
         }
         if (lookup.status === "missing") {
