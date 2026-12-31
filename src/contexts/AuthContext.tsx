@@ -75,12 +75,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // Fetch user profile and role
   const fetchUserProfile = async (userId: string): Promise<ProfileLookup> => {
     try {
-      // Fetch profile
-      const { data: profile, error: profileError } = await withTimeout(
-        supabase.from("profiles").select("*").eq("id", userId).maybeSingle() as any,
-        8000,
-        { data: null, error: { message: "timeout" } } as any,
-      );
+      // Retry loop: Supabase DB clock can lag behind the auth server,
+      // rejecting a fresh JWT with PGRST303 "JWT issued at future".
+      // Back off and retry up to 4 times (~2+3+4+5 = 14s total wait).
+      let profile: any = null;
+      let profileError: any = null;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const res = await withTimeout(
+          supabase.from("profiles").select("*").eq("id", userId).maybeSingle() as any,
+          8000,
+          { data: null, error: { message: "timeout" } } as any,
+        );
+        profile = res.data;
+        profileError = res.error;
+        if (!profileError || (profileError as any)?.code !== "PGRST303") break;
+        console.warn(`PGRST303 on attempt ${attempt + 1}, retrying...`);
+        await new Promise((r) => setTimeout(r, (attempt + 1) * 2000));
+      }
 
       if (profileError || !profile) {
         if (profileError) {
@@ -307,16 +318,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (data.user) {
-        // Supabase DB clock can lag behind the auth server, causing
-        // "JWT issued at future" (PGRST303). A short pause lets the
-        // DB clock catch up before the first query.
-        await new Promise((r) => setTimeout(r, 2000));
-
-        let lookup = await fetchUserProfile(data.user.id);
-        if (lookup.status === "unavailable") {
-          await new Promise((r) => setTimeout(r, 2000));
-          lookup = await fetchUserProfile(data.user.id);
-        }
+        const lookup = await fetchUserProfile(data.user.id);
         if (lookup.status === "missing") {
           await denyAccess();
           return { success: false, error: NO_ACCOUNT_MESSAGE };
