@@ -307,7 +307,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (data.user) {
-        const lookup = await fetchUserProfile(data.user.id);
+        let lookup = await fetchUserProfile(data.user.id);
+        if (lookup.status === "unavailable") {
+          // Auth token may not have propagated yet — wait and retry once
+          await new Promise((r) => setTimeout(r, 1500));
+          lookup = await fetchUserProfile(data.user.id);
+        }
         if (lookup.status === "missing") {
           await denyAccess();
           return { success: false, error: NO_ACCOUNT_MESSAGE };
