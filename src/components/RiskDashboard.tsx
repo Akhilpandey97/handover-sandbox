@@ -242,116 +242,6 @@ export const RiskDashboard = () => {
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-2">
-      {/* Filters + Add */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-card p-2.5">
-        {[
-          {
-            label: "Category",
-            values: categories,
-            key: "category" as const,
-            options: CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
-          },
-          {
-            label: "Severity",
-            values: severities,
-            key: "severity" as const,
-            options: SEVERITIES.map((sv) => ({ value: sv.value, label: sv.label })),
-          },
-          {
-            label: "Status",
-            values: statuses,
-            key: "status" as const,
-            options: STATUSES.map((st) => ({ value: st.value, label: st.label })),
-          },
-        ].map(({ label, values, key, options }) => (
-          <Popover key={label}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
-                  values.length > 0
-                    ? "bg-primary/10 text-foreground border-primary/30"
-                    : "bg-background text-foreground border-border hover:bg-muted",
-                )}
-              >
-                {values.length > 0 ? `${label}: ${values.length}` : label}
-                <ChevronDown className="h-2.5 w-2.5 opacity-50" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-52 p-2">
-              <div className="max-h-48 overflow-y-auto space-y-0.5">
-                {options.map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-xs"
-                  >
-                    <Checkbox
-                      checked={values.includes(opt.value)}
-                      onCheckedChange={() => toggleValue(key, opt.value)}
-                    />
-                    <span className="truncate">{opt.label}</span>
-                  </label>
-                ))}
-              </div>
-              {values.length > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full mt-1 h-7 text-xs"
-                  onClick={() => setValue(key, [])}
-                >
-                  Clear
-                </Button>
-              )}
-            </PopoverContent>
-          </Popover>
-        ))}
-
-        {/* What is on, as removable chips, so a filtered table explains itself
-            without opening the panel. */}
-        {[
-          ...categories.map((v) => ({
-            k: "category",
-            v,
-            label: CATEGORIES.find((c) => c.value === v)?.label || v,
-          })),
-          ...severities.map((v) => ({
-            k: "severity",
-            v,
-            label: SEVERITIES.find((c) => c.value === v)?.label || v,
-          })),
-          ...statuses.map((v) => ({
-            k: "status",
-            v,
-            label: STATUSES.find((c) => c.value === v)?.label || v,
-          })),
-        ].map((chip) => (
-          <button
-            key={`${chip.k}-${chip.v}`}
-            type="button"
-            onClick={() => toggleValue(chip.k as "category" | "severity" | "status", chip.v)}
-            title={`Remove ${chip.label}`}
-            className="flex h-7 items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 text-xs text-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
-          >
-            {chip.label}
-            <X className="h-3 w-3" />
-          </button>
-        ))}
-
-        <span className="text-xs text-muted-foreground">
-          {filteredRisks.length}
-          {activeCount > 0 ? ` of ${risks.length}` : ""} risk{filteredRisks.length === 1 ? "" : "s"}
-        </span>
-
-        <div className="flex-1" />
-        {!isReadOnly && (
-          <Button onClick={() => openDialog()} size="sm" className="h-8 gap-1.5 text-xs">
-            <Plus className="h-3.5 w-3.5" /> Add Risk
-          </Button>
-        )}
-      </div>
-
       {/* Risk Table */}
       <div>
         <CardHeader className="border-b bg-muted/30">
@@ -370,6 +260,114 @@ export const RiskDashboard = () => {
             </div>
           </div>
         </CardHeader>
+
+        {/* Filters + Add */}
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-border/30">
+          {[
+            {
+              label: "Category",
+              values: categories,
+              key: "category" as const,
+              options: CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
+            },
+            {
+              label: "Severity",
+              values: severities,
+              key: "severity" as const,
+              options: SEVERITIES.map((sv) => ({ value: sv.value, label: sv.label })),
+            },
+            {
+              label: "Status",
+              values: statuses,
+              key: "status" as const,
+              options: STATUSES.map((st) => ({ value: st.value, label: st.label })),
+            },
+          ].map(({ label, values, key, options }) => (
+            <Popover key={label}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-2xs font-medium transition-colors border",
+                    values.length > 0
+                      ? "bg-primary/10 text-foreground border-primary/30"
+                      : "bg-background text-foreground border-border hover:bg-muted",
+                  )}
+                >
+                  {values.length > 0 ? `${label}: ${values.length}` : label}
+                  <ChevronDown className="h-2.5 w-2.5 opacity-50" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-52 p-2">
+                <div className="max-h-48 overflow-y-auto space-y-0.5">
+                  {options.map((opt) => (
+                    <label
+                      key={opt.value}
+                      className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer text-xs"
+                    >
+                      <Checkbox
+                        checked={values.includes(opt.value)}
+                        onCheckedChange={() => toggleValue(key, opt.value)}
+                      />
+                      <span className="truncate">{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+                {values.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full mt-1 h-7 text-xs"
+                    onClick={() => setValue(key, [])}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </PopoverContent>
+            </Popover>
+          ))}
+
+          {[
+            ...categories.map((v) => ({
+              k: "category",
+              v,
+              label: CATEGORIES.find((c) => c.value === v)?.label || v,
+            })),
+            ...severities.map((v) => ({
+              k: "severity",
+              v,
+              label: SEVERITIES.find((c) => c.value === v)?.label || v,
+            })),
+            ...statuses.map((v) => ({
+              k: "status",
+              v,
+              label: STATUSES.find((c) => c.value === v)?.label || v,
+            })),
+          ].map((chip) => (
+            <button
+              key={`${chip.k}-${chip.v}`}
+              type="button"
+              onClick={() => toggleValue(chip.k as "category" | "severity" | "status", chip.v)}
+              title={`Remove ${chip.label}`}
+              className="flex h-7 items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 text-xs text-foreground transition-colors hover:border-destructive/40 hover:text-destructive"
+            >
+              {chip.label}
+              <X className="h-3 w-3" />
+            </button>
+          ))}
+
+          <span className="text-xs text-muted-foreground">
+            {filteredRisks.length}
+            {activeCount > 0 ? ` of ${risks.length}` : ""} risk{filteredRisks.length === 1 ? "" : "s"}
+          </span>
+
+          <div className="flex-1" />
+          {!isReadOnly && (
+            <Button onClick={() => openDialog()} size="sm" className="h-8 gap-1.5 text-xs">
+              <Plus className="h-3.5 w-3.5" /> Add Risk
+            </Button>
+          )}
+        </div>
         <CardContent className="p-0">
           <div className="max-h-[520px] overflow-y-auto">
           <Table wrapperClassName="rounded-none border-0 bg-transparent shadow-none">
