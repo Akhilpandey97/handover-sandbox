@@ -425,7 +425,7 @@ export const ProjectWorkspaceView = ({
                       onClick={() => isTransferReady && setTransferOpen(true)}
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
-                      Hand over to Onboarding
+                      Handover
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
