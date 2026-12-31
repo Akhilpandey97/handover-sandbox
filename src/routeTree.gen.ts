@@ -61,6 +61,7 @@ import { Route as ApiPublicGetProjectLinksRouteImport } from './routes/api/publi
 import { Route as ApiPublicImportUsersRouteImport } from './routes/api/public/import-users'
 import { Route as ApiPublicJiraCreateUrlRouteImport } from './routes/api/public/jira-create-url'
 import { Route as ApiPublicKwikassistAiChatRouteImport } from './routes/api/public/kwikassist-ai-chat'
+import { Route as ApiPublicMeRouteImport } from './routes/api/public/me'
 import { Route as ApiPublicMerchantPortalDataRouteImport } from './routes/api/public/merchant-portal-data'
 import { Route as ApiPublicOnboardingTemplateRouteImport } from './routes/api/public/onboarding-template'
 import { Route as ApiPublicPollEmailsRouteImport } from './routes/api/public/poll-emails'
@@ -387,6 +388,11 @@ const ApiPublicKwikassistAiChatRoute =
     path: '/api/public/kwikassist-ai-chat',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicMeRoute = ApiPublicMeRouteImport.update({
+  id: '/api/public/me',
+  path: '/api/public/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicMerchantPortalDataRoute =
   ApiPublicMerchantPortalDataRouteImport.update({
     id: '/api/public/merchant-portal-data',
@@ -734,6 +740,7 @@ export interface FileRoutesByFullPath {
   '/api/public/import-users': typeof ApiPublicImportUsersRoute
   '/api/public/jira-create-url': typeof ApiPublicJiraCreateUrlRoute
   '/api/public/kwikassist-ai-chat': typeof ApiPublicKwikassistAiChatRoute
+  '/api/public/me': typeof ApiPublicMeRoute
   '/api/public/merchant-portal-data': typeof ApiPublicMerchantPortalDataRouteWithChildren
   '/api/public/onboarding-template': typeof ApiPublicOnboardingTemplateRoute
   '/api/public/poll-emails': typeof ApiPublicPollEmailsRoute
@@ -840,6 +847,7 @@ export interface FileRoutesByTo {
   '/api/public/import-users': typeof ApiPublicImportUsersRoute
   '/api/public/jira-create-url': typeof ApiPublicJiraCreateUrlRoute
   '/api/public/kwikassist-ai-chat': typeof ApiPublicKwikassistAiChatRoute
+  '/api/public/me': typeof ApiPublicMeRoute
   '/api/public/merchant-portal-data': typeof ApiPublicMerchantPortalDataRouteWithChildren
   '/api/public/onboarding-template': typeof ApiPublicOnboardingTemplateRoute
   '/api/public/poll-emails': typeof ApiPublicPollEmailsRoute
@@ -948,6 +956,7 @@ export interface FileRoutesById {
   '/api/public/import-users': typeof ApiPublicImportUsersRoute
   '/api/public/jira-create-url': typeof ApiPublicJiraCreateUrlRoute
   '/api/public/kwikassist-ai-chat': typeof ApiPublicKwikassistAiChatRoute
+  '/api/public/me': typeof ApiPublicMeRoute
   '/api/public/merchant-portal-data': typeof ApiPublicMerchantPortalDataRouteWithChildren
   '/api/public/onboarding-template': typeof ApiPublicOnboardingTemplateRoute
   '/api/public/poll-emails': typeof ApiPublicPollEmailsRoute
@@ -1056,6 +1065,7 @@ export interface FileRouteTypes {
     | '/api/public/import-users'
     | '/api/public/jira-create-url'
     | '/api/public/kwikassist-ai-chat'
+    | '/api/public/me'
     | '/api/public/merchant-portal-data'
     | '/api/public/onboarding-template'
     | '/api/public/poll-emails'
@@ -1162,6 +1172,7 @@ export interface FileRouteTypes {
     | '/api/public/import-users'
     | '/api/public/jira-create-url'
     | '/api/public/kwikassist-ai-chat'
+    | '/api/public/me'
     | '/api/public/merchant-portal-data'
     | '/api/public/onboarding-template'
     | '/api/public/poll-emails'
@@ -1269,6 +1280,7 @@ export interface FileRouteTypes {
     | '/api/public/import-users'
     | '/api/public/jira-create-url'
     | '/api/public/kwikassist-ai-chat'
+    | '/api/public/me'
     | '/api/public/merchant-portal-data'
     | '/api/public/onboarding-template'
     | '/api/public/poll-emails'
@@ -1360,6 +1372,7 @@ export interface RootRouteChildren {
   ApiPublicImportUsersRoute: typeof ApiPublicImportUsersRoute
   ApiPublicJiraCreateUrlRoute: typeof ApiPublicJiraCreateUrlRoute
   ApiPublicKwikassistAiChatRoute: typeof ApiPublicKwikassistAiChatRoute
+  ApiPublicMeRoute: typeof ApiPublicMeRoute
   ApiPublicMerchantPortalDataRoute: typeof ApiPublicMerchantPortalDataRouteWithChildren
   ApiPublicOnboardingTemplateRoute: typeof ApiPublicOnboardingTemplateRoute
   ApiPublicPollEmailsRoute: typeof ApiPublicPollEmailsRoute
@@ -1764,6 +1777,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/kwikassist-ai-chat'
       fullPath: '/api/public/kwikassist-ai-chat'
       preLoaderRoute: typeof ApiPublicKwikassistAiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/me': {
+      id: '/api/public/me'
+      path: '/api/public/me'
+      fullPath: '/api/public/me'
+      preLoaderRoute: typeof ApiPublicMeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/merchant-portal-data': {
@@ -2336,6 +2356,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicImportUsersRoute: ApiPublicImportUsersRoute,
   ApiPublicJiraCreateUrlRoute: ApiPublicJiraCreateUrlRoute,
   ApiPublicKwikassistAiChatRoute: ApiPublicKwikassistAiChatRoute,
+  ApiPublicMeRoute: ApiPublicMeRoute,
   ApiPublicMerchantPortalDataRoute:
     ApiPublicMerchantPortalDataRouteWithChildren,
   ApiPublicOnboardingTemplateRoute: ApiPublicOnboardingTemplateRoute,
