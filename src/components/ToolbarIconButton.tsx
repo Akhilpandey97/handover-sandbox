@@ -27,8 +27,8 @@ export const ToolbarIconButton = forwardRef<
     title={label}
     aria-label={label}
     className={cn(
-      "relative h-8 w-8 shrink-0 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary",
-      count ? "border-primary/50" : "",
+      "relative h-8 w-8 shrink-0",
+      count ? "border-primary/50 text-primary" : "",
       className,
     )}
     {...props}
