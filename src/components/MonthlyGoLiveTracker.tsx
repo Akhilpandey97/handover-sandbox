@@ -29,7 +29,14 @@ import { cn } from "@/lib/utils";
 import { EditProjectDialog } from "./EditProjectDialog";
 import { useProjects } from "@/contexts/ProjectContext";
 import { useLabels } from "@/contexts/LabelsContext";
-import { getProjectFunnelStage, funnelStageLabels, projectStateLabels } from "@/data/projectsData";
+import { getProjectFunnelStage, funnelStageLabels, projectStateLabels, projectStateColors, type ProjectState } from "@/data/projectsData";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
 import { RiskBadge } from "./RiskBadge";
 import { useProjectRiskVerdicts } from "@/hooks/useProjectRiskVerdicts";
 import { formatArrCr } from "@/lib/arr";
@@ -737,9 +744,47 @@ export const MonthlyGoLiveTracker = ({
                           case "status":
                             return (
                               <TableCell key="status" className="whitespace-nowrap">
-                                {projectStateLabels[
-                                  p.project_state as keyof typeof projectStateLabels
-                                ] || "—"}
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="focus:outline-none focus:ring-2 focus:ring-ring rounded"
+                                    >
+                                      <Badge
+                                        className={cn(
+                                          "text-xs px-1.5 py-0 cursor-pointer inline-flex items-center gap-0.5",
+                                          projectStateColors[p.project_state as ProjectState] || "",
+                                        )}
+                                      >
+                                        {projectStateLabels[p.project_state as ProjectState] || "—"}
+                                        <ChevronDown className="h-2.5 w-2.5" />
+                                      </Badge>
+                                    </button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="start" className="w-40">
+                                    {(Object.keys(projectStateLabels) as ProjectState[]).map((s) => {
+                                      const fp = fullById[p.id];
+                                      return (
+                                        <DropdownMenuItem
+                                          key={s}
+                                          disabled={s === p.project_state}
+                                          onClick={() => {
+                                            if (!fp) return;
+                                            updateProject({ ...fp, projectState: s });
+                                            toast.success(`State changed to ${projectStateLabels[s]}`);
+                                            load();
+                                          }}
+                                          className="text-xs"
+                                        >
+                                          <Badge className={cn("text-2xs px-1.5 py-0 mr-2", projectStateColors[s])}>
+                                            {projectStateLabels[s]}
+                                          </Badge>
+                                        </DropdownMenuItem>
+                                      );
+                                    })}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
                               </TableCell>
                             );
                           case "blocker":
