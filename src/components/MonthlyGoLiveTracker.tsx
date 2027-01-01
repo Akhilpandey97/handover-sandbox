@@ -328,7 +328,8 @@ export const MonthlyGoLiveTracker = ({
         )
         .eq("tenant_id", tenantScope(currentUser?.tenantId))
         .eq("archived", false)
-        .not("expected_go_live_date", "is", null);
+        .not("expected_go_live_date", "is", null)
+        .neq("project_state", "live");
       if (allowedProjectIds) projectQuery = projectQuery.in("id", allowedProjectIds);
       const { data: pData } = await projectQuery;
       const list = (pData || []) as Project[];
