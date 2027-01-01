@@ -155,7 +155,7 @@ import { tenantScope } from "@/lib/tenant-scope";
 import { ToolbarIconButton, TOOLBAR_POPOVER, TOOLBAR_PANEL_MAX_H } from "./ToolbarIconButton";
 import { RiskBadge } from "./RiskBadge";
 import { EglRiskDashlet } from "./EglRiskDashlet";
-import { AttentionRequiredDashlet } from "./AttentionRequiredDashlet";
+import { UpcomingGoLivesDashlet } from "./UpcomingGoLivesDashlet";
 import { RevenueArrDashlet } from "./RevenueArrDashlet";
 import { RevenueSlippageDashlet } from "./RevenueSlippageDashlet";
 import { RevenueAtRiskDashlet } from "./RevenueAtRiskDashlet";
@@ -2519,7 +2519,7 @@ export const ManagerDashboard = () => {
                     "revenue-slippage": <RevenueSlippageDashlet projects={displayProjects} onDrillDown={(title, projects) => setDrillDown({ title, projects })} />,
                     "revenue-risk": <RevenueAtRiskDashlet projects={displayProjects} />,
                     tat: <TATDashlet projects={displayProjects} />,
-                    attention: <AttentionRequiredDashlet />,
+                    attention: <UpcomingGoLivesDashlet projects={displayProjects} />,
                     egl: <EglRiskDashlet />,
                     stages: (
                       <section className="flex h-full max-h-[24rem] flex-col rounded-lg bg-card">
@@ -2759,7 +2759,7 @@ export const ManagerDashboard = () => {
                     "revenue-slippage": "Revenue Slippage",
                     "revenue-risk": "Revenue at Risk",
                     tat: "TAT",
-                    attention: "Attention required",
+                    attention: "Upcoming Go-Lives",
                     egl: "Projects at risk of missing Go-Live",
                     stages: "Delivery stages",
                     "upcoming-golives": "Upcoming go-lives",
