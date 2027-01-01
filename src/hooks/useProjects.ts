@@ -1033,7 +1033,7 @@ export const useUpdateChecklist = () => {
       checklistId: string;
       completed: boolean;
     }) => {
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from("checklist_items")
         .update({
           completed,
@@ -1041,9 +1041,13 @@ export const useUpdateChecklist = () => {
           completed_at: completed ? new Date().toISOString() : null,
           status: completed ? "done" : "todo",
         })
-        .eq("id", checklistId);
+        .eq("id", checklistId)
+        .select("id");
 
       if (error) throw error;
+      if (!updated || updated.length === 0) {
+        throw new Error("Checklist update affected 0 rows — item may not exist or access is denied");
+      }
 
       // When completing an item, auto-neutral it and close its open time-tracking logs
       if (completed) {
@@ -1103,13 +1107,7 @@ export const useUpdateChecklist = () => {
       toast.error("Failed to update checklist");
     },
     onSettled: async (_data, _error, variables) => {
-      // The optimistic cache already holds the new value. Refetching the whole
-      // projects list on every tick makes the checkbox feel laggy, so on success
-      // we only mark the data stale and let the next mount/focus refresh it.
-      queryClient.invalidateQueries({
-        queryKey: ["projects"],
-        refetchType: _error ? "active" : "none",
-      });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
       if (!_error && variables) {
         const { data: itemRow } = await supabase
           .from("checklist_items")

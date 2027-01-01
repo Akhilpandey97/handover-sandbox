@@ -624,8 +624,6 @@ export const ProjectWorkspaceView = ({
               if (stages.length === 0) return null;
               const currentStageId = getProjectFunnelStage(project);
               const currentIdx = stages.findIndex((s) => s.id === currentStageId);
-              console.log("[Stepper]", project.merchantName, "→", currentStageId, "idx:", currentIdx,
-                "items:", project.checklist.filter(c => !c.isTask).map(c => ({ t: c.title, done: c.completed, s: c.status })));
               return (
                 <div className="flex items-center gap-0 rounded-lg bg-muted/70 px-1 py-2 my-1">
                   {stages.map((s, i) => {
