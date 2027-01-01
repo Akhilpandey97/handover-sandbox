@@ -42,7 +42,8 @@ export const useChecklistTemplateTitles = () => {
       const { data, error } = await supabase
         .from("checklist_templates")
         .select("id, title")
-        .eq("tenant_id", tenantId);
+        .eq("tenant_id", tenantId)
+        .not("checklist_set_id", "is", null);
       if (error) throw error;
       const map: Record<string, string> = {};
       (data || []).forEach((t: any) => {
