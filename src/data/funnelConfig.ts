@@ -49,13 +49,19 @@ export const matchesFunnelRule = (project: Project, rule: FunnelStageRule): bool
   }
 };
 
-/** Evaluates rules in order; first match wins. Returns "none" when nothing matches. */
+/** Evaluates all rules in display order; the highest matching stage wins. */
 export const resolveFunnelStage = (
   project: Project,
   stages: FunnelStageRule[] = DEFAULT_FUNNEL_STAGES,
 ): string => {
-  const match = stages.find((s) => matchesFunnelRule(project, s));
-  return match ? match.id : "none";
+  const sorted = [...stages].sort(
+    (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0),
+  );
+  let lastMatch: string | null = null;
+  for (const s of sorted) {
+    if (matchesFunnelRule(project, s)) lastMatch = s.id;
+  }
+  return lastMatch ?? "none";
 };
 
 export const parseFunnelStages = (raw: string | null | undefined): FunnelStageRule[] => {

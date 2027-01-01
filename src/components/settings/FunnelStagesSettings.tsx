@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useFunnelConfig } from "@/hooks/useFunnelConfig";
 import {
@@ -214,15 +214,6 @@ export const FunnelStagesSettings = () => {
   const update = (idx: number, patch: Partial<FunnelStageRule>) =>
     setDraft((d) => d.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
 
-  const move = (idx: number, dir: -1 | 1) =>
-    setDraft((d) => {
-      const next = [...d];
-      const target = idx + dir;
-      if (target < 0 || target >= next.length) return d;
-      [next[idx], next[target]] = [next[target], next[idx]];
-      return next;
-    });
-
   const save = async () => {
     setSaving(true);
     try {
@@ -251,37 +242,24 @@ export const FunnelStagesSettings = () => {
         <CardHeader>
           <CardTitle className="portal-heading">Custom Stages</CardTitle>
           <CardDescription>
-            Use ↑↓ arrows to set <strong>rule priority</strong> (top = checked first, first match wins).
-            Use <strong>Display #</strong> to control the visual order in the stage bar independently.
-            Tip: put specific rules (e.g. “all completed”) above broad ones (e.g. “any completed”).
+            Stages are evaluated in <strong>Display #</strong> order — the highest matching stage wins.
+            A project progresses through the funnel naturally as more checklist items are completed.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {draft.map((stage, idx) => (
             <div key={idx} className="rounded-lg border p-4 space-y-3">
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-0.5 shrink-0">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-6 w-6"
-                    onClick={() => move(idx, -1)}
-                    disabled={idx === 0}
-                    title="Move rule up (higher priority)"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </Button>
-                  <span className="text-xs font-mono text-muted-foreground w-4 text-center">{idx + 1}</span>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-6 w-6"
-                    onClick={() => move(idx, 1)}
-                    disabled={idx === draft.length - 1}
-                    title="Move rule down (lower priority)"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </Button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Label className="text-2xs text-muted-foreground whitespace-nowrap">Order</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={draft.length}
+                    value={stage.displayOrder ?? idx + 1}
+                    onChange={(e) => update(idx, { displayOrder: parseInt(e.target.value) || idx + 1 })}
+                    className="h-8 w-16 text-xs text-center"
+                  />
                 </div>
                 <Input
                   value={stage.label}
@@ -291,18 +269,7 @@ export const FunnelStagesSettings = () => {
                   placeholder="Stage name"
                   className="max-w-xs"
                 />
-                <div className="ml-auto flex items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    <Label className="text-2xs text-muted-foreground whitespace-nowrap">Display #</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={draft.length}
-                      value={stage.displayOrder ?? idx + 1}
-                      onChange={(e) => update(idx, { displayOrder: parseInt(e.target.value) || idx + 1 })}
-                      className="h-8 w-16 text-xs text-center"
-                    />
-                  </div>
+                <div className="ml-auto">
                   <Button
                     size="icon"
                     variant="ghost"
