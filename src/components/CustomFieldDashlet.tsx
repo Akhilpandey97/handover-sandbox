@@ -71,7 +71,7 @@ export const CustomFieldDashlet = ({ title, field, projects, onDrillDown }: Prop
   const entries = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
 
   return (
-    <section className="flex h-full max-h-[24rem] flex-col rounded-lg border border-border bg-card shadow-sm">
+    <section className="flex h-full max-h-[24rem] flex-col rounded-lg bg-card">
       <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
         <div>
           <p className="text-sm font-semibold text-foreground">{title}</p>

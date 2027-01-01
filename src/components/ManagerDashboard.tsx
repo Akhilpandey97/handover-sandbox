@@ -211,7 +211,7 @@ const SubTabCardGrid = ({
       key={key}
       type="button"
       onClick={() => onSelect(key)}
-      className="group flex h-full flex-col rounded-lg border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex h-full flex-col rounded-lg bg-card p-4 text-left transition-all hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -2362,7 +2362,7 @@ export const ManagerDashboard = () => {
                     })(),
 
                     workload: (
-                      <section className="flex h-full min-h-[16rem] flex-col rounded-lg border border-border bg-card shadow-sm">
+                      <section className="flex h-full min-h-[16rem] flex-col rounded-lg bg-card">
                         <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
                           <div>
                             <p className="text-sm font-semibold text-foreground">Team workload</p>
@@ -2522,7 +2522,7 @@ export const ManagerDashboard = () => {
                     attention: <AttentionRequiredDashlet />,
                     egl: <EglRiskDashlet />,
                     stages: (
-                      <section className="flex h-full max-h-[24rem] flex-col rounded-lg border border-border bg-card shadow-sm">
+                      <section className="flex h-full max-h-[24rem] flex-col rounded-lg bg-card">
                         <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
                           <div>
                             <p className="text-sm font-semibold text-foreground">Delivery stages</p>
@@ -2593,7 +2593,7 @@ export const ManagerDashboard = () => {
                       </section>
                     ),
                     health: (
-                      <section className="flex h-full max-h-[24rem] flex-col rounded-lg border border-border bg-card shadow-sm">
+                      <section className="flex h-full max-h-[24rem] flex-col rounded-lg bg-card">
                         <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
                           <div>
                             <p className="text-sm font-semibold text-foreground">Delivery health</p>
@@ -2666,7 +2666,7 @@ export const ManagerDashboard = () => {
                         return diff === 0 ? "today" : diff === 1 ? "tomorrow" : `in ${diff}d`;
                       };
                       return (
-                        <section className="flex h-full max-h-[24rem] flex-col rounded-lg border border-border bg-card shadow-sm">
+                        <section className="flex h-full max-h-[24rem] flex-col rounded-lg bg-card">
                           <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
                             <div>
                               <p className="text-sm font-semibold text-foreground">Upcoming go-lives</p>
@@ -2709,7 +2709,7 @@ export const ManagerDashboard = () => {
                     "no-golive-dates": (() => {
                       const noDate = displayProjects.filter((p) => !p.dates.expectedGoLiveDate && p.projectState !== "live");
                       return (
-                        <section className="flex h-full max-h-[24rem] flex-col rounded-lg border border-border bg-card shadow-sm">
+                        <section className="flex h-full max-h-[24rem] flex-col rounded-lg bg-card">
                           <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
                             <div>
                               <p className="text-sm font-semibold text-foreground">No go-live date</p>
