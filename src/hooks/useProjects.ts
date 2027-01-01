@@ -1039,6 +1039,7 @@ export const useUpdateChecklist = () => {
           completed,
           completed_by: completed ? currentUser?.name : null,
           completed_at: completed ? new Date().toISOString() : null,
+          status: completed ? "done" : "todo",
         })
         .eq("id", checklistId);
 
@@ -1086,6 +1087,7 @@ export const useUpdateChecklist = () => {
                         completed,
                         completedBy: completed ? currentUser?.name : undefined,
                         completedAt: completed ? new Date().toISOString() : undefined,
+                        status: completed ? "done" as const : "todo" as const,
                       }
                     : c,
                 ),
