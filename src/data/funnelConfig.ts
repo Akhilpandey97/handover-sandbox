@@ -39,19 +39,19 @@ export const matchesFunnelRule = (project: Project, rule: FunnelStageRule): bool
       return (rule.projectStates || []).includes(project.projectState as string);
     case "all_completed": {
       if (titles.length === 0) return false;
+      const items = project.checklist.filter((c) => !c.isTask);
       const result = titles.every((t) => titleCompleted(project, t));
       if (!result) {
-        const items = project.checklist.filter((c) => !c.isTask);
         const failing = titles.filter((t) => !titleCompleted(project, t));
-        console.warn(
-          `[Funnel] "${rule.label}" failed for "${project.merchantName}":`,
-          "\nFailing titles:", failing,
-          "\nProject items:", items.map((c) => ({
-            title: c.title,
-            completed: !!c.completed,
-            status: c.status,
-          })),
-        );
+        failing.forEach((needle) => {
+          const match = items.find((i) => i.title.toLowerCase().includes(needle.toLowerCase()));
+          console.warn(
+            `[Funnel] "${rule.label}" / "${project.merchantName}" — needle "${needle}":`,
+            match
+              ? { found: match.title, completed: match.completed, status: match.status }
+              : "NO MATCH in project items",
+          );
+        });
       }
       return result;
     }
