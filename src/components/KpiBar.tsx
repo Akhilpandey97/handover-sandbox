@@ -93,7 +93,7 @@ export const KpiBar = ({ items, storageKey }: { items: KpiBoxItem[]; storageKey:
                 className="mt-0.5 text-left hover:underline"
               >
                 <span className="block text-2xs font-semibold text-destructive-strong">
-                  {kpi.attentionCount} need attention
+                  {kpi.attentionCount} risk
                 </span>
                 {kpi.attentionArr !== undefined && kpi.attentionArr > 0 && (
                   <span className="block text-2xs text-destructive-strong/70">

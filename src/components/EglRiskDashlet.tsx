@@ -95,7 +95,7 @@ export const EglRiskDashlet = ({ projects }: { projects?: Project[] } = {}) => {
             {rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4} className="text-center py-8 text-muted-foreground text-sm">
-                  No projects need attention before go-live{" "}
+                  No projects with risk before go-live{" "}
                   {window === "week" ? "this week" : "this month"}.
                 </TableCell>
               </TableRow>

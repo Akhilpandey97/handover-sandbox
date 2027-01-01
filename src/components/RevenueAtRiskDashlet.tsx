@@ -82,7 +82,7 @@ export const RevenueAtRiskDashlet = ({ projects }: { projects?: Project[] } = {}
       <div className="border-b border-border px-4 py-2.5">
         <p className="text-sm font-semibold text-foreground">Revenue at Risk</p>
         <p className="mt-0.5 text-2xs text-muted-foreground">
-          Projects at risk of missing go-live this month or needing attention
+          Projects at risk of missing go-live this month
         </p>
       </div>
 
@@ -97,7 +97,7 @@ export const RevenueAtRiskDashlet = ({ projects }: { projects?: Project[] } = {}
         />
         <StatTile
           icon={AlertTriangle}
-          label="Needs attention"
+          label="Risk"
           arr={attentionArr}
           count={attentionProjects.length}
           tone="bg-destructive-soft text-destructive-strong"
@@ -137,7 +137,7 @@ export const RevenueAtRiskDashlet = ({ projects }: { projects?: Project[] } = {}
               unionProjects.map(({ project, inEgl, inAttention }) => {
                 const pArr = sumArrCrore([project.arr]);
                 const pMrr = pArr / 12;
-                const bucket = inEgl && inAttention ? "Both" : inEgl ? "EGL" : "Attention";
+                const bucket = inEgl && inAttention ? "Both" : inEgl ? "EGL" : "Risk";
                 const bucketTone =
                   bucket === "Both"
                     ? "bg-destructive-soft text-destructive-strong"

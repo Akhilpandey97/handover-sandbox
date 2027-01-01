@@ -352,7 +352,7 @@ export const TeamDashboard = () => {
         attentionCount: list.filter((p) => verdicts[p.id]?.level === "high").length,
         onAttentionClick: () =>
           setDrillDown({
-            title: `${label} — needs attention`,
+            title: `${label} — risk`,
             projects: list.filter((p) => verdicts[p.id]?.level === "high"),
           }),
       } satisfies KpiBoxItem;
@@ -634,7 +634,7 @@ export const TeamDashboard = () => {
     incoming: "Incoming projects",
     history: "Previously worked on",
     tat: "TAT",
-    attention: "Attention required",
+    attention: "Projects with Risk",
     egl: "Projects at risk of missing Go-Live",
     stages: "Delivery stages",
     health: "Delivery health",

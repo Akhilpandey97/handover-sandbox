@@ -31,7 +31,7 @@ export const RiskBadge = ({
     <button
       type="button"
       onClick={(e) => e.stopPropagation()}
-      aria-label="Why this project needs attention"
+      aria-label="Project risk details"
       className={cn("shrink-0 focus:outline-none focus:ring-2 focus:ring-ring rounded", className)}
     >
       <Badge className="bg-destructive hover:bg-destructive text-destructive-foreground border-transparent text-2xs px-1.5 py-0 font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors">
@@ -47,7 +47,7 @@ export const RiskBadge = ({
       projectId={id}
       kind="risk"
       reasons={reasons}
-      title="Why this needs attention"
+      title="Risk details"
     >
       {trigger}
     </AttentionReasonPopover>

@@ -1945,7 +1945,7 @@ export const ManagerDashboard = () => {
 
               {/* Shared filter bar across all project views */}
               <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 bg-muted/30 rounded-md mb-2">
-                {/* Needs Attention toggle */}
+                {/* Risk toggle */}
                 <button
                   type="button"
                   onClick={() => setLvNeedsAttentionOnly((v) => !v)}
@@ -2434,14 +2434,14 @@ export const ManagerDashboard = () => {
                                           type="button"
                                           onClick={() =>
                                             setDrillDown({
-                                              title: `${team.teamLabel} — needs attention`,
-                                              description: `${teamNeedsAttention.length} of ${totalCount} need attention`,
+                                              title: `${team.teamLabel} — risk`,
+                                              description: `${teamNeedsAttention.length} of ${totalCount} with risk`,
                                               projects: teamNeedsAttention,
                                             })
                                           }
                                           className="rounded-full bg-destructive-soft px-1.5 py-0.5 text-2xs font-semibold text-destructive-strong hover:bg-destructive-soft"
                                         >
-                                          {teamNeedsAttention.length} needs attention
+                                          {teamNeedsAttention.length} risk
                                         </button>
                                       )}
                                     </div>

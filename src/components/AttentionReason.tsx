@@ -136,7 +136,7 @@ export const AttentionReasonPopover = ({
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-xs font-semibold text-foreground mb-2">
-          {title || "Why this needs attention"}
+          {title || "Risk details"}
         </p>
         <ul className="space-y-1.5">
           {reasons.map((r, i) => (

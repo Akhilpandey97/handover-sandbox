@@ -52,7 +52,7 @@ export const AttentionRequiredDashlet = ({
       <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">
-            Projects Needing Attention
+            Projects with Risk
             {rows.length > 0 && (
               <span className="ml-2 rounded-full bg-destructive-soft px-2 py-0.5 text-xs font-semibold text-destructive-strong">
                 {rows.length}
@@ -94,7 +94,7 @@ export const AttentionRequiredDashlet = ({
             {rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4} className="text-center py-8 text-muted-foreground text-sm">
-                  No projects need attention right now.
+                  No projects with risk right now.
                 </TableCell>
               </TableRow>
             ) : (
