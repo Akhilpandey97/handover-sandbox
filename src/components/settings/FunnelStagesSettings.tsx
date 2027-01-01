@@ -33,7 +33,7 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "") || "stage";
 
-/** Multi-select list of the organisation's checklist item titles. */
+/** Multi-select list of the organisation's checklist item titles, filterable by checklist set. */
 const ChecklistTitlePicker = ({
   selected,
   onChange,
@@ -41,15 +41,24 @@ const ChecklistTitlePicker = ({
   selected: string[];
   onChange: (titles: string[]) => void;
 }) => {
-  const { titlesToId, isLoading } = useChecklistTemplateTitles();
+  const { titlesToId, entries, setNames, isLoading } = useChecklistTemplateTitles();
   const [search, setSearch] = useState("");
+  const [filterSetId, setFilterSetId] = useState<string>("all");
 
-  const available = Object.keys(titlesToId).sort((a, b) => a.localeCompare(b));
-  const lowerAvailable = available.map((t) => t.toLowerCase());
-  // Keep previously saved values that no longer match a template title
+  const setIds = Object.keys(setNames).sort((a, b) =>
+    (setNames[a] ?? "").localeCompare(setNames[b] ?? ""),
+  );
+
+  const filteredEntries =
+    filterSetId === "all" ? entries : entries.filter((e) => e.checklist_set_id === filterSetId);
+
+  const available = filteredEntries.map((e) => e.title).sort((a, b) => a.localeCompare(b));
+  const lowerAvailable = Object.keys(titlesToId).map((t) => t.toLowerCase());
   const extras = selected.filter((s) => !lowerAvailable.includes(s.toLowerCase()));
   const options = [...available, ...extras];
   const filtered = options.filter((t) => t.toLowerCase().includes(search.toLowerCase()));
+
+  const entryByTitle = new Map(entries.map((e) => [e.title.toLowerCase(), e]));
 
   const isChecked = (title: string) =>
     selected.some((s) => s.toLowerCase() === title.toLowerCase());
@@ -64,7 +73,22 @@ const ChecklistTitlePicker = ({
 
   return (
     <div className="rounded-md border">
-      <div className="border-b p-2">
+      <div className="border-b p-2 space-y-1.5">
+        {setIds.length > 1 && (
+          <Select value={filterSetId} onValueChange={setFilterSetId}>
+            <SelectTrigger className="h-8 text-xs">
+              <SelectValue placeholder="All checklist sets" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All checklist sets</SelectItem>
+              {setIds.map((id) => (
+                <SelectItem key={id} value={id}>
+                  {setNames[id]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -77,19 +101,25 @@ const ChecklistTitlePicker = ({
           {filtered.length === 0 && (
             <p className="text-xs text-muted-foreground px-1 py-2">No checklist items found.</p>
           )}
-          {filtered.map((title) => (
-            <label
-              key={title}
-              className="flex items-start gap-2 rounded px-1 py-1 text-xs hover:bg-muted/60 cursor-pointer"
-            >
-              <Checkbox
-                checked={isChecked(title)}
-                onCheckedChange={() => toggle(title)}
-                className="mt-0.5"
-              />
-              <span className="leading-snug">{title}</span>
-            </label>
-          ))}
+          {filtered.map((title) => {
+            const entry = entryByTitle.get(title.toLowerCase());
+            return (
+              <label
+                key={title}
+                className="flex items-start gap-2 rounded px-1 py-1 text-xs hover:bg-muted/60 cursor-pointer"
+              >
+                <Checkbox
+                  checked={isChecked(title)}
+                  onCheckedChange={() => toggle(title)}
+                  className="mt-0.5"
+                />
+                <span className="leading-snug flex-1">{title}</span>
+                {filterSetId === "all" && entry && setIds.length > 1 && (
+                  <span className="text-2xs text-muted-foreground shrink-0">{entry.setName}</span>
+                )}
+              </label>
+            );
+          })}
         </div>
       </ScrollArea>
       <div className="border-t px-2 py-1.5 text-2xs text-muted-foreground">
