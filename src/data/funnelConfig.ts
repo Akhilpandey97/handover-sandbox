@@ -26,7 +26,7 @@ export const FUNNEL_SETTINGS_KEY = "funnel_stages_config";
 
 export const DEFAULT_FUNNEL_STAGES: FunnelStageRule[] = [];
 
-const titleCompleted = (project: Project, needle: string) => {
+const titleCompleted = (project: Project, needle: string): boolean => {
   const items = project.checklist.filter((c) => !c.isTask);
   const item = items.find((i) => i.title.toLowerCase().includes(needle.toLowerCase()));
   return !!item && !!item.completed;
@@ -37,8 +37,20 @@ export const matchesFunnelRule = (project: Project, rule: FunnelStageRule): bool
   switch (rule.matchType) {
     case "project_state":
       return (rule.projectStates || []).includes(project.projectState as string);
-    case "all_completed":
-      return titles.length > 0 && titles.every((t) => titleCompleted(project, t));
+    case "all_completed": {
+      if (titles.length === 0) return false;
+      const result = titles.every((t) => titleCompleted(project, t));
+      if (!result) {
+        const failing = titles.filter((t) => !titleCompleted(project, t));
+        console.warn(
+          `[Funnel] "${rule.label}" skipped for "${project.merchantName}": these titles did not match or are not completed:`,
+          failing,
+          "Project items:",
+          project.checklist.filter((c) => !c.isTask).map((c) => ({ title: c.title, completed: !!c.completed })),
+        );
+      }
+      return result;
+    }
     case "any_completed":
       return titles.some((t) => titleCompleted(project, t));
     case "none_completed":
