@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useFunnelConfig } from "@/hooks/useFunnelConfig";
 import {
@@ -214,6 +214,15 @@ export const FunnelStagesSettings = () => {
   const update = (idx: number, patch: Partial<FunnelStageRule>) =>
     setDraft((d) => d.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
 
+  const move = (idx: number, dir: -1 | 1) =>
+    setDraft((d) => {
+      const next = [...d];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return d;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next;
+    });
+
   const save = async () => {
     setSaving(true);
     try {
@@ -242,16 +251,38 @@ export const FunnelStagesSettings = () => {
         <CardHeader>
           <CardTitle className="portal-heading">Custom Stages</CardTitle>
           <CardDescription>
-            Rules are evaluated top to bottom — the first matching rule wins. Projects that match
-            nothing show as “None”. Use <strong>Display #</strong> to control the visual order in the
-            stage bar without affecting rule priority.
+            Use ↑↓ arrows to set <strong>rule priority</strong> (top = checked first, first match wins).
+            Use <strong>Display #</strong> to control the visual order in the stage bar independently.
+            Tip: put specific rules (e.g. “all completed”) above broad ones (e.g. “any completed”).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {draft.map((stage, idx) => (
             <div key={idx} className="rounded-lg border p-4 space-y-3">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-mono text-muted-foreground w-6" title="Rule priority (top = checked first)">{idx + 1}</span>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6"
+                    onClick={() => move(idx, -1)}
+                    disabled={idx === 0}
+                    title="Move rule up (higher priority)"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </Button>
+                  <span className="text-xs font-mono text-muted-foreground w-4 text-center">{idx + 1}</span>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6"
+                    onClick={() => move(idx, 1)}
+                    disabled={idx === draft.length - 1}
+                    title="Move rule down (lower priority)"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
                 <Input
                   value={stage.label}
                   onChange={(e) =>
