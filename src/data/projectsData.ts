@@ -1,4 +1,4 @@
-import { getActiveFunnelStages, resolveFunnelStage } from "@/data/funnelConfig";
+import { getActiveFunnelStages, getFunnelStagesInDisplayOrder, resolveFunnelStage } from "@/data/funnelConfig";
 import { TeamRole } from "./teams";
 
 export type ProjectStage = "mint" | "integration" | "ms" | "completed" | (string & {});
@@ -269,7 +269,7 @@ export const funnelStageLabels: Record<string, string> = new Proxy(
       const match = getActiveFunnelStages().find((s) => s.id === key);
       return match?.label ?? DEFAULT_FUNNEL_LABELS[key] ?? key;
     },
-    ownKeys: () => [...getActiveFunnelStages().map((s) => s.id), "none"],
+    ownKeys: () => [...getFunnelStagesInDisplayOrder().map((s) => s.id), "none"],
     getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
   },
 ) as Record<string, string>;

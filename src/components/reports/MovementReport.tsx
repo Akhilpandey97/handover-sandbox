@@ -329,12 +329,10 @@ export const MovementReport = ({ timeframe }: Props) => {
     dataUpdatedAt,
   } = useMovementReport(timeframe);
 
-  // Stages are configured most-advanced-first (first rule to match wins), so the
-  // report reverses them to read earliest-first and appends the unmatched bucket.
   const funnelOrder = useMemo<FunnelStage[]>(
     () =>
       [...stages]
-        .reverse()
+        .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
         .map((s) => s.id)
         .concat("none"),
     [stages],

@@ -42,7 +42,7 @@ import {
   funnelStageLabels,
   projectStateLabels,
 } from "@/data/projectsData";
-import { getActiveFunnelStages } from "@/data/funnelConfig";
+import { getFunnelStagesInDisplayOrder } from "@/data/funnelConfig";
 import { useProjectRiskVerdicts } from "@/hooks/useProjectRiskVerdicts";
 import type { RiskVerdict } from "@/data/riskRules";
 import { RiskBadge } from "@/components/RiskBadge";
@@ -620,7 +620,7 @@ export const ProjectWorkspaceView = ({
 
             {/* Row 2.5: funnel stage stepper */}
             {(() => {
-              const stages = getActiveFunnelStages();
+              const stages = getFunnelStagesInDisplayOrder();
               if (stages.length === 0) return null;
               const currentStageId = getProjectFunnelStage(project);
               const currentIdx = stages.findIndex((s) => s.id === currentStageId);

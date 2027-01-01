@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useFunnelConfig } from "@/hooks/useFunnelConfig";
 import {
@@ -74,7 +74,7 @@ const ChecklistTitlePicker = ({
   return (
     <div className="rounded-md border">
       <div className="border-b p-2 space-y-1.5">
-        {setIds.length > 1 && (
+        {setIds.length > 0 && (
           <Select value={filterSetId} onValueChange={setFilterSetId}>
             <SelectTrigger className="h-8 text-xs">
               <SelectValue placeholder="All checklist sets" />
@@ -114,7 +114,7 @@ const ChecklistTitlePicker = ({
                   className="mt-0.5"
                 />
                 <span className="leading-snug flex-1">{title}</span>
-                {filterSetId === "all" && entry && setIds.length > 1 && (
+                {filterSetId === "all" && entry && setIds.length > 0 && (
                   <span className="text-2xs text-muted-foreground shrink-0">{entry.setName}</span>
                 )}
               </label>
@@ -214,19 +214,14 @@ export const FunnelStagesSettings = () => {
   const update = (idx: number, patch: Partial<FunnelStageRule>) =>
     setDraft((d) => d.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
 
-  const move = (idx: number, dir: -1 | 1) =>
-    setDraft((d) => {
-      const next = [...d];
-      const target = idx + dir;
-      if (target < 0 || target >= next.length) return d;
-      [next[idx], next[target]] = [next[target], next[idx]];
-      return next;
-    });
-
   const save = async () => {
     setSaving(true);
     try {
-      const normalized = draft.map((s) => ({ ...s, id: s.id || slug(s.label) }));
+      const normalized = draft.map((s, i) => ({
+        ...s,
+        id: s.id || slug(s.label),
+        displayOrder: s.displayOrder ?? i + 1,
+      }));
       await saveStages(normalized);
       toast.success("Custom stages saved for this organisation");
     } catch (e: any) {
@@ -247,15 +242,16 @@ export const FunnelStagesSettings = () => {
         <CardHeader>
           <CardTitle className="portal-heading">Custom Stages</CardTitle>
           <CardDescription>
-            Stages are evaluated top to bottom — the first matching rule wins. Projects that match
-            nothing show as “None”.
+            Rules are evaluated top to bottom — the first matching rule wins. Projects that match
+            nothing show as “None”. Use <strong>Display #</strong> to control the visual order in the
+            stage bar without affecting rule priority.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {draft.map((stage, idx) => (
             <div key={idx} className="rounded-lg border p-4 space-y-3">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-mono text-muted-foreground w-6">{idx + 1}</span>
+                <span className="text-xs font-mono text-muted-foreground w-6" title="Rule priority (top = checked first)">{idx + 1}</span>
                 <Input
                   value={stage.label}
                   onChange={(e) =>
@@ -264,23 +260,18 @@ export const FunnelStagesSettings = () => {
                   placeholder="Stage name"
                   className="max-w-xs"
                 />
-                <div className="ml-auto flex items-center gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => move(idx, -1)}
-                    disabled={idx === 0}
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => move(idx, 1)}
-                    disabled={idx === draft.length - 1}
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </Button>
+                <div className="ml-auto flex items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    <Label className="text-2xs text-muted-foreground whitespace-nowrap">Display #</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={draft.length}
+                      value={stage.displayOrder ?? idx + 1}
+                      onChange={(e) => update(idx, { displayOrder: parseInt(e.target.value) || idx + 1 })}
+                      className="h-8 w-16 text-xs text-center"
+                    />
+                  </div>
                   <Button
                     size="icon"
                     variant="ghost"
@@ -358,7 +349,7 @@ export const FunnelStagesSettings = () => {
               onClick={() =>
                 setDraft((d) => [
                   ...d,
-                  { id: "", label: "New Stage", matchType: "any_completed", titles: [] },
+                  { id: "", label: "New Stage", matchType: "any_completed", titles: [], displayOrder: d.length + 1 },
                 ])
               }
               className="gap-1.5"

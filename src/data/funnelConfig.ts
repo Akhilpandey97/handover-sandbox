@@ -11,6 +11,8 @@ export interface FunnelStageRule {
   projectStates?: string[];
   /** checklist item titles (case-insensitive "contains" match) */
   titles?: string[];
+  /** Controls the visual order in the stage stepper / bar (independent of rule priority). */
+  displayOrder?: number;
 }
 
 export const FUNNEL_MATCH_LABELS: Record<FunnelMatchType, string> = {
@@ -77,3 +79,9 @@ export const setActiveFunnelStages = (stages: FunnelStageRule[]) => {
 };
 
 export const getActiveFunnelStages = (): FunnelStageRule[] => ACTIVE_STAGES;
+
+/** Stages sorted by displayOrder for visual rendering (stepper, bar, filters). */
+export const getFunnelStagesInDisplayOrder = (): FunnelStageRule[] => {
+  const stages = [...ACTIVE_STAGES];
+  return stages.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+};
