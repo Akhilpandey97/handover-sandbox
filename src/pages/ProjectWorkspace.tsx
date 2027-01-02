@@ -38,11 +38,11 @@ import {
   ProjectState,
   calculateProjectResponsibilityFromChecklist,
   formatDuration,
-  getProjectFunnelStage,
   funnelStageLabels,
   projectStateLabels,
 } from "@/data/projectsData";
-import { getFunnelStagesInDisplayOrder } from "@/data/funnelConfig";
+import { resolveFunnelStage } from "@/data/funnelConfig";
+import { useFunnelConfig } from "@/hooks/useFunnelConfig";
 import { useProjectRiskVerdicts } from "@/hooks/useProjectRiskVerdicts";
 import type { RiskVerdict } from "@/data/riskRules";
 import { RiskBadge } from "@/components/RiskBadge";
@@ -202,6 +202,7 @@ export const ProjectWorkspaceView = ({
   const project = projects.find((entry) => entry.id === projectId) ?? null;
   const { verdicts: riskVerdicts } = useProjectRiskVerdicts();
   const { isLoading: projectsLoading } = useProjects();
+  const { stages: funnelStages } = useFunnelConfig();
   const navigate = useNavigate();
 
   if (isLoading || projectsLoading) return <WorkspaceSkeleton inModal={inModal} />;
@@ -620,9 +621,11 @@ export const ProjectWorkspaceView = ({
 
             {/* Row 2.5: funnel stage stepper */}
             {(() => {
-              const stages = getFunnelStagesInDisplayOrder();
+              const stages = [...funnelStages].sort(
+                (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0),
+              );
               if (stages.length === 0) return null;
-              const currentStageId = getProjectFunnelStage(project);
+              const currentStageId = resolveFunnelStage(project, funnelStages);
               const currentIdx = stages.findIndex((s) => s.id === currentStageId);
               return (
                 <div className="flex items-center gap-0 rounded-lg bg-muted/70 px-1 py-2 my-1">
