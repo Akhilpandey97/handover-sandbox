@@ -265,6 +265,14 @@ const ADMIN_ONLY_SETTINGS = ["users", "integrations"];
 
 const LAST_PROJECT_VIEW_KEY = "manager_last_project_view";
 
+const LIST_STAGE_BADGE: Record<string, string> = {
+  live: "bg-success text-success-foreground",
+  under_integration: "bg-warning text-warning-foreground",
+  pre_integration: "bg-pending text-pending-foreground",
+  sales: "bg-violet-500 text-white",
+  none: "bg-muted text-muted-foreground",
+};
+
 const readLastProjectView = (): ProjectView => {
   try {
     const saved = localStorage.getItem(LAST_PROJECT_VIEW_KEY);
@@ -3228,6 +3236,15 @@ export const ManagerDashboard = () => {
                                         >
                                           {getColValue(colKey)}
                                         </span>
+                                      ) : colKey === "projectStage" ? (
+                                        (() => {
+                                          const stageId = getProjectFunnelStage(project);
+                                          return (
+                                            <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium", LIST_STAGE_BADGE[stageId] || "bg-navy text-navy-foreground")}>
+                                              {funnelStageLabels[stageId] || "—"}
+                                            </span>
+                                          );
+                                        })()
                                       ) : colKey === "status" ? (
                                         isGokwikGeneral ? (
                                           <Badge variant="outline" className={cn("text-2xs px-1.5 py-0 rounded-full font-medium", projectStateColors[project.projectState as ProjectState] || "text-muted-foreground")}>
