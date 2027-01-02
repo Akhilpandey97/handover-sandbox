@@ -666,17 +666,20 @@ export const MonthlyGoLiveTracker = ({
                         className="cursor-pointer hover:bg-muted/20 border-b border-border/30"
                         onClick={() => toggleGroupCollapse(group)}
                       >
-                        <TableCell colSpan={visibleColCount} className="py-2">
+                        <TableCell className="py-2">
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-semibold text-foreground">{group}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {rows.length} project{rows.length !== 1 ? "s" : ""}
-                              {" "}
-                              {formatArrCr(rows.reduce((sum, r) => sum + (r.arr ?? 0), 0))}
-                            </span>
+                            <Badge variant="secondary" className="font-bold text-2xs h-5">
+                              {rows.length}
+                            </Badge>
                             <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", collapsed && "-rotate-90")} />
                           </div>
                         </TableCell>
+                        {visibleColumns.map((key) => (
+                          <TableCell key={key} className="py-2 text-xs font-medium text-muted-foreground">
+                            {key === "arr" ? formatArrCr(rows.reduce((sum, r) => sum + (r.arr ?? 0), 0)) : ""}
+                          </TableCell>
+                        ))}
                       </TableRow>
                       {!collapsed && rows.map((p) => {
                   const i = insights[p.id];
