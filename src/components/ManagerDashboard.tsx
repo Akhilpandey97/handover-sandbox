@@ -3180,14 +3180,6 @@ export const ManagerDashboard = () => {
                                   }
                                 }
                               };
-                              const statusColor =
-                                project.projectState === "in_progress"
-                                  ? "text-warning-strong"
-                                  : project.projectState === "live"
-                                    ? "text-success-strong"
-                                    : project.projectState === "blocked"
-                                      ? "text-destructive"
-                                      : "text-muted-foreground";
                               return (
                                 <TableRow
                                   key={project.id}
@@ -3199,7 +3191,6 @@ export const ManagerDashboard = () => {
                                       key={colKey}
                                       className={cn(
                                         "text-xs",
-                                        colKey === "status" && statusColor,
                                         colKey === "recentComments" && "max-w-[200px]",
                                       )}
                                     >
@@ -3245,7 +3236,9 @@ export const ManagerDashboard = () => {
                                         </span>
                                       ) : colKey === "status" ? (
                                         isGokwikGeneral ? (
-                                          <span>{getColValue(colKey)}</span>
+                                          <Badge variant="outline" className={cn("text-2xs px-1.5 py-0 rounded-full font-medium", projectStateColors[project.projectState as ProjectState] || "text-muted-foreground")}>
+                                            {getColValue(colKey)}
+                                          </Badge>
                                         ) : (
                                           <div onClick={(e) => e.stopPropagation()}>
                                             <Select
