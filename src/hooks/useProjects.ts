@@ -1048,6 +1048,7 @@ export const useUpdateChecklist = () => {
       if (!updated || updated.length === 0) {
         throw new Error("Checklist update affected 0 rows — item may not exist or access is denied");
       }
+      console.log(`[checklist] wrote ${checklistId} completed=${completed} (${updated.length} row)`);
 
       // When completing an item, auto-neutral it and close its open time-tracking logs
       if (completed) {
@@ -1107,7 +1108,13 @@ export const useUpdateChecklist = () => {
       toast.error("Failed to update checklist");
     },
     onSettled: async (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      // Only refetch on error (to roll back). On success, keep the optimistic
+      // update — refetching immediately races with other in-flight toggles
+      // and can overwrite their optimistic state with stale DB values.
+      queryClient.invalidateQueries({
+        queryKey: ["projects"],
+        refetchType: _error ? "active" : "none",
+      });
       if (!_error && variables) {
         const { data: itemRow } = await supabase
           .from("checklist_items")

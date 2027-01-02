@@ -626,7 +626,10 @@ export const ProjectWorkspaceView = ({
               );
               if (stages.length === 0) return null;
               const currentStageId = resolveFunnelStage(project, funnelStages);
-              const currentIdx = stages.findIndex((s) => s.id === currentStageId);
+              let currentIdx = -1;
+              for (let i = stages.length - 1; i >= 0; i--) {
+                if (stages[i].id === currentStageId) { currentIdx = i; break; }
+              }
               return (
                 <div className="flex items-center gap-0 rounded-lg bg-muted/70 px-1 py-2 my-1">
                   {stages.map((s, i) => {

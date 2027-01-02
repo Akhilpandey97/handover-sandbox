@@ -58,20 +58,10 @@ export const resolveFunnelStage = (
     (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0),
   );
   let lastMatch: string | null = null;
-  const trace: string[] = [];
   for (const s of sorted) {
-    const matched = matchesFunnelRule(project, s);
-    if (matched) lastMatch = s.id;
-    trace.push(`${s.label}(d${s.displayOrder ?? "?"}):${matched}`);
+    if (matchesFunnelRule(project, s)) lastMatch = s.id;
   }
-  const result = lastMatch ?? "none";
-  const items = project.checklist.filter((c) => !c.isTask);
-  const incomplete = items.filter((c) => !c.completed && c.status !== "done");
-  console.log(
-    `[resolve] ${project.merchantName} → ${result} | ${trace.join(", ")}` +
-    (incomplete.length > 0 ? ` | NOT done: ${incomplete.map((c) => c.title).join("; ")}` : " | all done"),
-  );
-  return result;
+  return lastMatch ?? "none";
 };
 
 export const parseFunnelStages = (raw: string | null | undefined): FunnelStageRule[] => {

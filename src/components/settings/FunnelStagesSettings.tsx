@@ -217,11 +217,14 @@ export const FunnelStagesSettings = () => {
   const save = async () => {
     setSaving(true);
     try {
-      const normalized = draft.map((s, i) => ({
-        ...s,
-        id: s.id || slug(s.label),
-        displayOrder: s.displayOrder ?? i + 1,
-      }));
+      const seen = new Set<string>();
+      const normalized = draft.map((s, i) => {
+        let id = s.id || slug(s.label);
+        let suffix = 2;
+        while (seen.has(id)) { id = `${slug(s.label)}_${suffix++}`; }
+        seen.add(id);
+        return { ...s, id, displayOrder: s.displayOrder ?? i + 1 };
+      });
       await saveStages(normalized);
       toast.success("Custom stages saved for this organisation");
     } catch (e: any) {
