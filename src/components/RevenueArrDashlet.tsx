@@ -123,11 +123,7 @@ export const RevenueArrDashlet = ({ projects, riskVerdicts, onDrillDown }: Props
   const handleDragEnd = useCallback(() => { setDragging(null); setDragOver(null); }, []);
 
   return (
-    <section className="overflow-hidden rounded-lg bg-card">
-      <div className="border-b border-border px-4 py-2.5">
-        <p className="text-sm font-semibold text-foreground">Revenue Overview</p>
-        <p className="mt-0.5 text-2xs text-muted-foreground">ARR by project state · drag to reorder</p>
-      </div>
+    <section className="overflow-hidden rounded-lg border-y border-border bg-card shadow-sm">
       <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
         {tiles.map((tile) => {
           const mrr = tile.arr / 12;
@@ -136,24 +132,32 @@ export const RevenueArrDashlet = ({ projects, riskVerdicts, onDrillDown }: Props
           return (
             <div
               key={tile.id}
-              draggable
-              onDragStart={() => handleDragStart(tile.id)}
+              role="button"
+              tabIndex={0}
               onDragOver={(e) => { e.preventDefault(); handleDragOver(tile.id); }}
               onDrop={() => handleDrop(tile.id)}
-              onDragEnd={handleDragEnd}
               onClick={() => onDrillDown?.(tile.label, tile.projects)}
               className={[
-                "group relative flex flex-col gap-2 bg-card px-4 py-3 transition-colors cursor-pointer hover:bg-muted/40",
-                isDragging ? "opacity-40" : "",
+                "group relative min-h-[92px] flex flex-col gap-2 bg-card px-3 py-2.5 transition-colors cursor-pointer hover:bg-muted/40",
+                isDragging ? "opacity-50" : "",
                 isOver ? "ring-2 ring-inset ring-primary/40" : "",
               ].join(" ")}
             >
-              {/* drag handle */}
-              <GripVertical className="absolute right-2 top-2 h-3.5 w-3.5 text-muted-foreground/30 opacity-0 transition-opacity group-hover:opacity-100 cursor-grab active:cursor-grabbing" />
+              <button
+                type="button"
+                draggable
+                onDragStart={() => handleDragStart(tile.id)}
+                onDragEnd={handleDragEnd}
+                onClick={(e) => e.stopPropagation()}
+                title="Drag to reorder"
+                className="absolute right-0.5 top-0.5 z-20 cursor-grab rounded p-0.5 text-muted-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring active:cursor-grabbing group-hover:opacity-100"
+              >
+                <GripVertical className="h-3.5 w-3.5" />
+              </button>
 
-              <div className="flex items-center justify-between">
-                <span className="text-2xs font-medium text-muted-foreground">{tile.label}</span>
-                <span className={`flex h-6 w-6 items-center justify-center rounded-md ${tile.tone}`}>
+              <div className="flex items-start justify-between gap-2">
+                <p className="truncate text-2xs font-medium text-muted-foreground">{tile.label}</p>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${tile.tone}`}>
                   <tile.icon className={`h-3.5 w-3.5 ${tile.iconTone}`} />
                 </span>
               </div>
