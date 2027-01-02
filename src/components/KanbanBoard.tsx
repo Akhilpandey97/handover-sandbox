@@ -358,6 +358,7 @@ export const KanbanBoard = ({
             onDragOver={(e) => {
               if (dragColumn) {
                 e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
                 handleColumnDragOver(col.key);
               }
             }}
@@ -374,7 +375,7 @@ export const KanbanBoard = ({
             >
               <div
                 draggable
-                onDragStart={() => handleColumnDragStart(col.key)}
+                onDragStart={(e) => { e.dataTransfer.setData("text/plain", col.key); e.dataTransfer.effectAllowed = "move"; handleColumnDragStart(col.key); }}
                 onDragEnd={handleColumnDragEnd}
                 title="Drag to reorder columns"
                 className={cn(
