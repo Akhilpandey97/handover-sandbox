@@ -92,3 +92,23 @@ export const getFunnelStagesInDisplayOrder = (): FunnelStageRule[] => {
   const stages = [...ACTIVE_STAGES];
   return stages.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
 };
+
+const STAGE_COLOR_PALETTE = [
+  "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
+  "bg-warning-soft text-warning-strong",
+  "bg-info-soft text-info-strong",
+  "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300",
+  "bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300",
+  "bg-success-soft text-success-strong",
+  "bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300",
+  "bg-cyan-100 text-cyan-700 dark:bg-cyan-900 dark:text-cyan-300",
+  "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300",
+  "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300",
+];
+
+export const getStageBadgeColor = (stageId: string): string => {
+  const sorted = getFunnelStagesInDisplayOrder();
+  const idx = sorted.findIndex((s) => s.id === stageId);
+  if (idx === -1) return "bg-muted text-muted-foreground";
+  return STAGE_COLOR_PALETTE[idx % STAGE_COLOR_PALETTE.length];
+};

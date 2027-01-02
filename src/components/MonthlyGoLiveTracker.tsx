@@ -30,6 +30,7 @@ import { EditProjectDialog } from "./EditProjectDialog";
 import { useProjects } from "@/contexts/ProjectContext";
 import { useLabels } from "@/contexts/LabelsContext";
 import { getProjectFunnelStage, funnelStageLabels, projectStateLabels, projectStateColors, type ProjectState } from "@/data/projectsData";
+import { getStageBadgeColor } from "@/data/funnelConfig";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -69,13 +70,6 @@ type Insight = {
   manual_overrides: Record<string, string>;
 };
 
-const STAGE_BADGE: Record<string, string> = {
-  live: "bg-success text-success-foreground",
-  under_integration: "bg-warning text-warning-foreground",
-  pre_integration: "bg-pending text-pending-foreground",
-  sales: "bg-violet-500 text-white",
-  none: "bg-muted text-muted-foreground",
-};
 
 const CONF_BADGE: Record<string, string> = {
   High: "bg-success-soft text-success-strong",
@@ -738,7 +732,7 @@ export const MonthlyGoLiveTracker = ({
                                 <span
                                   className={cn(
                                     "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium",
-                                    STAGE_BADGE[stage] || "bg-navy text-navy-foreground",
+                                    getStageBadgeColor(stage),
                                   )}
                                 >
                                   {funnelStageLabels[stage] || "—"}
