@@ -124,6 +124,10 @@ export const RevenueArrDashlet = ({ projects, riskVerdicts, onDrillDown }: Props
 
   return (
     <section className="overflow-hidden rounded-lg border-y border-border bg-card shadow-sm">
+      <div className="border-b border-border px-4 py-2.5">
+        <p className="text-sm font-semibold text-foreground">Revenue Overview</p>
+        <p className="mt-0.5 text-2xs text-muted-foreground">ARR by project state · drag to reorder</p>
+      </div>
       <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
         {tiles.map((tile) => {
           const mrr = tile.arr / 12;
