@@ -1741,9 +1741,9 @@ export const ManagerDashboard = () => {
                         key={p.id}
                         type="button"
                         onClick={() => navigate({ to: "/projects/$projectId", params: { projectId: p.id } })}
-                        className="w-full flex items-center px-2 py-1 rounded-lg text-left hover:bg-muted/60 transition-colors"
+                        className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left hover:bg-muted/60 transition-all duration-200 text-sidebar-foreground"
                       >
-                        <span className="text-xs text-sidebar-foreground truncate">{p.merchantName}</span>
+                        <span className="text-sm font-semibold truncate">{p.merchantName}</span>
                       </button>
                   ))}
               </div>
