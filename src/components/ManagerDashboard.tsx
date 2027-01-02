@@ -1721,22 +1721,16 @@ export const ManagerDashboard = () => {
                   .filter((p) => !p.archived)
                   .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))
                   .slice(0, 5)
-                  .map((p, i) => {
-                    const colors = ["bg-indigo-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-purple-500"];
-                    return (
+                  .map((p) => (
                       <button
                         key={p.id}
                         type="button"
                         onClick={() => navigate({ to: "/projects/$projectId", params: { projectId: p.id } })}
-                        className="w-full flex items-center gap-2 px-2 py-1 rounded-lg text-left hover:bg-muted/60 transition-colors"
+                        className="w-full flex items-center px-2 py-1 rounded-lg text-left hover:bg-muted/60 transition-colors"
                       >
-                        <span className={cn("flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded text-[10px] font-bold text-white", colors[i % colors.length])}>
-                          {p.merchantName.charAt(0).toUpperCase()}
-                        </span>
                         <span className="text-xs text-sidebar-foreground truncate">{p.merchantName}</span>
                       </button>
-                    );
-                  })}
+                  ))}
               </div>
             </div>
           )}
