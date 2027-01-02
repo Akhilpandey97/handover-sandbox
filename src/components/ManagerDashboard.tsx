@@ -50,6 +50,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"; // kept for sub-tabs in reports
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Select,
@@ -122,6 +128,7 @@ import {
   List,
   X,
   Archive,
+  Check,
   ShieldAlert,
   ArchiveRestore,
   MessageCircle,
@@ -3247,51 +3254,44 @@ export const ManagerDashboard = () => {
                                         })()
                                       ) : colKey === "status" ? (
                                         isGokwikGeneral ? (
-                                          <Badge variant="outline" className={cn("text-2xs px-1.5 py-0 rounded-full font-medium", projectStateColors[project.projectState as ProjectState] || "text-muted-foreground")}>
+                                          <Badge className={cn("text-xs px-1.5 py-0", projectStateColors[project.projectState as ProjectState] || "text-muted-foreground")}>
                                             {getColValue(colKey)}
                                           </Badge>
                                         ) : (
                                           <div onClick={(e) => e.stopPropagation()}>
-                                            <Select
-                                              value={project.projectState}
-                                              onValueChange={(v) =>
-                                                updateProject({
-                                                  ...project,
-                                                  projectState: v as any,
-                                                })
-                                              }
-                                            >
-                                              <SelectTrigger
-                                                className={cn(
-                                                  "h-7 text-xs w-[130px] border-none shadow-none rounded-full px-2.5 font-medium",
-                                                  projectStateColors[
-                                                    project.projectState as ProjectState
-                                                  ] || "text-muted-foreground",
-                                                )}
-                                              >
-                                                <SelectValue />
-                                              </SelectTrigger>
-                                              <SelectContent>
-                                                {(
-                                                  Object.keys(projectStateLabels) as ProjectState[]
-                                                ).map((s) => (
-                                                  <SelectItem key={s} value={s}>
-                                                    <span className="flex items-center gap-2">
-                                                      <span
-                                                        className={cn(
-                                                          "h-2 w-2 rounded-full shrink-0",
-                                                          projectStateColors[s]?.includes("bg-")
-                                                            ? projectStateColors[s].split(" ")[0]
-                                                            : "bg-muted",
-                                                        )}
-                                                      />
-                                                      {stateLabelsFromCtx[s] ||
-                                                        projectStateLabels[s]}
-                                                    </span>
-                                                  </SelectItem>
+                                            <DropdownMenu>
+                                              <DropdownMenuTrigger asChild>
+                                                <button type="button" className="focus:outline-none focus:ring-2 focus:ring-ring rounded">
+                                                  <Badge
+                                                    className={cn(
+                                                      "text-xs px-1.5 py-0 cursor-pointer inline-flex items-center gap-0.5",
+                                                      projectStateColors[project.projectState as ProjectState] || "text-muted-foreground",
+                                                    )}
+                                                  >
+                                                    {stateLabelsFromCtx[project.projectState] || projectStateLabels[project.projectState]}
+                                                    <ChevronDown className="h-2.5 w-2.5" />
+                                                  </Badge>
+                                                </button>
+                                              </DropdownMenuTrigger>
+                                              <DropdownMenuContent align="start" className="w-40">
+                                                {(Object.keys(projectStateLabels) as ProjectState[]).map((s) => (
+                                                  <DropdownMenuItem
+                                                    key={s}
+                                                    disabled={s === project.projectState}
+                                                    onClick={() => {
+                                                      updateProject({ ...project, projectState: s });
+                                                      toast.success(`State changed to ${stateLabelsFromCtx[s] || projectStateLabels[s]}`);
+                                                    }}
+                                                    className="text-xs"
+                                                  >
+                                                    <Badge className={cn("text-2xs px-1.5 py-0 mr-2", projectStateColors[s])}>
+                                                      {stateLabelsFromCtx[s] || projectStateLabels[s]}
+                                                    </Badge>
+                                                    {s === project.projectState && <Check className="h-3 w-3 ml-auto" />}
+                                                  </DropdownMenuItem>
                                                 ))}
-                                              </SelectContent>
-                                            </Select>
+                                              </DropdownMenuContent>
+                                            </DropdownMenu>
                                           </div>
                                         )
                                       ) : (
